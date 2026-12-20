@@ -123,6 +123,12 @@ class CardsController extends GetxController {
       await carregar();
       CustomToast.successToast('Pronto', 'Fatura paga.');
       return true;
+    } on StateError catch (e) {
+      // O banco barrou: a fatura já estava quitada. Recarrega para a tela
+      // parar de oferecer o pagamento.
+      await carregar();
+      CustomToast.errorToast('Não deu', e.message);
+      return false;
     } catch (e) {
       debugPrint('CardsController: falha ao pagar fatura — $e');
       CustomToast.errorToast('Erro', 'Não foi possível registrar o pagamento.');

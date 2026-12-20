@@ -179,26 +179,50 @@ class TransactionRepository {
   }) async {
     final date = paidOn ?? DateTime.now();
 
-    await supabaseC.from('transactions').insert({
-      'user_id': _uid,
-      'amount': amount,
-      'description': 'Pagamento de fatura',
-      'type': 'transfer',
-      'category': 'Transferência',
-      'date': _ymd(date),
-      'account_id': fromAccountId,
-      'card_invoice_id': invoice.id,
-      'transfer_group_id': _uuid.v4(),
-      'flow': 'out',
-      'payment_method': 'transfer',
-      'source': 'invoice_payment',
-      'confirmation_status': 'confirmed',
-    });
+    // Quita a fatura ANTES de lançar o pagamento, e só se ela ainda não
+    // estiver paga. A própria linha da fatura vira a tranca: se duas telas
+    // mandarem pagar, a segunda não encontra linha para atualizar e para
+    // aqui, em vez de debitar a conta de novo.
+    //
+    // A guarda não confia no status que veio no objeto `invoice`: uma tela
+    // pode estar segurando uma cópia velha — foi exatamente assim que um
+    // pagamento saiu em dobro em teste. Quem decide é o banco.
+    final quitou = await supabaseC
+        .from('card_invoices')
+        .update({'status': 'paid', 'paid_at': _now()})
+        .eq('id', invoice.id!)
+        .neq('status', 'paid')
+        .select('id');
 
-    await supabaseC.from('card_invoices').update({
-      'status': 'paid',
-      'paid_at': _now(),
-    }).eq('id', invoice.id!);
+    if (quitou.isEmpty) {
+      throw StateError('Esta fatura já está paga.');
+    }
+
+    try {
+      await supabaseC.from('transactions').insert({
+        'user_id': _uid,
+        'amount': amount,
+        'description': 'Pagamento de fatura',
+        'type': 'transfer',
+        'category': 'Transferência',
+        'date': _ymd(date),
+        'account_id': fromAccountId,
+        'card_invoice_id': invoice.id,
+        'transfer_group_id': _uuid.v4(),
+        'flow': 'out',
+        'payment_method': 'transfer',
+        'source': 'invoice_payment',
+        'confirmation_status': 'confirmed',
+      });
+    } catch (_) {
+      // Devolve a fatura ao estado anterior: melhor ela voltar a aparecer
+      // como aberta do que ficar quitada sem o dinheiro ter saído.
+      await supabaseC
+          .from('card_invoices')
+          .update({'status': 'closed', 'paid_at': null})
+          .eq('id', invoice.id!);
+      rethrow;
+    }
   }
 
   /// Contribuição para meta de poupança. Também é transferência: guardar

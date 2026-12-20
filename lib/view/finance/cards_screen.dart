@@ -41,7 +41,8 @@ class CardsScreen extends StatelessWidget {
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: AppColor.primary,
         onPressed: () => _folhaDeCartao(context, ctrl, cores),
-        icon: const Icon(PhosphorIconsLight.plus, color: Colors.white, size: 19),
+        icon:
+            const Icon(PhosphorIconsLight.plus, color: Colors.white, size: 19),
         label: const Text('Novo cartão',
             style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
       ),
@@ -132,7 +133,8 @@ class _CartaoResumo extends StatelessWidget {
                     ],
                   ),
                 ),
-                Icon(PhosphorIconsLight.caretRight, size: 18, color: cores.apagado),
+                Icon(PhosphorIconsLight.caretRight,
+                    size: 18, color: cores.apagado),
               ],
             ),
             const SizedBox(height: 14),
@@ -150,7 +152,8 @@ class _CartaoResumo extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('Fatura de ${Fmt.monthName(atual.referenceMonth)}',
-                            style: TextStyle(color: cores.apagado, fontSize: 12)),
+                            style:
+                                TextStyle(color: cores.apagado, fontSize: 12)),
                         const SizedBox(height: 3),
                         Text(
                           Fmt.money(atual.total),
@@ -366,175 +369,185 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final cores = FinCores(Theme.of(context).brightness == Brightness.dark);
-    final f = widget.fatura;
-    final paga = f.status == InvoiceStatus.paid;
 
-    return Scaffold(
-      backgroundColor: cores.fundo,
-      appBar: AppBar(
+    return Obx(() {
+      // Lê a fatura viva da lista do controller, não a cópia que veio pelo
+      // construtor: depois de pagar, a cópia continuaria dizendo "aberta" e
+      // o botão de pagar seguiria na tela, convidando a pagar de novo.
+      final f =
+          ctrl.faturas.firstWhereOrNull((x) => x.id == widget.fatura.id) ??
+              widget.fatura;
+      final paga = f.status == InvoiceStatus.paid;
+
+      return Scaffold(
         backgroundColor: cores.fundo,
-        elevation: 0,
-        title: Text(
-          Fmt.fullMonthYear(f.referenceMonth),
-          style: TextStyle(
-              color: cores.texto, fontSize: 17, fontWeight: FontWeight.w600),
+        appBar: AppBar(
+          backgroundColor: cores.fundo,
+          elevation: 0,
+          title: Text(
+            Fmt.fullMonthYear(f.referenceMonth),
+            style: TextStyle(
+                color: cores.texto, fontSize: 17, fontWeight: FontWeight.w600),
+          ),
         ),
-      ),
-      bottomNavigationBar: paga || f.total <= 0
-          ? null
-          : SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-                child: SizedBox(
-                  height: 54,
-                  child: ElevatedButton(
-                    onPressed: ctrl.contas.isEmpty
-                        ? null
-                        : () => _folhaDePagamento(context, ctrl, f, cores),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColor.primary,
-                      disabledBackgroundColor:
-                          AppColor.primary.withValues(alpha: 0.4),
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(15),
+        bottomNavigationBar: paga || f.total <= 0
+            ? null
+            : SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                  child: SizedBox(
+                    height: 54,
+                    child: ElevatedButton(
+                      onPressed: ctrl.contas.isEmpty
+                          ? null
+                          : () => _folhaDePagamento(context, ctrl, f, cores),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColor.primary,
+                        disabledBackgroundColor:
+                            AppColor.primary.withValues(alpha: 0.4),
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(15),
+                        ),
                       ),
-                    ),
-                    child: Text(
-                      ctrl.contas.isEmpty
-                          ? 'Cadastre uma conta para pagar'
-                          : 'Pagar fatura',
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600),
+                      child: Text(
+                        ctrl.contas.isEmpty
+                            ? 'Cadastre uma conta para pagar'
+                            : 'Pagar fatura',
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600),
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-        children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: cores.card,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: cores.borda),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Text('Total da fatura',
-                        style: TextStyle(color: cores.apagado, fontSize: 13)),
-                    const Spacer(),
-                    _Etiqueta(status: f.status),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  Fmt.money(f.total),
-                  style: TextStyle(
-                    color: cores.texto,
-                    fontSize: 28,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.5,
+        body: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+          children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: cores.card,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: cores.borda),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text('Total da fatura',
+                          style: TextStyle(color: cores.apagado, fontSize: 13)),
+                      const Spacer(),
+                      _Etiqueta(status: f.status),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'Fecha em ${Fmt.dayMonthYear(f.closingDate)} · '
-                  'vence em ${Fmt.dayMonthYear(f.dueDate)}',
-                  style: TextStyle(color: cores.apagado, fontSize: 13),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'Estas compras já entraram como despesa na data em que '
-                  'foram feitas. Pagar a fatura move dinheiro da conta e não '
-                  'conta de novo.',
-                  style: TextStyle(
-                      color: cores.apagado, fontSize: 12, height: 1.45),
-                ),
-              ],
+                  const SizedBox(height: 6),
+                  Text(
+                    Fmt.money(f.total),
+                    style: TextStyle(
+                      color: cores.texto,
+                      fontSize: 28,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.5,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Fecha em ${Fmt.dayMonthYear(f.closingDate)} · '
+                    'vence em ${Fmt.dayMonthYear(f.dueDate)}',
+                    style: TextStyle(color: cores.apagado, fontSize: 13),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Estas compras já entraram como despesa na data em que '
+                    'foram feitas. Pagar a fatura move dinheiro da conta e não '
+                    'conta de novo.',
+                    style: TextStyle(
+                        color: cores.apagado, fontSize: 12, height: 1.45),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 20),
-          Text('Compras',
-              style: TextStyle(
-                  color: cores.apagado,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500)),
-          const SizedBox(height: 10),
-          Obx(() {
-            if (ctrl.movimentosDaFatura.isEmpty) {
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 28),
-                child: Text(
-                  'Nenhuma compra nesta fatura.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: cores.apagado, fontSize: 14),
-                ),
-              );
-            }
-            return Column(
-              children: ctrl.movimentosDaFatura
-                  .map((t) => Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 12),
-                          decoration: BoxDecoration(
-                            color: cores.card,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: cores.borda),
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(t.description,
+            const SizedBox(height: 20),
+            Text('Compras',
+                style: TextStyle(
+                    color: cores.apagado,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500)),
+            const SizedBox(height: 10),
+            Obx(() {
+              if (ctrl.movimentosDaFatura.isEmpty) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 28),
+                  child: Text(
+                    'Nenhuma compra nesta fatura.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: cores.apagado, fontSize: 14),
+                  ),
+                );
+              }
+              return Column(
+                children: ctrl.movimentosDaFatura
+                    .map((t) => Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 12),
+                            decoration: BoxDecoration(
+                              color: cores.card,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: cores.borda),
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(t.description,
+                                          style: TextStyle(
+                                              color: cores.texto,
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w600)),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${t.category} · ${Fmt.dayMonth(t.date)}',
                                         style: TextStyle(
-                                            color: cores.texto,
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w600)),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      '${t.category} · ${Fmt.dayMonth(t.date)}',
-                                      style: TextStyle(
-                                          color: cores.apagado, fontSize: 12),
-                                    ),
-                                  ],
+                                            color: cores.apagado, fontSize: 12),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              Text(
-                                Fmt.money(t.amount),
-                                style: TextStyle(
-                                    color: cores.texto,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700),
-                              ),
-                            ],
+                                Text(
+                                  Fmt.money(t.amount),
+                                  style: TextStyle(
+                                      color: cores.texto,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                      ))
-                  .toList(),
-            );
-          }),
-        ],
-      ),
-    );
+                        ))
+                    .toList(),
+              );
+            }),
+          ],
+        ),
+      );
+    });
   }
 }
 
 // ── folhas ───────────────────────────────────────────────────────────────────
 
-void _folhaDeCartao(BuildContext context, CardsController ctrl, FinCores cores) {
+void _folhaDeCartao(
+    BuildContext context, CardsController ctrl, FinCores cores) {
   final nome = TextEditingController();
   final limite = TextEditingController();
   final fechamento = TextEditingController(text: '1');
