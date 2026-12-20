@@ -59,17 +59,29 @@ Simulação de JWT via `request.jwt.claims` com `set local role authenticated`.
 
 Conta de teste criada: `profissional.teste@appcarlos.dev`.
 
+## Concluído depois da primeira redação deste documento
+
+- **Wizard de diagnóstico inicial** (item 7) — seis passos: renda, contas,
+  cartões, dívidas, recorrências e objetivo. Migration `0009_diagnosis.sql`,
+  `lib/controller/diagnosis/` e `lib/view/diagnosis/`. Verificado no aparelho:
+  o diagnóstico gravou e a view `user_balances` derivou o saldo da conta.
+- `voice_parser_service.dart` **reescrito para pt-BR** — números por extenso,
+  gírias de valor e categorias brasileiras.
+- **Testes das regras financeiras**, que o plano marcava como obrigatórios:
+  - `test/installment_split_test.dart` — 8 testes do rateio de parcelas,
+    incluindo 130 combinações de valor e número de parcelas.
+  - `supabase/tests/0003_write_rules.sql` — 15 testes de neutralidade.
+    Provam o critério 8 e o risco nº 4: pagamento de fatura e contribuição
+    para meta **não** viram despesa, e pendente não entra no mês.
+
 ## Pendente desta fase
 
-- **Wizard de diagnóstico inicial** (item 7 do plano) — renda fixa/variável,
-  contas e saldos, cartões, dívidas, recorrências, objetivos. O onboarding atual
-  cobre cerca de 20% disso.
 - **Telas** de conta, cartão, fatura, dívida e recorrência. O banco e os
-  repositórios existem; nenhuma interface foi construída ainda.
-- **Testes unitários** das regras de fatura, parcela e transferência. O plano
-  marca isso como obrigatório e `test/` continua só com o arquivo gerado.
-- `voice_parser_service.dart` ainda está em inglês/Índia enquanto o `localeId`
-  já é `pt_BR` — ditar não acerta categoria.
+  repositórios existem; nenhuma interface foi construída ainda. É o próximo
+  passo das Semanas 3-4.
+- **`LICENSE` ausente.** O `README` afirma MIT e aponta para um arquivo que
+  não existe, e nunca existiu em nenhum dos 86 commits do upstream. O autor
+  original é Ankit180898. Precisa ser resolvido antes de entregar ao cliente.
 
 ## Alerta de segurança aberto
 
