@@ -7,6 +7,8 @@ import 'package:spendify/controller/theme_controller.dart';
 import 'package:spendify/routes/app_pages.dart';
 import 'package:spendify/view/finance/accounts_screen.dart';
 import 'package:spendify/view/finance/cards_screen.dart';
+import 'package:spendify/view/finance/debts_screen.dart';
+import 'package:spendify/view/finance/recurrences_screen.dart';
 import 'package:spendify/view/profile/edit_profile_screen.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
 import 'package:spendify/config/formatters.dart';
@@ -130,6 +132,28 @@ class ProfileScreen extends StatelessWidget {
               textMuted: textMuted,
               divColor: divColor,
               onTap: () => Get.to(() => const CardsScreen()),
+            ),
+
+            _SettingRow(
+              icon: PhosphorIconsLight.handCoins,
+              label: 'Dívidas',
+              subtitle: 'Saldo devedor e parcelas',
+              trailing: PhosphorIcon(PhosphorIconsLight.caretRight, size: 18, color: textMuted),
+              textPrimary: textPrimary,
+              textMuted: textMuted,
+              divColor: divColor,
+              onTap: () => Get.to(() => const DebtsScreen()),
+            ),
+
+            _SettingRow(
+              icon: PhosphorIconsLight.arrowsClockwise,
+              label: 'Contas fixas',
+              subtitle: 'O que entra e sai todo mês',
+              trailing: PhosphorIcon(PhosphorIconsLight.caretRight, size: 18, color: textMuted),
+              textPrimary: textPrimary,
+              textMuted: textMuted,
+              divColor: divColor,
+              onTap: () => Get.to(() => const RecurrencesScreen()),
             ),
 
             // ── Settings list ─────────────────────────────

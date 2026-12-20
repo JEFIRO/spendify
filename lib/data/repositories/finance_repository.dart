@@ -181,6 +181,9 @@ class FinanceRepository {
     return RecurrenceModel.fromJson(row);
   }
 
+  Future<void> setRecurrenceActive(String id, bool ativa) =>
+      supabaseC.from('recurrences').update({'active': ativa}).eq('id', id);
+
   // ───────────────────────────────────────────────────────────── saldo
 
   /// Saldo consolidado, derivado do ledger pela view user_balances.

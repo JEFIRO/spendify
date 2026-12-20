@@ -225,6 +225,55 @@ class TransactionRepository {
     }
   }
 
+  /// Pagamento de parcela de dívida.
+  ///
+  /// Diferente do pagamento de fatura: aqui a saída **é** despesa. A fatura
+  /// já tinha virado despesa na data de cada compra, então pagá-la seria
+  /// contar duas vezes. A dívida não — ela chegou pelo diagnóstico, como um
+  /// passivo que já existia antes do app, e nunca passou pelo mês. Contar a
+  /// parcela como despesa no mês em que ela sai é o que mostra ao cliente o
+  /// peso real da dívida no orçamento dele.
+  ///
+  /// (Uma dívida que tenha nascido de uma compra já lançada aqui seria outro
+  /// caso, e aí sim duplicaria. Hoje nada cria dívida desse jeito.)
+  Future<void> payDebtInstallment({
+    required DebtModel debt,
+    required String fromAccountId,
+    required double amount,
+    DateTime? paidOn,
+  }) async {
+    if (amount <= 0) {
+      throw ArgumentError('O valor da parcela precisa ser maior que zero.');
+    }
+    final date = paidOn ?? DateTime.now();
+
+    await add(TransactionModel(
+      userId: _uid,
+      amount: amount,
+      description: 'Parcela — ${debt.name}',
+      type: 'expense',
+      category: 'Dívidas',
+      date: date,
+      accountId: fromAccountId,
+      debtId: debt.id,
+      paymentMethod: 'debit',
+      source: 'debt_payment',
+      confirmationStatus: 'confirmed',
+    ));
+
+    // Nunca deixa o saldo devedor passar de zero: pagar mais do que falta
+    // quita, não vira crédito a favor.
+    final resta = (debt.remainingAmount - amount).clamp(0.0, double.infinity);
+    final pagas = debt.installmentsPaid + 1;
+
+    await supabaseC.from('debts').update({
+      'remaining_amount': resta,
+      'installments_paid': pagas,
+      // 'settled' é o vocabulário do schema; 'paid' não existe lá.
+      if (resta == 0) 'status': 'settled',
+    }).eq('id', debt.id!);
+  }
+
   /// Contribuição para meta de poupança. Também é transferência: guardar
   /// dinheiro não é gastar. Se entrasse como despesa, inflaria o mês e a
   /// margem do cliente ficaria errada.
