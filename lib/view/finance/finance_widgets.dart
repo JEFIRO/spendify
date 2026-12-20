@@ -2,9 +2,13 @@
 //
 // Existe para que conta e cartão tenham o mesmo campo, o mesmo card e o
 // mesmo formulário em folha — e não três variações que vão divergindo.
+//
+// Toda medida aqui vem de AppDimens e todo texto de AppTypography: a escala
+// é a lei registrada em DESIGN.md. Valor numérico cru neste arquivo é desvio.
 
 import 'package:flutter/material.dart';
 import 'package:spendify/config/app_color.dart';
+import 'package:spendify/config/app_theme.dart';
 
 class FinCores {
   final bool isDark;
@@ -12,7 +16,7 @@ class FinCores {
 
   Color get fundo => isDark ? AppColor.darkBg : AppColor.lightBg;
   Color get card => isDark ? AppColor.darkCard : AppColor.lightCard;
-  Color get elevado => isDark ? AppColor.darkElevated : Colors.white;
+  Color get elevado => isDark ? AppColor.darkElevated : AppColor.lightSurface;
   Color get borda => isDark ? AppColor.darkBorder : AppColor.lightBorder;
   Color get texto => isDark ? AppColor.textPrimary : AppColor.lightTextPrimary;
   Color get apagado =>
@@ -38,32 +42,31 @@ class FinCampo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     OutlineInputBorder borda(Color c, [double w = 1]) => OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(AppDimens.radiusMD),
           borderSide: BorderSide(color: c, width: w),
         );
+
+    // Campo com prefixo é campo de dinheiro: algarismo tabular, para a coluna
+    // de reais não tremer a cada dígito digitado.
+    final estiloValor = prefixo != null
+        ? AppTypography.amountSmall(cores.texto)
+        : AppTypography.bodyLarge(cores.texto);
 
     return TextField(
       controller: controller,
       keyboardType: tipo,
-      style: TextStyle(
-        color: cores.texto,
-        fontSize: 16,
-        fontWeight: FontWeight.w600,
-      ),
+      style: estiloValor,
       decoration: InputDecoration(
         labelText: label,
         prefixText: prefixo,
-        labelStyle: TextStyle(color: cores.apagado, fontSize: 14),
-        prefixStyle: TextStyle(
-          color: cores.texto,
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
-        ),
+        labelStyle: AppTypography.caption(cores.apagado),
+        prefixStyle: AppTypography.amountSmall(cores.texto),
         filled: true,
         fillColor: cores.card,
         border: borda(cores.borda),
         enabledBorder: borda(cores.borda),
-        focusedBorder: borda(AppColor.primary, 1.6),
+        focusedBorder: borda(AppColor.primary, 2),
+        contentPadding: AppDimens.inputPadding,
       ),
     );
   }
@@ -83,56 +86,49 @@ Future<void> abrirFolha(
     isScrollControlled: true,
     backgroundColor: cores.elevado,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      borderRadius: BorderRadius.vertical(
+        top: Radius.circular(AppDimens.radiusXXL),
+      ),
     ),
     builder: (ctx) => Padding(
       padding: EdgeInsets.only(
-        left: 22,
-        right: 22,
-        top: 20,
-        bottom: MediaQuery.of(ctx).viewInsets.bottom + 22,
+        left: AppDimens.spaceXXL,
+        right: AppDimens.spaceXXL,
+        top: AppDimens.spaceXL,
+        bottom: MediaQuery.of(ctx).viewInsets.bottom + AppDimens.spaceXXL,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            titulo,
-            style: TextStyle(
-              color: cores.texto,
-              fontSize: 19,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 18),
-          ...campos,
-          const SizedBox(height: 20),
-          SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: ElevatedButton(
-              onPressed: () {
-                onConfirmar();
-                Navigator.of(ctx).pop();
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColor.primary,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
+      // Rola, e nunca passa de 85% da tela.
+      //
+      // Sem isso, com o teclado aberto a Column crescia para fora da área
+      // visível e levava o botão de confirmar junto: o cliente tocava onde
+      // o botão deveria estar, a folha fechava e nada acontecia — sem erro,
+      // porque nada chegava a ser chamado. Aconteceu de verdade, testando
+      // o registro de parcela de dívida no aparelho.
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(ctx).size.height * 0.85,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(titulo, style: AppTypography.heading2(cores.texto)),
+              const SizedBox(height: AppDimens.spaceLG),
+              ...campos,
+              const SizedBox(height: AppDimens.spaceXL),
+              // Sem style local: forma, altura, raio e rótulo vêm do
+              // elevatedButtonTheme, que já é o botão primário do sistema.
+              ElevatedButton(
+                onPressed: () {
+                  onConfirmar();
+                  Navigator.of(ctx).pop();
+                },
+                child: Text(rotuloBotao),
               ),
-              child: Text(
-                rotuloBotao,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     ),
   );
@@ -169,12 +165,15 @@ class FinCartaoVazio extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(emoji, style: const TextStyle(fontSize: 38)),
-          const SizedBox(height: 12),
+          Text(
+            emoji,
+            style: const TextStyle(fontSize: AppDimens.iconXXL),
+          ),
+          const SizedBox(height: AppDimens.spaceMD),
           Text(
             texto,
             textAlign: TextAlign.center,
-            style: TextStyle(color: cores.apagado, fontSize: 14, height: 1.5),
+            style: AppTypography.body(cores.apagado),
           ),
         ],
       ),

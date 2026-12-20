@@ -128,8 +128,11 @@ class CommitmentsController extends GetxController {
       CustomToast.errorToast('Não deu', e.message.toString());
       return false;
     } catch (e) {
+      // Mostra o erro real na tela. Rodando pelo Android Studio o debugPrint
+      // não chega no logcat, então um toast genérico aqui deixa quem está
+      // testando sem informação nenhuma.
       debugPrint('CommitmentsController: falha ao pagar parcela — $e');
-      CustomToast.errorToast('Erro', 'Não foi possível registrar.');
+      CustomToast.errorToast('Erro ao registrar', e.toString());
       return false;
     } finally {
       salvando.value = false;
