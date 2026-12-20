@@ -64,6 +64,22 @@ class TransactionRepository {
         .toList();
   }
 
+  /// Movimentações de uma fatura, na ordem em que foram compradas.
+  /// Só despesas entram — o pagamento da fatura é transferência e ficaria
+  /// fora do extrato dela, que é o comportamento certo.
+  Future<List<TransactionModel>> byInvoice(String invoiceId) async {
+    final rows = await supabaseC
+        .from('transactions')
+        .select()
+        .eq('user_id', _uid)
+        .eq('card_invoice_id', invoiceId)
+        .eq('type', 'expense')
+        .order('date');
+    return rows
+        .map<TransactionModel>((r) => TransactionModel.fromJson(r))
+        .toList();
+  }
+
   // ─────────────────────────────────────────────────────── escrita simples
 
   Future<TransactionModel> add(TransactionModel t) async {

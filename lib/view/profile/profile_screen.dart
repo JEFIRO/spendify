@@ -5,6 +5,8 @@ import 'package:spendify/config/app_color.dart';
 import 'package:spendify/controller/home_controller/home_controller.dart';
 import 'package:spendify/controller/theme_controller.dart';
 import 'package:spendify/routes/app_pages.dart';
+import 'package:spendify/view/finance/accounts_screen.dart';
+import 'package:spendify/view/finance/cards_screen.dart';
 import 'package:spendify/view/profile/edit_profile_screen.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
 import 'package:spendify/config/formatters.dart';
@@ -101,6 +103,34 @@ class ProfileScreen extends StatelessWidget {
             }),
 
             Divider(height: 1, color: divColor),
+
+            // ── Minhas finanças ───────────────────────────
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+              child: Text('Minhas finanças', style: TextStyle(color: textMuted, fontSize: 12, fontWeight: FontWeight.w500)),
+            ),
+
+            _SettingRow(
+              icon: PhosphorIconsLight.bank,
+              label: 'Contas',
+              subtitle: 'Saldos, transferências e arquivamento',
+              trailing: PhosphorIcon(PhosphorIconsLight.caretRight, size: 18, color: textMuted),
+              textPrimary: textPrimary,
+              textMuted: textMuted,
+              divColor: divColor,
+              onTap: () => Get.to(() => const AccountsScreen()),
+            ),
+
+            _SettingRow(
+              icon: PhosphorIconsLight.creditCard,
+              label: 'Cartões e faturas',
+              subtitle: 'Fechamento, vencimento e pagamento',
+              trailing: PhosphorIcon(PhosphorIconsLight.caretRight, size: 18, color: textMuted),
+              textPrimary: textPrimary,
+              textMuted: textMuted,
+              divColor: divColor,
+              onTap: () => Get.to(() => const CardsScreen()),
+            ),
 
             // ── Settings list ─────────────────────────────
             Padding(
