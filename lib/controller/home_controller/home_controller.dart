@@ -3,17 +3,16 @@ import 'package:get/get.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:spendify/controller/wallet_controller/wallet_controller.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/model/categories_model.dart';
 import 'package:spendify/model/transaction_model.dart';
 import 'package:spendify/services/widget_service.dart';
-import 'package:spendify/utils/utils.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../routes/app_pages.dart';
 import 'package:spendify/services/notification_service.dart';
+import 'package:spendify/config/formatters.dart';
 
 class HomeController extends GetxController {
   var userEmail = ''.obs;
@@ -27,7 +26,7 @@ class HomeController extends GetxController {
   var incomeTransactions = <Map<String, dynamic>>[];
   var expenseTransactions = <Map<String, dynamic>>[];
 
-  var currencySymbol = '₹'.obs;
+  var currencySymbol = 'R\$'.obs;
   var monthlyBudget = 0.0.obs;
   var selectedCategories = <String>[].obs;
   var occupation = ''.obs;
@@ -92,8 +91,7 @@ class HomeController extends GetxController {
 
       userEmail.value = userData['email'];
       userName.value = userData['name'];
-      totalBalance.value = (userData['balance'] ?? 0.0).toDouble();
-      debugPrint(totalBalance.value.toString());
+      totalBalance.value = await _fetchDerivedBalance(user.id);
 
       // Load preferences
       try {
@@ -116,7 +114,7 @@ class HomeController extends GetxController {
         debugPrint('HomeController: failed to load user_profiles — $e');
       }
     } else {
-      CustomToast.errorToast("Error", 'User not found');
+      CustomToast.errorToast("Error", 'Usuário não encontrado');
     }
   }
 
@@ -128,7 +126,7 @@ class HomeController extends GetxController {
     } on AuthException catch (error) {
       CustomToast.errorToast("Error", error.message);
     } catch (error) {
-      CustomToast.errorToast("Error", 'Unexpected error occurred');
+      CustomToast.errorToast("Error", 'Ocorreu um erro inesperado');
     } finally {
       await prefs.remove('name');
       await prefs.remove('email');
@@ -266,14 +264,14 @@ class HomeController extends GetxController {
 
   // Method to format a DateTime object to a specific format
   static String formatDate(DateTime dateTime, String format) {
-    final formatter = DateFormat(format);
+    final formatter = DateFormat(format, Fmt.locale);
     return formatter.format(dateTime);
   }
 
   // Function to parse and format date time string
   String formatDateTime(String dateTimeString) {
     final dateTime = DateTime.parse(dateTimeString); // Parse the date time string
-    return DateFormat("MMMM d, y").format(dateTime); // Format the date and time
+    return Fmt.fullDate(dateTime);
   }
 
   // Function to get the category icon based on the category name
@@ -311,7 +309,7 @@ class HomeController extends GetxController {
     for (var transaction in transactions) {
       final parsedDate = transaction['parsedDate'];
       if (parsedDate != null) {
-        String month = DateFormat('MMMM yyyy').format(parsedDate);
+        String month = Fmt.fullMonthYear(parsedDate);
         monthlyTransactions.putIfAbsent(month, () => []);
         monthlyTransactions[month]!.add(transaction);
       }
@@ -331,7 +329,7 @@ class HomeController extends GetxController {
   void filterTransactionsByMonth(String monthYear) {
     try {
       final parts = monthYear.split(' ');
-      final month = DateFormat('MMM').parse(parts[0]).month;
+      final month = Fmt.parseMonthAbbr(parts[0]);
       final year = int.parse(parts[1]);
 
       final startOfMonth = DateTime(year, month, 1);
@@ -352,6 +350,25 @@ class HomeController extends GetxController {
   }
 
   // Add this method to HomeController
+  /// Saldo consolidado vindo da view user_balances.
+  ///
+  /// Antes isso era o campo users.balance, somado a cada lançamento. Com
+  /// contas, cartões e transferências esse número ficava errado: bastava uma
+  /// edição ou exclusão para dessincronizar. Agora é derivado do ledger.
+  Future<double> _fetchDerivedBalance(String userId) async {
+    try {
+      final row = await supabaseC
+          .from('user_balances')
+          .select('balance')
+          .eq('user_id', userId)
+          .maybeSingle();
+      return ((row?['balance'] as num?) ?? 0).toDouble();
+    } catch (e) {
+      debugPrint('HomeController: falha ao ler user_balances — $e');
+      return 0;
+    }
+  }
+
   Future<void> fetchTotalBalanceData() async {
     isOverviewLoading.value = true;
     try {
@@ -430,7 +447,7 @@ class HomeController extends GetxController {
       final date = DateTime.parse(transaction['date']);
       // Filter by selected year
       if (date.year != selectedYear.value) continue;
-      final monthKey = DateFormat('MMM yyyy').format(date);
+      final monthKey = Fmt.monthYear(date);
 
       if (!monthlyTotals.containsKey(monthKey)) {
         monthlyTotals[monthKey] = {
@@ -513,7 +530,7 @@ class HomeController extends GetxController {
         // Current week
         final startOfWeek = DateTime(now.year, now.month, now.day - now.weekday + 1);
         final endOfWeek = startOfWeek.add(const Duration(days: 6));
-        periodName = 'This Week';
+        periodName = 'Esta semana';
 
         amount = allTransactions.where((t) {
           final date = DateTime.parse(t['date']);
@@ -527,7 +544,7 @@ class HomeController extends GetxController {
         // Current month
         final startOfMonth = DateTime(now.year, now.month, 1);
         final endOfMonth = DateTime(now.year, now.month + 1, 0);
-        periodName = 'This Month';
+        periodName = 'Este mês';
 
         amount = allTransactions.where((t) {
           final date = DateTime.parse(t['date']);
@@ -541,7 +558,7 @@ class HomeController extends GetxController {
         // Current year
         final startOfYear = DateTime(now.year, 1, 1);
         final endOfYear = DateTime(now.year, 12, 31);
-        periodName = 'This Year';
+        periodName = 'Este ano';
 
         amount = allTransactions.where((t) {
           final date = DateTime.parse(t['date']);
@@ -565,7 +582,7 @@ class HomeController extends GetxController {
       case 'weekly':
         final startOfLastWeek = DateTime(now.year, now.month, now.day - now.weekday + 1 - 7);
         final endOfLastWeek = startOfLastWeek.add(const Duration(days: 6));
-        periodName = 'Last Week';
+        periodName = 'Semana passada';
 
         amount = allTransactions.where((t) {
           final date = DateTime.parse(t['date']);
@@ -578,7 +595,7 @@ class HomeController extends GetxController {
       case 'monthly':
         final startOfLastMonth = DateTime(now.year, now.month - 1, 1);
         final endOfLastMonth = DateTime(now.year, now.month, 0);
-        periodName = 'Last Month';
+        periodName = 'Mês passado';
 
         amount = allTransactions.where((t) {
           final date = DateTime.parse(t['date']);
@@ -591,7 +608,7 @@ class HomeController extends GetxController {
       default:
         final startOfLastYear = DateTime(now.year - 1, 1, 1);
         final endOfLastYear = DateTime(now.year - 1, 12, 31);
-        periodName = 'Last Year';
+        periodName = 'Ano passado';
 
         amount = allTransactions.where((t) {
           final date = DateTime.parse(t['date']);
@@ -615,7 +632,7 @@ class HomeController extends GetxController {
       case 'weekly':
         final startOfWeek = DateTime(now.year, now.month, now.day - now.weekday + 1);
         final endOfWeek = startOfWeek.add(const Duration(days: 6));
-        periodName = 'This Week';
+        periodName = 'Esta semana';
 
         amount = allTransactions.where((t) {
           final date = DateTime.parse(t['date']);
@@ -628,7 +645,7 @@ class HomeController extends GetxController {
       case 'monthly':
         final startOfMonth = DateTime(now.year, now.month, 1);
         final endOfMonth = DateTime(now.year, now.month + 1, 0);
-        periodName = 'This Month';
+        periodName = 'Este mês';
 
         amount = allTransactions.where((t) {
           final date = DateTime.parse(t['date']);
@@ -641,7 +658,7 @@ class HomeController extends GetxController {
       default:
         final startOfYear = DateTime(now.year, 1, 1);
         final endOfYear = DateTime(now.year, 12, 31);
-        periodName = 'This Year';
+        periodName = 'Este ano';
 
         amount = allTransactions.where((t) {
           final date = DateTime.parse(t['date']);
@@ -665,7 +682,7 @@ class HomeController extends GetxController {
       case 'weekly':
         final startOfLastWeek = DateTime(now.year, now.month, now.day - now.weekday + 1 - 7);
         final endOfLastWeek = startOfLastWeek.add(const Duration(days: 6));
-        periodName = 'Last Week';
+        periodName = 'Semana passada';
 
         amount = allTransactions.where((t) {
           final date = DateTime.parse(t['date']);
@@ -678,7 +695,7 @@ class HomeController extends GetxController {
       case 'monthly':
         final startOfLastMonth = DateTime(now.year, now.month - 1, 1);
         final endOfLastMonth = DateTime(now.year, now.month, 0);
-        periodName = 'Last Month';
+        periodName = 'Mês passado';
 
         amount = allTransactions.where((t) {
           final date = DateTime.parse(t['date']);
@@ -691,7 +708,7 @@ class HomeController extends GetxController {
       default:
         final startOfLastYear = DateTime(now.year - 1, 1, 1);
         final endOfLastYear = DateTime(now.year - 1, 12, 31);
-        periodName = 'Last Year';
+        periodName = 'Ano passado';
 
         amount = allTransactions.where((t) {
           final date = DateTime.parse(t['date']);

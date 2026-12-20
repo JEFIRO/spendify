@@ -123,7 +123,7 @@ class SmsController extends GetxController {
 
   Future<void> scanSms() async {
     if (!Platform.isAndroid) {
-      errorMessage.value = 'SMS scanning is only available on Android.';
+      errorMessage.value = 'A leitura de SMS só funciona no Android.';
       return;
     }
 
@@ -136,7 +136,7 @@ class SmsController extends GetxController {
       if (!status.isGranted) {
         hasPermission.value = false;
         errorMessage.value =
-            'SMS permission denied. Please allow SMS access in Settings.';
+            'Permissão de SMS negada. Libere o acesso nas configurações.';
         return;
       }
       hasPermission.value = true;
@@ -155,14 +155,14 @@ class SmsController extends GetxController {
         count: 2000,
       );
 
-      // Matches common Indian bank sender IDs (VM-SBIINB, AX-STATEBANK, BZ-HDFCBK, etc.)
+      // Remetentes de bancos e meios de pagamento brasileiros
       final financialSenders = RegExp(
-        r'(hdfc|sbi|icici|axis|kotak|pnb|bob|canara|union|indus|'
-        r'rbl|idfc|federal|bandhan|paytm|phonepe|gpay|bhim|upi|'
-        r'amex|citibank|hsbc|dbs|swiggy|zomato|amazon|flipkart|'
-        r'statebank|sbiyono|vijaya|uco|allahabad|obc|central|dena|'
-        r'syndicate|andhra|corporation|indian bank|iob|boi|maharashtra|'
-        r'neft|imps|rtgs|nach|mandate)',
+        r'(nubank|itau|itaú|bradesco|santander|caixa|cef|'
+        r'banco do brasil|bancobrasil|\bbb\b|banco inter|\binter\b|c6 ?bank|\bc6\b|'
+        r'original|\bnext\b|neon|picpay|mercado ?pago|pagbank|pagseguro|'
+        r'sicredi|sicoob|banrisul|\bbtg\b|safra|will ?bank|votorantim|'
+        r'banestes|bnb|brb|daycoval|pan|agibank|\bstone\b|cielo|getnet|'
+        r'rede|sumup|infinitepay|\bpix\b|visa|mastercard|elo)',
         caseSensitive: false,
       );
 
@@ -180,23 +180,26 @@ class SmsController extends GetxController {
         final lower = body.toLowerCase();
         final isFinancial = financialSenders.hasMatch(address) ||
             financialSenders.hasMatch(body) ||
-            lower.contains('debited') ||
-            lower.contains('credited') ||
-            lower.contains('debit') ||
-            lower.contains('credit') ||
-            lower.contains('rs.') ||
-            lower.contains('rs ') ||
-            lower.contains('inr') ||
-            lower.contains('₹') ||
-            lower.contains('txn') ||
-            lower.contains('transaction') ||
-            lower.contains('transferred') ||
-            lower.contains('payment of') ||
-            lower.contains('paid') ||
-            lower.contains('a/c') ||
-            lower.contains('acct') ||
-            lower.contains('withdrawn') ||
-            lower.contains('purchase');
+            lower.contains('r\$') ||
+            lower.contains('compra') ||
+            lower.contains('debitado') ||
+            lower.contains('debitada') ||
+            lower.contains('creditado') ||
+            lower.contains('creditada') ||
+            lower.contains('débito') ||
+            lower.contains('debito') ||
+            lower.contains('crédito') ||
+            lower.contains('credito') ||
+            lower.contains('pix') ||
+            lower.contains('transferência') ||
+            lower.contains('transferencia') ||
+            lower.contains('pagamento') ||
+            lower.contains('saque') ||
+            lower.contains('boleto') ||
+            lower.contains('fatura') ||
+            lower.contains('salário') ||
+            lower.contains('salario') ||
+            lower.contains('estorno');
 
         if (isFinancial) {
           payloads.add(_SmsPayload(
@@ -224,10 +227,10 @@ class SmsController extends GetxController {
 
       if (filtered.isEmpty) {
         errorMessage.value =
-            'No new transactions found in the last $_scanDays days.';
+            'Nenhum lançamento novo nos últimos $_scanDays dias.';
       }
     } catch (e) {
-      errorMessage.value = 'Failed to read SMS: ${e.toString()}';
+      errorMessage.value = 'Não foi possível ler os SMS: ${e.toString()}';
     } finally {
       isLoading.value = false;
     }

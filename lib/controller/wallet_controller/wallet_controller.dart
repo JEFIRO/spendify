@@ -27,17 +27,17 @@ class TransactionController extends GetxController {
     try {
       // Validate inputs first
       if (amountController.text.isEmpty) {
-        if (!silent) { CustomToast.errorToast('Error', 'Amount cannot be empty'); }
+        if (!silent) { CustomToast.errorToast('Erro', 'Informe o valor'); }
         return;
       }
 
       if (titleController.text.isEmpty) {
-        if (!silent) { CustomToast.errorToast('Error', 'Title cannot be empty'); }
+        if (!silent) { CustomToast.errorToast('Erro', 'Informe uma descrição'); }
         return;
       }
 
       if (selectedCategory.value.isEmpty) {
-        if (!silent) { CustomToast.errorToast('Error', 'Please select a category'); }
+        if (!silent) { CustomToast.errorToast('Erro', 'Escolha uma categoria'); }
         return;
       }
 
@@ -50,7 +50,7 @@ class TransactionController extends GetxController {
       try {
         amount = double.parse(amountController.text);
       } catch (e) {
-        if (!silent) { CustomToast.errorToast('Error', 'Please enter a valid amount'); }
+        if (!silent) { CustomToast.errorToast('Erro', 'Informe um valor válido'); }
         isLoading.value = false;
         isSubmitted.value = false;
         return;
@@ -58,7 +58,7 @@ class TransactionController extends GetxController {
 
       // Add resource
       if (currentUser == null) {
-        if (!silent) CustomToast.errorToast('Error', 'Not signed in');
+        if (!silent) CustomToast.errorToast('Erro', 'Você não está conectado');
         return;
       }
       await supabaseC.from('transactions').insert({
@@ -71,7 +71,6 @@ class TransactionController extends GetxController {
       });
 
       // Update balance based on transaction type
-      await updateBalance(amount, selectedType.value);
 
       if (!silent) {
         // Fetch complete balance data first (to fix the main issue)
@@ -103,7 +102,7 @@ class TransactionController extends GetxController {
 
             if (prevSpent / budget < 1.0 && monthSpent / budget >= 1.0) {
               NotificationService.showBudgetAlert(
-                title: 'Monthly budget exceeded!',
+                title: 'Orçamento do mês estourado!',
                 body: 'You\'ve gone over your $sym${budget.toStringAsFixed(0)} monthly budget.',
               );
             } else if (prevSpent / budget < 0.8 && monthSpent / budget >= 0.8) {
@@ -132,7 +131,7 @@ class TransactionController extends GetxController {
         Get.back();
 
         // Show success message
-        CustomToast.successToast('Success', 'Transaction submitted successfully');
+        CustomToast.successToast('Pronto', 'Lançamento salvo');
       }
     } catch (e) {
       // Log the error for debugging
@@ -140,7 +139,7 @@ class TransactionController extends GetxController {
 
       if (!silent) {
         // Show error message if transaction submission fails
-        CustomToast.errorToast('Failure', "Failed to submit transaction");
+        CustomToast.errorToast('Falha', "Failed to submit transaction");
       }
       rethrow; // Let batch importers handle individual errors
     } finally {
@@ -154,29 +153,6 @@ class TransactionController extends GetxController {
     titleController.clear();
     selectedCategory.value = '';
     selectedDate.value = DateTime.now().toIso8601String();
-  }
-
-  Future<void> updateBalance(double amount, String type) async {
-    try {
-      final uid = supabaseC.auth.currentUser?.id;
-      if (uid == null) return;
-
-      // Use the locally cached balance (always recomputed from all transactions by
-      // fetchTotalBalanceData) instead of reading from users.balance, which can be
-      // stale after delete/edit operations that don't update the users table.
-      final currentBalance = homeC.totalBalance.value;
-      final newBalance = type == 'income' ? currentBalance + amount : currentBalance - amount;
-
-      await supabaseC.from("users").update({'balance': newBalance}).eq('id', uid);
-
-      // Update local value
-      homeC.totalBalance.value = newBalance;
-
-      debugPrint("User's balance updated successfully to: $newBalance");
-    } catch (error) {
-      debugPrint("Error updating user's balance: $error");
-      CustomToast.errorToast('Error', 'Failed to update balance');
-    }
   }
 
   Future<void> deleteTransaction(String transactionId) async {
@@ -332,8 +308,8 @@ class TransactionController extends GetxController {
       final sym = homeC.currencySymbol.value;
       final saved = budget - monthSpent;
       NotificationService.showMilestone(
-        'Under budget this month! 🎉',
-        'You stayed $sym${saved.toStringAsFixed(0)} under your budget. Great discipline!',
+        'Dentro do orçamento! 🎉',
+        'Você ficou $sym${saved.toStringAsFixed(0)} abaixo do orçamento. Mandou bem!',
       );
     } catch (e) {
       debugPrint('_checkUnderBudgetMilestone error: $e');

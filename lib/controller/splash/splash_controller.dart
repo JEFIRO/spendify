@@ -26,14 +26,21 @@ class SplashController extends GetxController {
       try {
         final profile = await supabaseC
             .from('user_profiles')
-            .select('onboarding_complete')
+            .select('onboarding_complete, diagnosis_complete')
             .eq('user_id', session.user.id)
             .maybeSingle();
 
-        if (profile != null && profile['onboarding_complete'] == true) {
-          Get.offAll(const BottomNav());
-        } else {
+        // Três destinos: quem não fez o onboarding vai para ele; quem fez mas
+        // não concluiu o diagnóstico vai para o diagnóstico; o resto vai para casa.
+        final fezOnboarding = profile != null && profile['onboarding_complete'] == true;
+        final fezDiagnostico = profile != null && profile['diagnosis_complete'] == true;
+
+        if (!fezOnboarding) {
           Get.offAllNamed(Routes.ONBOARDING);
+        } else if (!fezDiagnostico) {
+          Get.offAllNamed(Routes.DIAGNOSIS);
+        } else {
+          Get.offAll(const BottomNav());
         }
       } catch (_) {
         // Offline or table error — user is logged in so go home, not onboarding

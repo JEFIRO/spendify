@@ -31,13 +31,13 @@ class TopBarContents extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Welcome back,',
+                    'Olá,',
                     style: AppTypography.caption(
                         Colors.white.withOpacity(0.65)),
                   ),
                   const SizedBox(height: AppDimens.spaceXXS),
                   Text(
-                    firstName.isEmpty ? 'Friend' : firstName,
+                    firstName.isEmpty ? 'por aqui' : firstName,
                     style: AppTypography.heading2(Colors.white),
                   ),
                 ],

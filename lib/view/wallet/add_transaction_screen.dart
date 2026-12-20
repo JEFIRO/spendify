@@ -2,13 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
-import 'package:intl/intl.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/controller/home_controller/home_controller.dart';
 import 'package:spendify/controller/wallet_controller/wallet_controller.dart';
 import 'package:spendify/services/voice_parser_service.dart';
 import 'package:spendify/utils/utils.dart';
+import 'package:spendify/config/formatters.dart';
+import 'package:spendify/config/feature_flags.dart';
 
 class AddTransactionScreen extends StatefulWidget {
   final String initialType;
@@ -41,6 +42,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
 
   Future<void> _initSpeech() async {
+    if (!FeatureFlags.voiceEntry) {
+      _speechAvailable = false;
+      return;
+    }
     try {
       _speechAvailable = await _speech.initialize();
     } catch (_) {
@@ -94,8 +99,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       // Warn if confidence is below 60% so the user knows to double-check
       if ((result.categoryConfidence ?? 1.0) < 0.6) {
         Future.microtask(() => Get.snackbar(
-              'Check category',
-              'Voice picked "${result.category}" — tap another if wrong',
+              'Confira a categoria',
+              'Entendi "${result.category}" — toque em outra se estiver errado',
               snackPosition: SnackPosition.TOP,
               duration: const Duration(seconds: 3),
               backgroundColor: AppColor.darkCard,
@@ -251,7 +256,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     if (controller.titleController.text.trim().isEmpty) {
       final cat = controller.selectedCategory.value;
       controller.titleController.text =
-          cat.isNotEmpty ? cat : (_isExpense.value ? 'Expense' : 'Income');
+          cat.isNotEmpty ? cat : (_isExpense.value ? 'Despesa' : 'Receita');
     }
     controller.addResource();
   }
@@ -297,11 +302,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                               child: Obx(() => Text(
                                     _isEditMode
                                         ? (_isExpense.value
-                                            ? 'Edit Expense'
-                                            : 'Edit Income')
+                                            ? 'Editar despesa'
+                                            : 'Editar receita')
                                         : (_isExpense.value
-                                            ? 'Add Expense'
-                                            : 'Add Income'),
+                                            ? 'Nova despesa'
+                                            : 'Nova receita'),
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
                                       color: textPrimary,
@@ -310,14 +315,15 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                     ),
                                   )),
                             ),
-                            // Voice input button
+                            // Lançamento por voz — FeatureFlags.voiceEntry
+                            if (FeatureFlags.voiceEntry)
                             IconButton(
                               icon: const PhosphorIcon(
                                 PhosphorIconsLight.microphone,
                                 color: AppColor.primary,
                                 size: 22,
                               ),
-                              tooltip: 'Add by voice',
+                              tooltip: 'Ditar',
                               onPressed: _startVoiceInput,
                             ),
                           ],
@@ -398,7 +404,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'Enter Amount',
+                              'Informe o valor',
                               style: TextStyle(color: textMuted, fontSize: 13),
                             ),
                           ],
@@ -423,7 +429,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                               divColor: divColor,
                               icon: PhosphorIconsLight.calendar,
                               label: Obx(() => Text(
-                                    DateFormat('EEE, MMM d yyyy').format(
+                                    Fmt.weekdayDate(
                                         DateTime.parse(
                                             controller.selectedDate.value)),
                                     style: TextStyle(
@@ -447,7 +453,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                 textMuted: textMuted,
                                 divColor: divColor,
                                 icon: PhosphorIconsLight.pencilSimple,
-                                label: Text('Add a note',
+                                label: Text('Adicionar observação',
                                     style: TextStyle(
                                         color: textMuted, fontSize: 14)),
                                 trailing: PhosphorIcon(
@@ -477,7 +483,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                       color: textPrimary, fontSize: 14),
                                   cursorColor: AppColor.primary,
                                   decoration: InputDecoration(
-                                    hintText: 'Type a note…',
+                                    hintText: 'Escreva uma observação…',
                                     hintStyle: TextStyle(
                                         color: textMuted, fontSize: 14),
                                     border: InputBorder.none,
@@ -507,8 +513,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 final btnColor =
                     _isExpense.value ? AppColor.expense : AppColor.income;
                 final label = _isEditMode
-                    ? 'Save Changes'
-                    : (_isExpense.value ? 'Add Expense' : 'Add Income');
+                    ? 'Salvar'
+                    : (_isExpense.value ? 'Nova despesa' : 'Nova receita');
                 return Padding(
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
                   child: GestureDetector(
@@ -719,7 +725,7 @@ class _TypePills extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         _Pill(
-          label: 'Expenses',
+          label: 'Despesas',
           isSelected: isExpense,
           activeColor: AppColor.expense,
           isDark: isDark,
@@ -727,7 +733,7 @@ class _TypePills extends StatelessWidget {
         ),
         const SizedBox(width: 10),
         _Pill(
-          label: 'Income',
+          label: 'Receita',
           isSelected: !isExpense,
           activeColor: AppColor.income,
           isDark: isDark,
@@ -911,7 +917,7 @@ class _VoiceSheetState extends State<_VoiceSheet>
       onResult: (result) => widget.voiceText.value = result.recognizedWords,
       listenFor: const Duration(seconds: 25),
       pauseFor: const Duration(seconds: 5),
-      localeId: 'en_IN',
+      localeId: 'pt_BR',
       listenOptions: SpeechListenOptions(cancelOnError: true, partialResults: true),
     );
     widget.isListening.value = true;
@@ -995,10 +1001,10 @@ class _VoiceSheetState extends State<_VoiceSheet>
             ),
             const SizedBox(height: 20),
 
-            Text('Listening…',
+            Text('Ouvindo…',
                 style: TextStyle(color: textPrimary, fontSize: 20, fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
-            Text('Speak naturally — amount, place, category',
+            Text('Fale naturalmente — valor, lugar, categoria',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: textMuted, fontSize: 13)),
             const SizedBox(height: 18),
@@ -1022,7 +1028,7 @@ class _VoiceSheetState extends State<_VoiceSheet>
                   ),
                 ),
                 child: Text(
-                  text.isEmpty ? 'Start speaking…' : text,
+                  text.isEmpty ? 'Pode falar…' : text,
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: text.isEmpty ? textMuted : textPrimary,
@@ -1045,7 +1051,7 @@ class _VoiceSheetState extends State<_VoiceSheet>
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: const Center(
-                  child: Text('Done',
+                  child: Text('Pronto',
                       style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
                 ),
               ),
@@ -1073,7 +1079,7 @@ class _TextInputSheet extends StatefulWidget {
 class _TextInputSheetState extends State<_TextInputSheet> {
   late final TextEditingController _tc;
 
-  static const _examples = ['₹200 Zomato', '500 petrol', '1000 groceries', 'Netflix 649', '250 auto'];
+  static const _examples = ['R\$50 iFood', '120 gasolina', '300 mercado', 'Netflix 55', '25 uber'];
 
   @override
   void initState() {
@@ -1137,8 +1143,8 @@ class _TextInputSheetState extends State<_TextInputSheet> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Quick Add', style: TextStyle(color: textPrimary, fontSize: 17, fontWeight: FontWeight.w700)),
-                  Text('Describe in plain words', style: TextStyle(color: textMuted, fontSize: 13)),
+                  Text('Lançamento rápido', style: TextStyle(color: textPrimary, fontSize: 17, fontWeight: FontWeight.w700)),
+                  Text('Fale do seu jeito', style: TextStyle(color: textMuted, fontSize: 13)),
                 ],
               ),
             ],
@@ -1154,7 +1160,7 @@ class _TextInputSheetState extends State<_TextInputSheet> {
             onSubmitted: (_) => _apply(),
             textCapitalization: TextCapitalization.sentences,
             decoration: InputDecoration(
-              hintText: 'e.g. 200 Zomato or 500 petrol',
+              hintText: 'ex.: 50 iFood ou 120 gasolina',
               hintStyle: TextStyle(color: textMuted, fontSize: 14),
               filled: true,
               fillColor: inputBg,
@@ -1176,7 +1182,7 @@ class _TextInputSheetState extends State<_TextInputSheet> {
           const SizedBox(height: 14),
 
           // Example chips
-          Text('Try these:', style: TextStyle(color: textMuted, fontSize: 12, fontWeight: FontWeight.w500)),
+          Text('Exemplos:', style: TextStyle(color: textMuted, fontSize: 12, fontWeight: FontWeight.w500)),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -1206,7 +1212,7 @@ class _TextInputSheetState extends State<_TextInputSheet> {
                 borderRadius: BorderRadius.circular(16),
               ),
               child: const Center(
-                child: Text('Parse & Fill', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600)),
+                child: Text('Interpretar', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600)),
               ),
             ),
           ),

@@ -56,7 +56,7 @@ class TransactionListItem extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    tx['description']?.toString().isNotEmpty == true ? tx['description'].toString() : category.isNotEmpty ? category : 'Transaction',
+                    tx['description']?.toString().isNotEmpty == true ? tx['description'].toString() : category.isNotEmpty ? category : 'Lançamento',
                     style: TextStyle(color: textPrimary, fontSize: 14, fontWeight: FontWeight.w500),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

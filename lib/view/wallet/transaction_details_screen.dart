@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/controller/home_controller/home_controller.dart';
 import 'package:spendify/controller/wallet_controller/wallet_controller.dart';
 import 'package:spendify/model/categories_model.dart';
 import 'package:spendify/view/wallet/add_transaction_screen.dart';
+import 'package:spendify/config/formatters.dart';
 
 class TransactionDetailsScreen extends StatelessWidget {
   final Map<String, dynamic> transaction;
@@ -47,7 +47,7 @@ class TransactionDetailsScreen extends StatelessWidget {
           icon: PhosphorIcon(PhosphorIconsLight.arrowLeft, color: textPrimary, size: 20),
           onPressed: Get.back,
         ),
-        title: Text('Details', style: TextStyle(color: textPrimary, fontSize: 17, fontWeight: FontWeight.w600)),
+        title: Text('Detalhes', style: TextStyle(color: textPrimary, fontSize: 17, fontWeight: FontWeight.w600)),
         actions: [
           IconButton(
             icon: PhosphorIcon(PhosphorIconsLight.pencilSimple, color: textMuted, size: 20),
@@ -94,16 +94,16 @@ class TransactionDetailsScreen extends StatelessWidget {
                     style: TextStyle(color: amountColor, fontSize: 36, fontWeight: FontWeight.w800, letterSpacing: -1.5),
                   ),
                   const SizedBox(height: 4),
-                  Text(DateFormat('MMMM d, yyyy').format(date), style: TextStyle(color: textMuted, fontSize: 13)),
+                  Text(Fmt.fullDate(date), style: TextStyle(color: textMuted, fontSize: 13)),
                   const SizedBox(height: 32),
                 ],
               ),
             ),
 
             Divider(height: 1, color: divColor),
-            _Row(label: 'Category', value: category.isNotEmpty ? category : '—', primary: textPrimary, muted: textMuted, div: divColor),
-            _Row(label: 'Type', value: isExpense ? 'Expense' : 'Income', primary: amountColor, muted: textMuted, div: divColor),
-            _Row(label: 'Date', value: DateFormat('EEE, d MMM yyyy').format(date), primary: textPrimary, muted: textMuted, div: divColor, last: true),
+            _Row(label: 'Categoria', value: category.isNotEmpty ? category : '—', primary: textPrimary, muted: textMuted, div: divColor),
+            _Row(label: 'Tipo', value: isExpense ? 'Despesa' : 'Receita', primary: amountColor, muted: textMuted, div: divColor),
+            _Row(label: 'Data', value: Fmt.weekdayDate(date), primary: textPrimary, muted: textMuted, div: divColor, last: true),
           ],
         ),
       ),
@@ -114,11 +114,11 @@ class TransactionDetailsScreen extends StatelessWidget {
     final ok = await Get.dialog<bool>(AlertDialog(
       backgroundColor: isDark ? AppColor.darkCard : Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: Text('Delete?', style: TextStyle(color: primary, fontSize: 18, fontWeight: FontWeight.w700)),
-      content: Text('This will be permanently deleted.', style: TextStyle(color: muted, fontSize: 14)),
+      title: Text('Excluir?', style: TextStyle(color: primary, fontSize: 18, fontWeight: FontWeight.w700)),
+      content: Text('Isso será excluído definitivamente.', style: TextStyle(color: muted, fontSize: 14)),
       actions: [
-        TextButton(onPressed: () => Get.back(result: false), child: Text('Cancel', style: TextStyle(color: muted))),
-        TextButton(onPressed: () => Get.back(result: true), child: const Text('Delete', style: TextStyle(color: AppColor.expense, fontWeight: FontWeight.w600))),
+        TextButton(onPressed: () => Get.back(result: false), child: Text('Cancelar', style: TextStyle(color: muted))),
+        TextButton(onPressed: () => Get.back(result: true), child: const Text('Excluir', style: TextStyle(color: AppColor.expense, fontWeight: FontWeight.w600))),
       ],
     ));
     if (ok == true) {

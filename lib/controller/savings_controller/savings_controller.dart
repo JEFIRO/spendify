@@ -29,7 +29,7 @@ class SavingsController extends GetxController {
       goals.value = response.map((m) => SavingsGoal.fromMap(m)).toList();
     } catch (e) {
       debugPrint('Error fetching savings goals: $e');
-      CustomToast.errorToast('Error', 'Failed to load savings goals');
+      CustomToast.errorToast('Erro', 'Não foi possível carregar as metas');
     } finally {
       isLoading.value = false;
     }
@@ -69,10 +69,10 @@ class SavingsController extends GetxController {
           }
         }
       }
-      CustomToast.successToast('Goal created', 'Savings goal added');
+      CustomToast.successToast('Meta criada', 'Meta de poupança criada');
     } catch (e) {
       debugPrint('Error adding savings goal: $e');
-      CustomToast.errorToast('Error', 'Failed to create savings goal');
+      CustomToast.errorToast('Erro', 'Não foi possível criar a meta');
     }
   }
 
@@ -88,18 +88,18 @@ class SavingsController extends GetxController {
       final idx = goals.indexWhere((g) => g.id == goalId);
       if (idx != -1) goals[idx] = goal.copyWith(savedAmount: newSaved);
       if (newSaved >= goal.targetAmount) {
-        CustomToast.successToast('Goal reached! 🎉', '${goal.name} is fully funded!');
+        CustomToast.successToast('Meta batida! 🎉', '${goal.name} is fully funded!');
         NotificationService.showMilestone(
           '${goal.emoji} Goal reached!',
           '${goal.name} is fully funded! Time to celebrate 🎉',
         );
       } else {
         final sym = Get.find<HomeController>().currencySymbol.value;
-        CustomToast.successToast('Added!', '$sym${amount.toStringAsFixed(0)} saved toward ${goal.name}');
+        CustomToast.successToast('Guardado!', '$sym${amount.toStringAsFixed(0)} saved toward ${goal.name}');
       }
     } catch (e) {
       debugPrint('Error updating savings: $e');
-      CustomToast.errorToast('Error', 'Failed to update savings');
+      CustomToast.errorToast('Erro', 'Não foi possível atualizar a meta');
     }
   }
 
@@ -108,10 +108,10 @@ class SavingsController extends GetxController {
       await supabaseC.from('savings_goals').delete().eq('id', goalId);
       goals.removeWhere((g) => g.id == goalId);
       await NotificationService.cancelSavingsReminder(goalId);
-      CustomToast.successToast('Deleted', 'Savings goal removed');
+      CustomToast.successToast('Excluído', 'Meta de poupança removida');
     } catch (e) {
       debugPrint('Error deleting savings goal: $e');
-      CustomToast.errorToast('Error', 'Failed to delete savings goal');
+      CustomToast.errorToast('Erro', 'Não foi possível excluir a meta');
     }
   }
 }

@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/controller/splits_controller/splits_controller.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/model/group_model.dart';
+import 'package:spendify/config/formatters.dart';
 
 class AddSplitScreen extends StatefulWidget {
   final SplitsController ctrl;
@@ -22,7 +22,7 @@ class _AddSplitScreenState extends State<AddSplitScreen> {
   final _notesCtrl = TextEditingController();
 
   DateTime _date = DateTime.now();
-  String _category = 'Others';
+  String _category = 'Outros';
   String? _paidByUserId;
   bool _equalSplit = true;
 
@@ -31,9 +31,9 @@ class _AddSplitScreenState extends State<AddSplitScreen> {
   late final Worker _membersWorker;
 
   static const _categories = [
-    'Food & Drinks', 'Groceries', 'Transport', 'Car', 'Shopping',
-    'Bills & Fees', 'Health', 'Entertainment', 'Travel', 'Investments',
-    'Education', 'Subscriptions', 'Gifts', 'Others',
+    'Alimentação', 'Mercado', 'Transporte', 'Carro', 'Compras',
+    'Contas', 'Saúde', 'Lazer', 'Viagem', 'Investimentos',
+    'Educação', 'Assinaturas', 'Presentes', 'Outros',
   ];
 
   @override
@@ -94,7 +94,7 @@ class _AddSplitScreenState extends State<AddSplitScreen> {
           onPressed: () => Get.back(),
         ),
         title: Text(
-          'Add expense',
+          'Nova despesa',
           style: TextStyle(
             color: textPrimary,
             fontSize: 17,
@@ -116,8 +116,8 @@ class _AddSplitScreenState extends State<AddSplitScreen> {
               controller: _titleCtrl,
               textCapitalization: TextCapitalization.sentences,
               decoration: const InputDecoration(
-                labelText: 'Description',
-                hintText: 'e.g. Dinner, Hotel, Taxi...',
+                labelText: 'Descrição',
+                hintText: 'ex.: Jantar, Hotel, Táxi...',
               ),
             ),
             const SizedBox(height: 16),
@@ -131,14 +131,14 @@ class _AddSplitScreenState extends State<AddSplitScreen> {
               ],
               onChanged: (_) => setState(() {}),
               decoration: const InputDecoration(
-                labelText: 'Total amount',
-                prefixText: '₹ ',
+                labelText: 'Valor total',
+                prefixText: 'R\$ ',
               ),
             ),
             const SizedBox(height: 16),
 
             // ── Date ────────────────────────────────────────────────────────
-            _SectionLabel(label: 'Date', textMuted: textMuted),
+            _SectionLabel(label: 'Data', textMuted: textMuted),
             const SizedBox(height: 8),
             GestureDetector(
               onTap: () => _pickDate(context),
@@ -154,7 +154,7 @@ class _AddSplitScreenState extends State<AddSplitScreen> {
                     PhosphorIcon(PhosphorIconsLight.calendarBlank, size: 16, color: textMuted),
                     const SizedBox(width: 10),
                     Text(
-                      DateFormat('d MMMM yyyy').format(_date),
+                      Fmt.fullDate(_date),
                       style: TextStyle(color: textPrimary, fontSize: 14, fontWeight: FontWeight.w500),
                     ),
                     const Spacer(),
@@ -166,7 +166,7 @@ class _AddSplitScreenState extends State<AddSplitScreen> {
             const SizedBox(height: 20),
 
             // ── Category ────────────────────────────────────────────────────
-            _SectionLabel(label: 'Category', textMuted: textMuted),
+            _SectionLabel(label: 'Categoria', textMuted: textMuted),
             const SizedBox(height: 10),
             SizedBox(
               height: 36,
@@ -205,12 +205,12 @@ class _AddSplitScreenState extends State<AddSplitScreen> {
             const SizedBox(height: 20),
 
             // ── Paid by ─────────────────────────────────────────────────────
-            _SectionLabel(label: 'Paid by', textMuted: textMuted),
+            _SectionLabel(label: 'Quem pagou', textMuted: textMuted),
             const SizedBox(height: 10),
             Obx(() {
               final members = widget.ctrl.members;
               if (members.isEmpty) {
-                return Text('Loading members…', style: TextStyle(color: textMuted, fontSize: 13));
+                return Text('Carregando participantes…', style: TextStyle(color: textMuted, fontSize: 13));
               }
               final myUid = supabaseC.auth.currentUser?.id;
               return Wrap(
@@ -244,7 +244,7 @@ class _AddSplitScreenState extends State<AddSplitScreen> {
             const SizedBox(height: 20),
 
             // ── Split method ────────────────────────────────────────────────
-            _SectionLabel(label: 'Split method', textMuted: textMuted),
+            _SectionLabel(label: 'Como dividir', textMuted: textMuted),
             const SizedBox(height: 10),
             Container(
               decoration: BoxDecoration(
@@ -255,14 +255,14 @@ class _AddSplitScreenState extends State<AddSplitScreen> {
               child: Row(
                 children: [
                   _SplitMethodTab(
-                    label: 'Equal',
+                    label: 'Igual',
                     icon: PhosphorIconsLight.equals,
                     isActive: _equalSplit,
                     isDark: isDark,
                     onTap: () => setState(() => _equalSplit = true),
                   ),
                   _SplitMethodTab(
-                    label: 'Custom',
+                    label: 'Personalizado',
                     icon: PhosphorIconsLight.pencilSimple,
                     isActive: !_equalSplit,
                     isDark: isDark,
@@ -274,12 +274,12 @@ class _AddSplitScreenState extends State<AddSplitScreen> {
             const SizedBox(height: 16),
 
             // ── Per-member shares ────────────────────────────────────────────
-            _SectionLabel(label: 'Shares', textMuted: textMuted),
+            _SectionLabel(label: 'Cotas', textMuted: textMuted),
             const SizedBox(height: 10),
             Obx(() {
               final members = widget.ctrl.members;
               if (members.isEmpty) {
-                return Text('Loading members…', style: TextStyle(color: textMuted, fontSize: 13));
+                return Text('Carregando participantes…', style: TextStyle(color: textMuted, fontSize: 13));
               }
               return Column(
                 children: _buildShareRows(members, textPrimary, textMuted, cardBg, border),
@@ -292,8 +292,8 @@ class _AddSplitScreenState extends State<AddSplitScreen> {
               controller: _notesCtrl,
               maxLines: 2,
               decoration: const InputDecoration(
-                labelText: 'Notes (optional)',
-                hintText: 'Any extra details...',
+                labelText: 'Observações (opcional)',
+                hintText: 'Detalhes adicionais...',
               ),
             ),
             const SizedBox(height: 32),
@@ -309,7 +309,7 @@ class _AddSplitScreenState extends State<AddSplitScreen> {
                         height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                       )
-                    : const Text('Add expense'),
+                    : const Text('Nova despesa'),
               ),
             )),
           ],
@@ -376,7 +376,7 @@ class _AddSplitScreenState extends State<AddSplitScreen> {
             if (_equalSplit)
               Text(
                 total > 0
-                    ? '₹${NumberFormat('#,##0.00').format(equalShare)}'
+                    ? 'R\$${Fmt.number(equalShare)}'
                     : '—',
                 style: TextStyle(
                   color: textMuted,
@@ -400,7 +400,7 @@ class _AddSplitScreenState extends State<AddSplitScreen> {
                     fontWeight: FontWeight.w600,
                   ),
                   decoration: InputDecoration(
-                    prefixText: '₹ ',
+                    prefixText: 'R\$ ',
                     prefixStyle: TextStyle(color: textMuted, fontSize: 13),
                     isDense: true,
                     border: InputBorder.none,
@@ -444,21 +444,21 @@ class _AddSplitScreenState extends State<AddSplitScreen> {
     final total = double.tryParse(_amountCtrl.text) ?? 0;
 
     if (title.isEmpty) {
-      _showError('Please enter a description');
+      _showError('Informe uma descrição');
       return;
     }
     if (total <= 0) {
-      _showError('Please enter a valid amount');
+      _showError('Informe um valor válido');
       return;
     }
     if (_paidByUserId == null) {
-      _showError('Please select who paid');
+      _showError('Selecione quem pagou');
       return;
     }
 
     final members = List<GroupMember>.from(widget.ctrl.members);
     if (members.isEmpty) {
-      _showError('Members are still loading, please wait');
+      _showError('Ainda carregando os participantes, aguarde');
       return;
     }
 
@@ -478,8 +478,8 @@ class _AddSplitScreenState extends State<AddSplitScreen> {
       // Validate custom amounts sum
       if ((customTotal - total).abs() > 0.02) {
         _showError(
-          'Custom amounts (₹${NumberFormat('#,##0.00').format(customTotal)}) '
-          'must add up to ₹${NumberFormat('#,##0.00').format(total)}',
+          'Custom amounts (R\$${Fmt.number(customTotal)}) '
+          'must add up to R\$${Fmt.number(total)}',
         );
         return;
       }

@@ -37,7 +37,7 @@ class SplitsScreen extends StatelessWidget {
               )
             : null,
         title: Text(
-          'Splits',
+          'Divisões',
           style: TextStyle(
             color: textPrimary,
             fontSize: 17,
@@ -47,14 +47,14 @@ class SplitsScreen extends StatelessWidget {
         actions: [
           _ActionButton(
             icon: PhosphorIconsLight.userPlus,
-            label: 'Join',
+            label: 'Entrar',
             isDark: isDark,
             onTap: () => _showJoinSheet(context, ctrl, isDark),
           ),
           const SizedBox(width: 8),
           _ActionButton(
             icon: PhosphorIconsLight.plus,
-            label: 'New',
+            label: 'Novo',
             isDark: isDark,
             isPrimary: true,
             onTap: () => _showCreateSheet(context, ctrl, isDark),
@@ -224,10 +224,10 @@ class _EmptyState extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 20),
-            Text('No groups yet', style: TextStyle(color: textPrimary, fontSize: 18, fontWeight: FontWeight.w700)),
+            Text('Nenhum grupo ainda', style: TextStyle(color: textPrimary, fontSize: 18, fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             Text(
-              'Create a group for your trip or flat, share the code with friends and split expenses together.',
+              'Crie um grupo para a viagem ou a casa, compartilhe o código e dividam as despesas.',
               style: TextStyle(color: textMuted, fontSize: 14, height: 1.5),
               textAlign: TextAlign.center,
             ),
@@ -236,7 +236,7 @@ class _EmptyState extends StatelessWidget {
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: onCreate,
-                child: const Text('Create a group'),
+                child: const Text('Criar um grupo'),
               ),
             ),
             const SizedBox(height: 10),
@@ -250,7 +250,7 @@ class _EmptyState extends StatelessWidget {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(100)),
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
-                child: const Text('Join with a code'),
+                child: const Text('Entrar com um código'),
               ),
             ),
           ],
@@ -357,13 +357,13 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
             ),
           ),
           const SizedBox(height: 20),
-          Text('Create a group', style: TextStyle(color: textPrimary, fontSize: 18, fontWeight: FontWeight.w700)),
+          Text('Criar um grupo', style: TextStyle(color: textPrimary, fontSize: 18, fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
-          Text('Share the invite code with friends', style: TextStyle(color: textMuted, fontSize: 13)),
+          Text('Compartilhe o código com o grupo', style: TextStyle(color: textMuted, fontSize: 13)),
           const SizedBox(height: 24),
 
           // Emoji picker
-          Text('Pick an emoji', style: TextStyle(color: textMuted, fontSize: 12, fontWeight: FontWeight.w500)),
+          Text('Escolha um emoji', style: TextStyle(color: textMuted, fontSize: 12, fontWeight: FontWeight.w500)),
           const SizedBox(height: 10),
           Wrap(
             spacing: 8,
@@ -393,8 +393,8 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
             autofocus: true,
             textCapitalization: TextCapitalization.words,
             decoration: const InputDecoration(
-              labelText: 'Group name',
-              hintText: 'e.g. Bali Trip, Flat expenses',
+              labelText: 'Nome do grupo',
+              hintText: 'ex.: Viagem, Despesas da casa',
             ),
           ),
           const SizedBox(height: 24),
@@ -405,7 +405,7 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
               onPressed: _loading ? null : _submit,
               child: _loading
                   ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : const Text('Create group'),
+                  : const Text('Criar grupo'),
             ),
           ),
         ],
@@ -474,9 +474,9 @@ class _JoinGroupSheetState extends State<_JoinGroupSheet> {
             ),
           ),
           const SizedBox(height: 20),
-          Text('Join a group', style: TextStyle(color: textPrimary, fontSize: 18, fontWeight: FontWeight.w700)),
+          Text('Entrar em um grupo', style: TextStyle(color: textPrimary, fontSize: 18, fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
-          Text('Ask the group creator for their invite code', style: TextStyle(color: textMuted, fontSize: 13)),
+          Text('Peça o código a quem criou o grupo', style: TextStyle(color: textMuted, fontSize: 13)),
           const SizedBox(height: 24),
           TextField(
             controller: _codeCtrl,
@@ -496,7 +496,7 @@ class _JoinGroupSheetState extends State<_JoinGroupSheet> {
               onPressed: _loading ? null : _submit,
               child: _loading
                   ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : const Text('Join group'),
+                  : const Text('Entrar no grupo'),
             ),
           ),
         ],

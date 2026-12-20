@@ -75,8 +75,8 @@ class NotificationService {
         body,
         const NotificationDetails(
           android: AndroidNotificationDetails(
-            _budgetChannelId, 'Budget Alerts',
-            channelDescription: 'Alerts when you approach or exceed a spending limit',
+            _budgetChannelId, 'Alertas de orçamento',
+            channelDescription: 'Avisa quando você se aproxima ou passa de um limite',
             importance: Importance.high,
             priority: Priority.high,
             icon: _icon,
@@ -108,8 +108,8 @@ class NotificationService {
 
       const details = NotificationDetails(
         android: AndroidNotificationDetails(
-          _savingsChannelId, 'Savings Reminders',
-          channelDescription: 'Reminders for upcoming savings goal deadlines',
+          _savingsChannelId, 'Lembretes de metas',
+          channelDescription: 'Avisa quando o prazo de uma meta está chegando',
           importance: Importance.high,
           priority: Priority.high,
           icon: _icon,
@@ -120,7 +120,7 @@ class NotificationService {
       if (sevenDaysBefore.isAfter(now)) {
         await _plugin.zonedSchedule(
           goalId.hashCode.abs() % 2000000000,
-          'Savings Reminder',
+          'Lembrete de meta',
           '$goalName deadline is in 7 days!',
           tz.TZDateTime.from(sevenDaysBefore, tz.local),
           details,
@@ -133,7 +133,7 @@ class NotificationService {
       if (oneDayBefore.isAfter(now)) {
         await _plugin.zonedSchedule(
           (goalId.hashCode.abs() % 2000000000) + 1,
-          'Last Reminder',
+          'Último lembrete',
           '$goalName deadline is tomorrow!',
           tz.TZDateTime.from(oneDayBefore, tz.local),
           details,
@@ -168,13 +168,13 @@ class NotificationService {
 
       await _plugin.zonedSchedule(
         _logReminderId,
-        'Quick check-in 📝',
+        'Dá uma passada aqui 📝',
         'You haven\'t logged in $afterDays days — tap to add a transaction.',
         tz.TZDateTime.from(scheduled, tz.local),
         const NotificationDetails(
           android: AndroidNotificationDetails(
-            _logChannelId, 'Log Reminders',
-            channelDescription: 'Reminds you to log transactions regularly',
+            _logChannelId, 'Lembretes de lançamento',
+            channelDescription: 'Lembra você de registrar os lançamentos',
             importance: Importance.defaultImportance,
             priority: Priority.defaultPriority,
             icon: _icon,
@@ -214,13 +214,13 @@ class NotificationService {
       await _plugin.cancel(_weeklyDigestId);
       await _plugin.zonedSchedule(
         _weeklyDigestId,
-        'Weekly digest: $sym${thisWeekSpent.toStringAsFixed(0)} spent',
+        'Resumo da semana: $sym${thisWeekSpent.toStringAsFixed(0)} gastos',
         body,
         tz.TZDateTime.from(nextMonday, tz.local),
         const NotificationDetails(
           android: AndroidNotificationDetails(
-            _weeklyChannelId, 'Weekly Digest',
-            channelDescription: 'Weekly spending summary every Monday morning',
+            _weeklyChannelId, 'Resumo semanal',
+            channelDescription: 'Resumo dos gastos toda segunda de manhã',
             importance: Importance.defaultImportance,
             priority: Priority.defaultPriority,
             icon: _icon,
@@ -251,21 +251,21 @@ class NotificationService {
       final firstOfNextMonth = DateTime(currentYear, currentMonth + 1, 1, 9, 0);
       final saved = totalIncome - totalSpent;
       final savedText = saved >= 0
-          ? 'Saved $sym${saved.toStringAsFixed(0)}.'
-          : 'Overspent by $sym${saved.abs().toStringAsFixed(0)}.';
+          ? 'Você guardou $sym${saved.toStringAsFixed(0)}.'
+          : 'Você passou $sym${saved.abs().toStringAsFixed(0)} do orçamento.';
       final body = '$sym${totalSpent.toStringAsFixed(0)} spent. $savedText'
           '${topCategory.isNotEmpty ? ' Top: $topCategory.' : ''}';
 
       await _plugin.cancel(_monthlyRecapId);
       await _plugin.zonedSchedule(
         _monthlyRecapId,
-        'Monthly recap — ${_monthName(currentMonth)}',
+        'Resumo de ${_monthName(currentMonth)}',
         body,
         tz.TZDateTime.from(firstOfNextMonth, tz.local),
         const NotificationDetails(
           android: AndroidNotificationDetails(
-            _monthlyChannelId, 'Monthly Recap',
-            channelDescription: 'Monthly spending recap on the 1st of each month',
+            _monthlyChannelId, 'Resumo mensal',
+            channelDescription: 'Resumo do mês todo dia 1º',
             importance: Importance.defaultImportance,
             priority: Priority.defaultPriority,
             icon: _icon,
@@ -297,13 +297,13 @@ class NotificationService {
 
       await _plugin.zonedSchedule(
         _dailySafeId,
-        'Safe to spend today: $sym${safeAmount.toStringAsFixed(0)}',
-        'Stay on track with your monthly budget.',
+        'Dá para gastar hoje: $sym${safeAmount.toStringAsFixed(0)}',
+        'Siga firme no orçamento do mês.',
         tz.TZDateTime.from(tomorrow, tz.local),
         const NotificationDetails(
           android: AndroidNotificationDetails(
-            _dailyChannelId, 'Daily Budget',
-            channelDescription: 'Daily safe-to-spend amount based on your budget',
+            _dailyChannelId, 'Orçamento diário',
+            channelDescription: 'Quanto dá para gastar hoje, com base no seu orçamento',
             importance: Importance.low,
             priority: Priority.low,
             icon: _icon,
@@ -330,8 +330,8 @@ class NotificationService {
         body,
         const NotificationDetails(
           android: AndroidNotificationDetails(
-            _milestoneChannelId, 'Milestones',
-            channelDescription: 'Celebratory notifications for hitting goals',
+            _milestoneChannelId, 'Conquistas',
+            channelDescription: 'Avisa quando você bate uma meta',
             importance: Importance.high,
             priority: Priority.high,
             icon: _icon,
@@ -357,12 +357,12 @@ class NotificationService {
       final pct = ((thisWeek - avgWeek) / avgWeek * 100).toInt();
       await _plugin.show(
         _immediateId(),
-        'Spending spike: $category',
+        'Pico de gasto: $category',
         '$sym${thisWeek.toStringAsFixed(0)} this week — $pct% above your average.',
         const NotificationDetails(
           android: AndroidNotificationDetails(
-            _spikeChannelId, 'Spend Spikes',
-            channelDescription: 'Alerts when a category is unusually high this week',
+            _spikeChannelId, 'Picos de gasto',
+            channelDescription: 'Avisa quando uma categoria sobe muito na semana',
             importance: Importance.defaultImportance,
             priority: Priority.defaultPriority,
             icon: _icon,
@@ -389,8 +389,8 @@ class NotificationService {
         body,
         const NotificationDetails(
           android: AndroidNotificationDetails(
-            _splitsChannelId, 'Group Splits',
-            channelDescription: 'Notifications for group joins, leaves and shared expenses',
+            _splitsChannelId, 'Divisões em grupo',
+            channelDescription: 'Avisa sobre entradas, saídas e despesas do grupo',
             importance: Importance.high,
             priority: Priority.high,
             icon: _icon,
@@ -406,8 +406,8 @@ class NotificationService {
   // ── Helpers ───────────────────────────────────────────────────────────────
 
   static String _monthName(int month) {
-    const names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-                   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const names = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
+                   'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
     return names[(month - 1).clamp(0, 11)];
   }
 }

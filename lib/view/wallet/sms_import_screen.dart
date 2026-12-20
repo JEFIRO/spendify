@@ -2,7 +2,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/controller/home_controller/home_controller.dart';
@@ -11,6 +10,7 @@ import 'package:spendify/controller/wallet_controller/wallet_controller.dart';
 import 'package:spendify/services/sms_parser_service.dart';
 import 'package:spendify/utils/utils.dart';
 import 'package:spendify/main.dart';
+import 'package:spendify/config/formatters.dart';
 
 class SmsImportScreen extends StatefulWidget {
   const SmsImportScreen({super.key});
@@ -69,7 +69,7 @@ Future<void> _importSelected() async {
       await _smsCtrl.markAsImported(selected);
       _smsCtrl.removeImported(selected);
       setState(() => _importing = false);
-      Get.snackbar('Up to date', 'All selected transactions already exist.',
+      Get.snackbar('Em dia', 'Todos os selecionados já foram importados.',
           snackPosition: SnackPosition.BOTTOM,
           margin: const EdgeInsets.all(16),
           borderRadius: 12);
@@ -88,24 +88,7 @@ Future<void> _importSelected() async {
 
     await supabaseC.from('transactions').insert(rows);
 
-    // Update balance once with the net delta
-    double incomeTotal = 0, expenseTotal = 0;
-    for (final tx in toInsert) {
-      if (tx.type == 'income') {
-        incomeTotal += tx.amount;
-      } else {
-        expenseTotal += tx.amount;
-      }
-    }
-    final netDelta = incomeTotal - expenseTotal;
-    final balanceResp = await supabaseC
-        .from('users')
-        .select('balance')
-        .eq('id', currentUser.id)
-        .single();
-    final currentBalance = ((balanceResp['balance'] as num?)?.toDouble()) ?? 0.0;
-    await supabaseC.from('users').update({'balance': currentBalance + netDelta}).eq('id', currentUser.id);
-    homeC.totalBalance.value = currentBalance + netDelta;
+    // Saldo é derivado do ledger (view user_balances); nada a gravar aqui.
 
     await _smsCtrl.markAsImported(selected);
     _smsCtrl.removeImported(selected);
@@ -117,7 +100,7 @@ Future<void> _importSelected() async {
 
     final count = toInsert.length;
     Get.snackbar(
-      'Imported',
+      'Importado',
       '$count transaction${count == 1 ? '' : 's'} added successfully.',
       snackPosition: SnackPosition.BOTTOM,
       backgroundColor: AppColor.income,
@@ -127,7 +110,7 @@ Future<void> _importSelected() async {
       duration: const Duration(seconds: 3),
     );
   } catch (e) {
-    Get.snackbar('Error', 'Import failed: $e',
+    Get.snackbar('Erro', 'Falha ao importar: $e',
         snackPosition: SnackPosition.BOTTOM,
         margin: const EdgeInsets.all(16),
         borderRadius: 12);
@@ -174,7 +157,7 @@ Future<void> _importSelected() async {
                     ),
                     Expanded(
                       child: Text(
-                        'SMS Transactions',
+                        'Lançamentos por SMS',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: textPrimary,
@@ -194,7 +177,7 @@ Future<void> _importSelected() async {
                             ? _smsCtrl.deselectAll
                             : _smsCtrl.selectAll,
                         child: Text(
-                          allSelected ? 'None' : 'All',
+                          allSelected ? 'Nenhum' : 'Todos',
                           style: const TextStyle(
                             color: AppColor.primary,
                             fontWeight: FontWeight.w600,
@@ -213,8 +196,8 @@ Future<void> _importSelected() async {
                   final count = _smsCtrl.detectedTransactions.length;
                   return Text(
                     count > 0
-                        ? 'Found $count transactions in the last 30 days. Select the ones to import.'
-                        : 'Scanning your SMS inbox for bank and payment messages…',
+                        ? 'Encontrei $count lançamentos nos últimos 30 dias. Escolha quais importar.'
+                        : 'Procurando mensagens de banco e pagamento na sua caixa de SMS…',
                     style: TextStyle(color: textMuted, fontSize: 13),
                     textAlign: TextAlign.center,
                   );
@@ -234,7 +217,7 @@ Future<void> _importSelected() async {
                             strokeWidth: 2,
                           ),
                           const SizedBox(height: 16),
-                          Text('Reading SMS…',
+                          Text('Lendo as mensagens…',
                               style:
                                   TextStyle(color: textMuted, fontSize: 14)),
                         ],
@@ -275,7 +258,7 @@ Future<void> _importSelected() async {
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: const Text(
-                                  'Try Again',
+                                  'Tentar de novo',
                                   style: TextStyle(
                                       color: Colors.white,
                                       fontWeight: FontWeight.w600),
@@ -361,7 +344,7 @@ Future<void> _importSelected() async {
                                 )
                               : Text(
                                   count == 0
-                                      ? 'Select transactions to import'
+                                      ? 'Selecione o que importar'
                                       : 'Import $count transaction${count == 1 ? '' : 's'}',
                                   style: const TextStyle(
                                     color: Colors.white,
@@ -414,7 +397,6 @@ class _SmsTransactionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isExpense = tx.type == 'expense';
     final accentColor = isExpense ? AppColor.expense : AppColor.income;
-    final fmt = DateFormat('d MMM');
 
     return GestureDetector(
       onTap: onTap,
@@ -507,7 +489,7 @@ class _SmsTransactionCard extends StatelessWidget {
                       ),
                       const Spacer(),
                       Text(
-                        fmt.format(tx.date),
+                        Fmt.dayMonth(tx.date),
                         style: TextStyle(color: textMuted, fontSize: 12),
                       ),
                     ],
@@ -618,7 +600,7 @@ class _NotAvailableScreen extends StatelessWidget {
                           color: textMuted, size: 48),
                       const SizedBox(height: 16),
                       Text(
-                        'SMS scanning is not available on iOS.',
+                        'A leitura de SMS não está disponível no iOS.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: textMuted,
@@ -628,7 +610,7 @@ class _NotAvailableScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Apple restricts access to the SMS inbox. Use the voice input or manual entry instead.',
+                        'A Apple não libera acesso às mensagens. Use o ditado por voz ou o lançamento manual.',
                         textAlign: TextAlign.center,
                         style: TextStyle(color: textMuted, fontSize: 13),
                       ),

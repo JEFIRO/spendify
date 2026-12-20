@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
-import 'package:intl/intl.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/config/app_theme.dart';
 import 'package:spendify/controller/goals_controller/goals_controller.dart';
@@ -13,6 +12,8 @@ import 'package:spendify/model/categories_model.dart';
 import 'package:spendify/model/savings_goal_model.dart';
 import 'package:spendify/model/spending_goal_model.dart';
 import 'package:spendify/utils/utils.dart';
+import 'package:spendify/config/formatters.dart';
+import 'package:spendify/config/feature_flags.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // GOALS SCREEN
@@ -36,7 +37,8 @@ class _GoalsScreenState extends State<GoalsScreen>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController =
+        TabController(length: FeatureFlags.savingsGoals ? 2 : 1, vsync: this);
     _tabController.addListener(() {
       if (!_tabController.indexIsChanging) {
         setState(() => _tabIndex = _tabController.index);
@@ -68,10 +70,10 @@ class _GoalsScreenState extends State<GoalsScreen>
       backgroundColor: bg,
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        title: Text('Goals', style: AppTypography.heading2(textPrimary)),
+        title: Text('Metas', style: AppTypography.heading2(textPrimary)),
         actions: [
           IconButton(
-            tooltip: _tabIndex == 0 ? 'Add budget limit' : 'Add savings goal',
+            tooltip: _tabIndex == 0 ? 'Adicionar limite' : 'Nova meta de poupança',
             onPressed: () {
               HapticFeedback.lightImpact();
               if (_tabIndex == 0) {
@@ -94,9 +96,9 @@ class _GoalsScreenState extends State<GoalsScreen>
           unselectedLabelStyle: AppTypography.body(
               isDark ? AppColor.textSecondary : AppColor.lightTextSecondary),
           dividerColor: tabBorder,
-          tabs: const [
-            Tab(text: 'Budget'),
-            Tab(text: 'Savings'),
+          tabs: [
+            const Tab(text: 'Orçamento'),
+            if (FeatureFlags.savingsGoals) const Tab(text: 'Poupança'),
           ],
         ),
       ),
@@ -104,7 +106,8 @@ class _GoalsScreenState extends State<GoalsScreen>
         controller: _tabController,
         children: [
           _BudgetTab(controller: spendingC, isDark: isDark),
-          _SavingsTab(controller: savingsC, isDark: isDark),
+          if (FeatureFlags.savingsGoals)
+            _SavingsTab(controller: savingsC, isDark: isDark),
         ],
       ),
     );
@@ -174,10 +177,10 @@ class _BudgetTab extends StatelessWidget {
       if (!hasMonthlyBudget && !hasGoals) {
         return _EmptyView(
           icon: PhosphorIconsLight.wallet,
-          title: 'No budget set yet',
+          title: 'Nenhum limite definido',
           subtitle:
-              'Set a monthly budget in your preferences, or add category spending limits here.',
-          cta: 'Tap + to add a limit · Swipe left to delete',
+              'Defina um orçamento mensal nas preferências, ou crie limites por categoria aqui.',
+          cta: 'Toque no + para criar · Arraste para excluir',
           textPrimary: textPrimary,
           textSecondary: textSecondary,
         );
@@ -259,7 +262,7 @@ class _BudgetTab extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: AppDimens.spaceLG),
                 child: Text(
-                  'Swipe left on a row to delete a budget limit.',
+                  'Arraste a linha para a esquerda para excluir o limite.',
                   style: AppTypography.caption(isDark
                       ? AppColor.textTertiary
                       : AppColor.lightTextTertiary),
@@ -273,7 +276,7 @@ class _BudgetTab extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: AppDimens.spaceLG),
                 child: Text(
-                  'Tap + to add category spending limits.',
+                  'Toque no + para criar limites por categoria.',
                   style: AppTypography.caption(isDark
                       ? AppColor.textTertiary
                       : AppColor.lightTextTertiary),
@@ -305,15 +308,14 @@ class _BudgetSummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fmt = NumberFormat('#,##0', 'en_IN');
-    final remaining = totalLimit - totalSpent;
+        final remaining = totalLimit - totalSpent;
     final isOver = remaining < 0;
     final barColor = totalProgress >= 1.0
         ? AppColor.expense
         : totalProgress >= 0.8
             ? AppColor.warning
             : AppColor.income;
-    final monthName = DateFormat('MMMM yyyy').format(DateTime.now());
+    final monthName = Fmt.fullMonthYear(DateTime.now());
 
     final cardBg = isDark ? AppColor.darkCard : const Color(0xFFF9F9FB);
     final border = isDark ? AppColor.darkBorder : const Color(0xFFE4E4E7);
@@ -343,25 +345,25 @@ class _BudgetSummaryCard extends StatelessWidget {
             children: [
               Expanded(
                 child: _SummaryCol(
-                  label: 'Budgeted',
+                  label: 'Orçado',
                   value:
-                      '${Get.find<HomeController>().currencySymbol.value}${fmt.format(totalLimit)}',
+                      '${Get.find<HomeController>().currencySymbol.value}${Fmt.integer(totalLimit)}',
                   color: textPrimary,
                 ),
               ),
               Expanded(
                 child: _SummaryCol(
-                  label: 'Spent',
+                  label: 'Gasto',
                   value:
-                      '${Get.find<HomeController>().currencySymbol.value}${fmt.format(totalSpent)}',
+                      '${Get.find<HomeController>().currencySymbol.value}${Fmt.integer(totalSpent)}',
                   color: textPrimary,
                 ),
               ),
               Expanded(
                 child: _SummaryCol(
-                  label: isOver ? 'Over by' : 'Remaining',
+                  label: isOver ? 'Excedeu em' : 'Restante',
                   value:
-                      '${Get.find<HomeController>().currencySymbol.value}${fmt.format(remaining.abs())}',
+                      '${Get.find<HomeController>().currencySymbol.value}${Fmt.integer(remaining.abs())}',
                   color: isOver ? AppColor.expense : AppColor.income,
                 ),
               ),
@@ -430,8 +432,7 @@ class _MonthlyBudgetCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fmt = NumberFormat('#,##0', 'en_IN');
-    final sym = Get.find<HomeController>().currencySymbol.value;
+        final sym = Get.find<HomeController>().currencySymbol.value;
     final remaining = budget - spent;
     final isOver = remaining < 0;
     final progress = (spent / budget).clamp(0.0, 1.0);
@@ -445,7 +446,7 @@ class _MonthlyBudgetCard extends StatelessWidget {
     final border = isDark ? AppColor.darkBorder : const Color(0xFFE4E4E7);
     final textPrimary = isDark ? AppColor.textPrimary : const Color(0xFF09090B);
     final textMuted = isDark ? AppColor.textSecondary : const Color(0xFF71717A);
-    final monthName = DateFormat('MMMM yyyy').format(DateTime.now());
+    final monthName = Fmt.fullMonthYear(DateTime.now());
 
     return Container(
       padding: const EdgeInsets.all(AppDimens.spaceXL),
@@ -472,7 +473,7 @@ class _MonthlyBudgetCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Text('Monthly Budget',
+              Text('Orçamento do mês',
                   style: AppTypography.bodySemiBold(textPrimary)),
               const Spacer(),
               Text(monthName, style: AppTypography.caption(textMuted)),
@@ -483,22 +484,22 @@ class _MonthlyBudgetCard extends StatelessWidget {
             children: [
               Expanded(
                 child: _SummaryCol(
-                  label: 'Budget',
-                  value: '$sym${fmt.format(budget)}',
+                  label: 'Orçamento',
+                  value: '$sym${Fmt.integer(budget)}',
                   color: textPrimary,
                 ),
               ),
               Expanded(
                 child: _SummaryCol(
-                  label: 'Spent',
-                  value: '$sym${fmt.format(spent)}',
+                  label: 'Gasto',
+                  value: '$sym${Fmt.integer(spent)}',
                   color: textPrimary,
                 ),
               ),
               Expanded(
                 child: _SummaryCol(
-                  label: isOver ? 'Over by' : 'Remaining',
-                  value: '$sym${fmt.format(remaining.abs())}',
+                  label: isOver ? 'Excedeu em' : 'Restante',
+                  value: '$sym${Fmt.integer(remaining.abs())}',
                   color: isOver ? AppColor.expense : AppColor.income,
                 ),
               ),
@@ -544,8 +545,7 @@ class _BudgetRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fmt = NumberFormat('#,##0', 'en_IN');
-    final spent = controller.currentSpending(goal);
+        final spent = controller.currentSpending(goal);
     final progress =
         goal.limitAmount > 0 ? (spent / goal.limitAmount).clamp(0.0, 1.0) : 0.0;
     final isOver = spent > goal.limitAmount;
@@ -598,7 +598,7 @@ class _BudgetRow extends StatelessWidget {
                       Expanded(
                         child: Text(
                           goal.category == 'All'
-                              ? 'Total Spending'
+                              ? 'Total gasto'
                               : goal.category,
                           style: AppTypography.bodySemiBold(textPrimary),
                           maxLines: 1,
@@ -606,7 +606,7 @@ class _BudgetRow extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        '${Get.find<HomeController>().currencySymbol.value}${fmt.format(spent)} / ${Get.find<HomeController>().currencySymbol.value}${fmt.format(goal.limitAmount)}',
+                        '${Get.find<HomeController>().currencySymbol.value}${Fmt.integer(spent)} / ${Get.find<HomeController>().currencySymbol.value}${Fmt.integer(goal.limitAmount)}',
                         style: AppTypography.caption(
                             isOver ? AppColor.expense : textSecondary),
                       ),
@@ -664,17 +664,17 @@ class _BudgetRow extends StatelessWidget {
     if (category == 'All') return PhosphorIconsLight.wallet;
     final k = category.toLowerCase();
     if (k.contains('invest')) return PhosphorIconsLight.chartBar;
-    if (k.contains('health') || k.contains('medical'))
+    if (k.contains('saúde') || k.contains('saude') || k.contains('health'))
       return PhosphorIconsLight.heart;
-    if (k.contains('bill') || k.contains('fee'))
+    if (k.contains('conta') || k.contains('bill'))
       return PhosphorIconsLight.receipt;
-    if (k.contains('food') || k.contains('drink'))
+    if (k.contains('aliment') || k.contains('food'))
       return PhosphorIconsLight.coffee;
-    if (k.contains('car') || k.contains('vehicle'))
+    if (k.contains('carro') || k.contains('car'))
       return PhosphorIconsLight.car;
-    if (k.contains('grocer')) return PhosphorIconsLight.shoppingCart;
-    if (k.contains('gift')) return PhosphorIconsLight.gift;
-    if (k.contains('transport')) return PhosphorIconsLight.bus;
+    if (k.contains('mercado') || k.contains('grocer')) return PhosphorIconsLight.shoppingCart;
+    if (k.contains('presente') || k.contains('gift')) return PhosphorIconsLight.gift;
+    if (k.contains('transporte') || k.contains('transport')) return PhosphorIconsLight.bus;
     return PhosphorIconsLight.squaresFour;
   }
 }
@@ -702,10 +702,10 @@ class _SavingsTab extends StatelessWidget {
       if (controller.goals.isEmpty) {
         return _EmptyView(
           icon: PhosphorIconsLight.currencyCircleDollar,
-          title: 'No savings goals yet',
+          title: 'Nenhuma meta de poupança',
           subtitle:
-              'Create a goal, set a target amount, and track your\nprogress as you save.',
-          cta: 'Tap + to add a goal · Swipe left to delete',
+              'Crie uma meta, defina o valor desejado e\nacompanhe o quanto já guardou.',
+          cta: 'Toque no + para criar · Arraste para excluir',
           textPrimary: textPrimary,
           textSecondary: textSecondary,
         );
@@ -741,7 +741,7 @@ class _SavingsTab extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(
                 AppDimens.spaceLG, 0, AppDimens.spaceLG, AppDimens.spaceLG),
             child: Text(
-              'Swipe left on a card to delete a savings goal.',
+              'Arraste o card para a esquerda para excluir a meta.',
               style: AppTypography.caption(isDark
                   ? AppColor.textTertiary
                   : AppColor.lightTextTertiary),
@@ -786,8 +786,7 @@ class _SavingsGoalCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fmt = NumberFormat('#,##0', 'en_IN');
-    final progress = goal.targetAmount > 0
+        final progress = goal.targetAmount > 0
         ? (goal.savedAmount / goal.targetAmount).clamp(0.0, 1.0)
         : 0.0;
     final isComplete = goal.savedAmount >= goal.targetAmount;
@@ -803,11 +802,11 @@ class _SavingsGoalCard extends StatelessWidget {
       final deadline = DateTime(goal.targetDate!.year, goal.targetDate!.month, goal.targetDate!.day);
       final days = deadline.difference(today).inDays;
       daysLabel = days < 0
-          ? 'Past due'
+          ? 'Atrasada'
           : days == 0
-              ? 'Due today'
+              ? 'Vence hoje'
               : days == 1
-                  ? 'Due tomorrow'
+                  ? 'Vence amanhã'
                   : '$days days left';
     }
 
@@ -864,7 +863,7 @@ class _SavingsGoalCard extends StatelessWidget {
                       borderRadius:
                           BorderRadius.circular(AppDimens.radiusCircle),
                     ),
-                    child: Text('Achieved! 🎉',
+                    child: Text('Meta batida! 🎉',
                         style: AppTypography.captionSemiBold(AppColor.income)),
                   ),
               ],
@@ -876,10 +875,10 @@ class _SavingsGoalCard extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                    '${Get.find<HomeController>().currencySymbol.value}${fmt.format(goal.savedAmount)} saved',
+                    '${Get.find<HomeController>().currencySymbol.value}${Fmt.integer(goal.savedAmount)} saved',
                     style: AppTypography.bodySemiBoldTabular(textPrimary)),
                 Text(
-                    'of ${Get.find<HomeController>().currencySymbol.value}${fmt.format(goal.targetAmount)}',
+                    'de ${Get.find<HomeController>().currencySymbol.value}${Fmt.integer(goal.targetAmount)}',
                     style: AppTypography.caption(textSecondary)),
               ],
             ),
@@ -939,7 +938,7 @@ class _SavingsGoalCard extends StatelessWidget {
                           const PhosphorIcon(PhosphorIconsLight.plus,
                               size: 14, color: AppColor.primary),
                           const SizedBox(width: 4),
-                          Text('Add money',
+                          Text('Guardar dinheiro',
                               style: AppTypography.captionSemiBold(
                                   AppColor.primary)),
                         ],
@@ -1047,7 +1046,7 @@ class _AddBudgetSheetState extends State<_AddBudgetSheet> {
     final amount = double.tryParse(_amountController.text.trim());
     if (amount == null || amount <= 0) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Enter a valid amount')));
+          .showSnackBar(const SnackBar(content: Text('Informe um valor válido')));
       return;
     }
     setState(() => _isSaving = true);
@@ -1103,7 +1102,7 @@ class _AddBudgetSheetState extends State<_AddBudgetSheet> {
               ),
             ),
             const SizedBox(height: AppDimens.spaceXXL),
-            Text('Set budget limit',
+            Text('Definir limite',
                 style: AppTypography.heading2(textPrimary)),
             const SizedBox(height: AppDimens.spaceXXL),
             TextField(
@@ -1111,7 +1110,7 @@ class _AddBudgetSheetState extends State<_AddBudgetSheet> {
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(
-                labelText: 'Limit amount',
+                labelText: 'Valor do limite',
                 prefixIcon: Align(
                   widthFactor: 1.0,
                   child: Text(
@@ -1125,11 +1124,11 @@ class _AddBudgetSheetState extends State<_AddBudgetSheet> {
                     ),
                   ),
                 ),
-                hintText: 'e.g. 5000',
+                hintText: 'ex.: 5000',
               ),
             ),
             const SizedBox(height: AppDimens.spaceXL),
-            Text('Period', style: AppTypography.bodySemiBold(textPrimary)),
+            Text('Período', style: AppTypography.bodySemiBold(textPrimary)),
             const SizedBox(height: AppDimens.spaceSM),
             Row(
               children: ['monthly', 'weekly'].map((p) {
@@ -1155,7 +1154,7 @@ class _AddBudgetSheetState extends State<_AddBudgetSheet> {
                         ),
                       ),
                       child: Text(
-                        '${p[0].toUpperCase()}${p.substring(1)}',
+                        p == 'monthly' ? 'Mensal' : 'Semanal',
                         style: AppTypography.bodySemiBold(
                           isSelected ? Colors.white : textSecondary,
                         ),
@@ -1166,7 +1165,7 @@ class _AddBudgetSheetState extends State<_AddBudgetSheet> {
               }).toList(),
             ),
             const SizedBox(height: AppDimens.spaceXL),
-            Text('Category', style: AppTypography.bodySemiBold(textPrimary)),
+            Text('Categoria', style: AppTypography.bodySemiBold(textPrimary)),
             const SizedBox(height: AppDimens.spaceSM),
             Wrap(
               spacing: AppDimens.spaceSM,
@@ -1215,7 +1214,7 @@ class _AddBudgetSheetState extends State<_AddBudgetSheet> {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          cat.split(' ').first,
+                          cat == 'All' ? 'Tudo' : cat.split(' ').first,
                           style: AppTypography.body(
                             isSelected ? catColor : textSecondary,
                           ),
@@ -1238,7 +1237,7 @@ class _AddBudgetSheetState extends State<_AddBudgetSheet> {
                         child: CircularProgressIndicator(
                             strokeWidth: 2, color: Colors.white),
                       )
-                    : const Text('Save limit'),
+                    : const Text('Salvar limite'),
               ),
             ),
             const SizedBox(height: AppDimens.spaceMD),
@@ -1310,12 +1309,12 @@ class _AddSavingsSheetState extends State<_AddSavingsSheet> {
     final amount = double.tryParse(_amountController.text.trim());
     if (name.isEmpty) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Enter a goal name')));
+          .showSnackBar(const SnackBar(content: Text('Dê um nome para a meta')));
       return;
     }
     if (amount == null || amount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Enter a valid target amount')));
+          const SnackBar(content: Text('Informe um valor desejado válido')));
       return;
     }
     setState(() => _isSaving = true);
@@ -1371,12 +1370,12 @@ class _AddSavingsSheetState extends State<_AddSavingsSheet> {
               ),
             ),
             const SizedBox(height: AppDimens.spaceXXL),
-            Text('New savings goal',
+            Text('Nova meta de poupança',
                 style: AppTypography.heading2(textPrimary)),
             const SizedBox(height: AppDimens.spaceXXL),
 
             // Emoji picker
-            Text('Icon', style: AppTypography.bodySemiBold(textPrimary)),
+            Text('Ícone', style: AppTypography.bodySemiBold(textPrimary)),
             const SizedBox(height: AppDimens.spaceSM),
             Wrap(
               spacing: AppDimens.spaceSM,
@@ -1414,8 +1413,8 @@ class _AddSavingsSheetState extends State<_AddSavingsSheet> {
               controller: _nameController,
               textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(
-                labelText: 'Goal name',
-                hintText: 'e.g. Vacation to Bali',
+                labelText: 'Nome da meta',
+                hintText: 'ex.: Viagem para a praia',
                 prefixIcon: PhosphorIcon(PhosphorIconsLight.pencilSimple),
               ),
             ),
@@ -1427,8 +1426,8 @@ class _AddSavingsSheetState extends State<_AddSavingsSheet> {
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(
-                labelText: 'Target amount',
-                hintText: 'e.g. 50000',
+                labelText: 'Valor desejado',
+                hintText: 'ex.: 50000',
                 prefixIcon: Align(
                   widthFactor: 1.0,
                   child: Text(
@@ -1466,8 +1465,8 @@ class _AddSavingsSheetState extends State<_AddSavingsSheet> {
                     const SizedBox(width: AppDimens.spaceMD),
                     Text(
                       _targetDate == null
-                          ? 'Target date (optional)'
-                          : DateFormat('d MMM yyyy').format(_targetDate!),
+                          ? 'Data alvo (opcional)'
+                          : Fmt.dayMonthYear(_targetDate!),
                       style: AppTypography.body(
                         _targetDate == null
                             ? (isDark
@@ -1500,7 +1499,7 @@ class _AddSavingsSheetState extends State<_AddSavingsSheet> {
                         child: CircularProgressIndicator(
                             strokeWidth: 2, color: Colors.white),
                       )
-                    : const Text('Create goal'),
+                    : const Text('Criar meta'),
               ),
             ),
             const SizedBox(height: AppDimens.spaceMD),
@@ -1537,7 +1536,7 @@ class _AddMoneySheetState extends State<_AddMoneySheet> {
     final amount = double.tryParse(_amountController.text.trim());
     if (amount == null || amount <= 0) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Enter a valid amount')));
+          .showSnackBar(const SnackBar(content: Text('Informe um valor válido')));
       return;
     }
     setState(() => _isSaving = true);
@@ -1554,8 +1553,7 @@ class _AddMoneySheetState extends State<_AddMoneySheet> {
         isDark ? AppColor.textPrimary : AppColor.lightTextPrimary;
     final textSecondary =
         isDark ? AppColor.textSecondary : AppColor.lightTextSecondary;
-    final fmt = NumberFormat('#,##0', 'en_IN');
-    final remaining = widget.goal.targetAmount - widget.goal.savedAmount;
+        final remaining = widget.goal.targetAmount - widget.goal.savedAmount;
 
     final keyboardH = MediaQuery.of(context).viewInsets.bottom;
 
@@ -1600,7 +1598,7 @@ class _AddMoneySheetState extends State<_AddMoneySheet> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis),
                       Text(
-                        '${Get.find<HomeController>().currencySymbol.value}${fmt.format(remaining)} still needed',
+                        '${Get.find<HomeController>().currencySymbol.value}${Fmt.integer(remaining)} still needed',
                         style: AppTypography.caption(textSecondary),
                       ),
                     ],
@@ -1616,9 +1614,9 @@ class _AddMoneySheetState extends State<_AddMoneySheet> {
               autofocus: true,
               decoration: InputDecoration(
                 labelText:
-                    'Amount to add (${Get.find<HomeController>().currencySymbol.value})',
+                    'Quanto guardar (${Get.find<HomeController>().currencySymbol.value})',
                 prefixText: Get.find<HomeController>().currencySymbol.value,
-                hintText: 'e.g. 1000',
+                hintText: 'ex.: 1000',
               ),
             ),
             const SizedBox(height: AppDimens.spaceXXXL),
@@ -1633,7 +1631,7 @@ class _AddMoneySheetState extends State<_AddMoneySheet> {
                         child: CircularProgressIndicator(
                             strokeWidth: 2, color: Colors.white),
                       )
-                    : const Text('Add to savings'),
+                    : const Text('Guardar na meta'),
               ),
             ),
             const SizedBox(height: AppDimens.spaceMD),

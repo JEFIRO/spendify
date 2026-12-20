@@ -64,7 +64,7 @@ class GetStartedScreen extends StatelessWidget {
                         const SizedBox(height: 44),
 
                         const Text(
-                          'Spendify',
+                          'AppCarlos',
                           style: TextStyle(
                             color: textPrimary,
                             fontSize: 40,
@@ -74,7 +74,7 @@ class GetStartedScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 14),
                         const Text(
-                          'Take control of your money.\nTrack, budget, and grow.',
+                          'Assuma o controle do seu dinheiro.\nRegistre, planeje e cresça.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: textMuted,
@@ -91,11 +91,11 @@ class GetStartedScreen extends StatelessWidget {
                 const Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    _FeaturePill(icon: PhosphorIconsLight.chartLine, label: 'Analytics'),
+                    _FeaturePill(icon: PhosphorIconsLight.chartLine, label: 'Relatórios'),
                     SizedBox(width: 8),
-                    _FeaturePill(icon: PhosphorIconsLight.target, label: 'Budgets'),
+                    _FeaturePill(icon: PhosphorIconsLight.target, label: 'Orçamento'),
                     SizedBox(width: 8),
-                    _FeaturePill(icon: PhosphorIconsLight.piggyBank, label: 'Savings'),
+                    _FeaturePill(icon: PhosphorIconsLight.piggyBank, label: 'Poupança'),
                   ],
                 ),
                 const SizedBox(height: 36),
@@ -116,7 +116,7 @@ class GetStartedScreen extends StatelessWidget {
                       ),
                     ),
                     child: const Text(
-                      'Get Started',
+                      'Começar',
                       style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                     ),
                   ),

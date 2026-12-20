@@ -65,7 +65,7 @@ class TransactionsContent extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(20, 8, 12, 4),
           child: Row(
             children: [
-              Text('Recent', style: TextStyle(color: textPrimary, fontSize: 15, fontWeight: FontWeight.w700)),
+              Text('Recentes', style: TextStyle(color: textPrimary, fontSize: 15, fontWeight: FontWeight.w700)),
               const Spacer(),
               TextButton(
                 onPressed: () => Get.to(() => const AllTransactionsScreen()),
@@ -75,7 +75,7 @@ class TransactionsContent extends StatelessWidget {
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                child: const Text('See all', style: TextStyle(color: AppColor.primary, fontSize: 13)),
+                child: const Text('Ver todos', style: TextStyle(color: AppColor.primary, fontSize: 13)),
               ),
             ],
           ),
@@ -94,7 +94,7 @@ class TransactionsContent extends StatelessWidget {
                   children: [
                     PhosphorIcon(PhosphorIconsLight.receipt, size: 40, color: textMuted.withValues(alpha: 0.3)),
                     const SizedBox(height: 10),
-                    Text('No transactions yet', style: TextStyle(color: textMuted, fontSize: 14)),
+                    Text('Nenhum lançamento ainda', style: TextStyle(color: textMuted, fontSize: 14)),
                     const SizedBox(height: 14),
                     OutlinedButton(
                       onPressed: () => Get.to(() => const AddTransactionScreen()),
@@ -104,7 +104,7 @@ class TransactionsContent extends StatelessWidget {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(100)),
                         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                       ),
-                      child: const Text('Add first transaction'),
+                      child: const Text('Lançar o primeiro'),
                     ),
                   ],
                 ),

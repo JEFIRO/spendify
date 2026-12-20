@@ -4,6 +4,7 @@ import 'package:spendify/view/auth/login_screen.dart';
 import 'package:spendify/view/home/home_screen.dart';
 import 'package:spendify/view/landing/get_started_screen.dart';
 import 'package:spendify/view/landing/splash_screen.dart';
+import 'package:spendify/view/diagnosis/diagnosis_screen.dart';
 import 'package:spendify/view/onboarding/onboarding_screen.dart';
 import 'package:spendify/view/profile/profile_screen.dart';
 import 'package:spendify/view/profile/support_screen.dart';
@@ -43,6 +44,10 @@ class AppPages {
       name: _Paths.ONBOARDING,
       page: () => const OnboardingScreen(),
       transition: Transition.fadeIn,
+    ),
+    GetPage(
+      name: _Paths.DIAGNOSIS,
+      page: () => const DiagnosisScreen(),
     ),
     GetPage(
       name: _Paths.SUPPORT,

@@ -63,8 +63,8 @@ class CustomToast {
   static void errorToast(String? title, String? message) {
     _show(
       icon: const PhosphorIcon(PhosphorIconsFill.info, color: Colors.white),
-      title: title ?? 'Error',
-      message: message ?? 'Something went wrong',
+      title: title ?? 'Erro',
+      message: message ?? 'Algo deu errado',
       backgroundColor: AppColor.expense,
     );
   }
@@ -76,7 +76,7 @@ class CustomToast {
     _show(
       icon: const PhosphorIcon(PhosphorIconsFill.checkCircle,
           color: AppColor.primary, size: 20),
-      title: title ?? 'Success',
+      title: title ?? 'Pronto',
       message: message ?? '',
       backgroundColor: bg,
       textColor: textColor,

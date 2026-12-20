@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart' as dotenv;
 import 'package:get/get.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
@@ -20,9 +21,15 @@ class LoginController extends GetxController {
   Future<void> signInWithGoogle() async {
     isGoogleLoading.value = true;
     try {
+      final serverClientId = dotenv.dotenv.env['GOOGLE_SERVER_CLIENT_ID'];
+      if (serverClientId == null || serverClientId.isEmpty) {
+        throw Exception(
+          'GOOGLE_SERVER_CLIENT_ID ausente no .env — '
+          'veja docs/CONFIG_GOOGLE_AUTH.md',
+        );
+      }
       final GoogleSignIn googleSignIn = GoogleSignIn(
-        serverClientId:
-            '1022798183394-tq8i6uqjn86e4l6df8ebp7pudgrefb18.apps.googleusercontent.com',
+        serverClientId: serverClientId,
       );
       final googleUser = await googleSignIn.signIn();
       if (googleUser == null) {
@@ -33,7 +40,7 @@ class LoginController extends GetxController {
       final idToken = googleAuth.idToken;
       final accessToken = googleAuth.accessToken;
 
-      if (idToken == null) throw Exception('No ID token from Google');
+      if (idToken == null) throw Exception('O Google não devolveu o token');
 
       await supabaseC.auth.signInWithIdToken(
         provider: OAuthProvider.google,
@@ -45,7 +52,7 @@ class LoginController extends GetxController {
       await _navigateAfterAuth();
     } catch (e) {
       isGoogleLoading.value = false;
-      CustomToast.errorToast('Sign-in failed', e.toString());
+      CustomToast.errorToast('Falha ao entrar', e.toString());
     }
   }
 
@@ -64,7 +71,7 @@ class LoginController extends GetxController {
       );
 
       final idToken = credential.identityToken;
-      if (idToken == null) throw Exception('No identity token from Apple');
+      if (idToken == null) throw Exception('A Apple não devolveu o token');
 
       await supabaseC.auth.signInWithIdToken(
         provider: OAuthProvider.apple,
@@ -80,7 +87,7 @@ class LoginController extends GetxController {
           e.code == AuthorizationErrorCode.canceled) {
         return;
       }
-      CustomToast.errorToast('Sign-in failed', e.toString());
+      CustomToast.errorToast('Falha ao entrar', e.toString());
     }
   }
 
@@ -99,7 +106,6 @@ class LoginController extends GetxController {
           'name': user.userMetadata?['full_name'] ??
               user.userMetadata?['name'] ??
               '',
-          'balance': 0,
           'url': user.userMetadata?['avatar_url'] ?? '',
         },
         onConflict: 'id',
@@ -112,13 +118,20 @@ class LoginController extends GetxController {
     try {
       final profile = await supabaseC
           .from('user_profiles')
-          .select('onboarding_complete')
+          .select('onboarding_complete, diagnosis_complete')
           .eq('user_id', userId)
           .maybeSingle();
-      if (profile != null && profile['onboarding_complete'] == true) {
-        Get.offAll(const BottomNav());
-      } else {
+      // Três destinos: quem não fez o onboarding vai para ele; quem fez mas
+      // não concluiu o diagnóstico vai para o diagnóstico; o resto vai para casa.
+      final fezOnboarding = profile != null && profile['onboarding_complete'] == true;
+      final fezDiagnostico = profile != null && profile['diagnosis_complete'] == true;
+
+      if (!fezOnboarding) {
         Get.offAllNamed(Routes.ONBOARDING);
+      } else if (!fezDiagnostico) {
+        Get.offAllNamed(Routes.DIAGNOSIS);
+      } else {
+        Get.offAll(const BottomNav());
       }
     } catch (_) {
       Get.offAllNamed(Routes.ONBOARDING);

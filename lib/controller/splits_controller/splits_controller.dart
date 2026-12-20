@@ -173,11 +173,11 @@ class SplitsController extends GetxController {
               final memberIndex =
                   members.indexWhere((m) => m.userId == newUserId);
               final name = memberIndex == -1
-                  ? 'Someone'
+                  ? 'Alguém'
                   : members[memberIndex].displayName;
 
               await NotificationService.showSplitAlert(
-                title: 'New member joined',
+                title: 'Novo participante',
                 body: '$name just joined this group.',
               );
             } catch (_) {}
@@ -201,10 +201,10 @@ class SplitsController extends GetxController {
               if (isScreenActive) return;
 
               final name =
-                  (payload.oldRecord['display_name'] as String?) ?? 'Someone';
+                  (payload.oldRecord['display_name'] as String?) ?? 'Alguém';
 
               await NotificationService.showSplitAlert(
-                title: 'Member left',
+                title: 'Participante saiu',
                 body: '$name left this group.',
               );
             } catch (_) {}
@@ -252,9 +252,9 @@ class SplitsController extends GetxController {
         final myShare = split.shares[shareIdx];
         if (myShare.userId != split.paidBy && myShare.amountOwed > 0) {
           await NotificationService.showSplitAlert(
-            title: 'You owe in ${split.title}',
+            title: 'Você deve em ${split.title}',
             body:
-                'You owe ₹${myShare.amountOwed.toStringAsFixed(2)} in this group expense.',
+                'Sua parte nesta despesa é de R\$${myShare.amountOwed.toStringAsFixed(2)}.',
           );
         }
       } else if (split.paidBy == uid) {
@@ -264,9 +264,9 @@ class SplitsController extends GetxController {
 
         if (pendingFromOthers > 0.01) {
           await NotificationService.showSplitAlert(
-            title: 'Expense added in ${split.title}',
+            title: 'Nova despesa em ${split.title}',
             body:
-                'Others now owe you ₹${pendingFromOthers.toStringAsFixed(2)} for this expense.',
+                'O grupo te deve R\$${pendingFromOthers.toStringAsFixed(2)} desta despesa.',
           );
         }
       }
@@ -341,11 +341,11 @@ class SplitsController extends GetxController {
       }
 
       await _load();
-      CustomToast.successToast('Added', 'Split added successfully');
+      CustomToast.successToast('Adicionado', 'Despesa dividida');
       return true;
     } catch (e) {
       debugPrint('createSplit error: $e');
-      CustomToast.errorToast('Error', 'Failed to add split');
+      CustomToast.errorToast('Erro', 'Não foi possível dividir a despesa');
       return false;
     } finally {
       isSubmitting.value = false;
@@ -398,7 +398,7 @@ class SplitsController extends GetxController {
         await supabaseC.from('transactions').insert({
           'user_id': uid,
           'amount': share.amountOwed,
-          'description': 'Settled "${split.title}" with $payerName',
+          'description': '"${split.title}" quitado com $payerName',
           'type': 'expense',
           'category': split.category,
           'date': DateTime.now().toIso8601String().substring(0, 10),
@@ -412,10 +412,10 @@ class SplitsController extends GetxController {
         await homeC.fetchTotalBalanceData();
       } catch (_) {}
 
-      CustomToast.successToast('Settled', 'Share marked as settled');
+      CustomToast.successToast('Quitado', 'Cota marcada como quitada');
     } catch (e) {
       debugPrint('settleShare error: $e');
-      CustomToast.errorToast('Error', 'Failed to settle share');
+      CustomToast.errorToast('Erro', 'Não foi possível quitar a cota');
     }
   }
 
@@ -498,7 +498,7 @@ class SplitsController extends GetxController {
     try {
       return members.firstWhere((m) => m.userId == userId).displayName;
     } catch (_) {
-      return 'Member';
+      return 'Participante';
     }
   }
 

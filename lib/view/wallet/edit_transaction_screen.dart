@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
-import 'package:intl/intl.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/config/app_theme.dart';
 import 'package:spendify/controller/home_controller/home_controller.dart';
 import 'package:spendify/controller/wallet_controller/wallet_controller.dart';
 import 'package:spendify/model/categories_model.dart';
+import 'package:spendify/config/formatters.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // EDIT TRANSACTION SCREEN
@@ -34,15 +34,15 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
   final _customCategoryController = TextEditingController();
 
   static const List<_CategoryItem> _predefined = [
-    _CategoryItem('Investments', PhosphorIconsLight.chartBar),
-    _CategoryItem('Health', PhosphorIconsLight.heart),
-    _CategoryItem('Bills & Fees', PhosphorIconsLight.receipt),
-    _CategoryItem('Food & Drinks', PhosphorIconsLight.coffee),
-    _CategoryItem('Car', PhosphorIconsLight.car),
-    _CategoryItem('Groceries', PhosphorIconsLight.shoppingCart),
-    _CategoryItem('Gifts', PhosphorIconsLight.gift),
-    _CategoryItem('Transport', PhosphorIconsLight.bus),
-    _CategoryItem('Others', PhosphorIconsLight.squaresFour),
+    _CategoryItem('Investimentos', PhosphorIconsLight.chartBar),
+    _CategoryItem('Saúde', PhosphorIconsLight.heart),
+    _CategoryItem('Contas', PhosphorIconsLight.receipt),
+    _CategoryItem('Alimentação', PhosphorIconsLight.coffee),
+    _CategoryItem('Carro', PhosphorIconsLight.car),
+    _CategoryItem('Mercado', PhosphorIconsLight.shoppingCart),
+    _CategoryItem('Presentes', PhosphorIconsLight.gift),
+    _CategoryItem('Transporte', PhosphorIconsLight.bus),
+    _CategoryItem('Outros', PhosphorIconsLight.squaresFour),
   ];
 
   List<_CategoryItem> get _categories => _predefined;
@@ -64,7 +64,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
     // Detect if the saved category is custom (not in predefined list)
     final currentCat = widget.transaction['category'] as String? ?? '';
     final isPredefined =
-        _predefined.any((c) => c.name == currentCat || c.name == 'Others');
+        _predefined.any((c) => c.name == currentCat || c.name == 'Outros');
     if (!isPredefined && currentCat.isNotEmpty) {
       _isOthers.value = true;
       _customCategoryController.text = currentCat;
@@ -99,7 +99,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
               color: textPrimary, size: AppDimens.iconLG),
           onPressed: Get.back,
         ),
-        title: Text('Edit Transaction',
+        title: Text('Editar lançamento',
             style: AppTypography.heading2(textPrimary)),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
@@ -126,7 +126,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
             const SizedBox(height: AppDimens.spaceXXL),
 
             // Category heading
-            Text('Category', style: AppTypography.heading3(textPrimary)),
+            Text('Categoria', style: AppTypography.heading3(textPrimary)),
             const SizedBox(height: AppDimens.spaceMD),
 
             // Category grid
@@ -168,7 +168,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
           children: [
             Expanded(
               child: _TypePill(
-                label: 'Income',
+                label: 'Receita',
                 icon: PhosphorIconsLight.arrowUp,
                 isSelected: isIncome,
                 selectedColor: AppColor.income,
@@ -181,7 +181,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
             ),
             Expanded(
               child: _TypePill(
-                label: 'Expense',
+                label: 'Despesa',
                 icon: PhosphorIconsLight.arrowDown,
                 isSelected: !isIncome,
                 selectedColor: AppColor.expense,
@@ -213,7 +213,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
       return Column(
         children: [
           Text(
-            isExpense ? 'EXPENSE AMOUNT' : 'INCOME AMOUNT',
+            isExpense ? 'VALOR DA DESPESA' : 'VALOR DA RECEITA',
             style: AppTypography.label(textSecondary),
           ),
           const SizedBox(height: AppDimens.spaceLG),
@@ -319,7 +319,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
               cursorColor: AppColor.primary,
               onChanged: (val) => controller.selectedCategory.value = val,
               decoration: InputDecoration(
-                hintText: 'Enter custom category…',
+                hintText: 'Criar uma categoria…',
                 hintStyle: AppTypography.bodyLarge(
                     textSecondary.withValues(alpha: 0.6)),
                 border: InputBorder.none,
@@ -344,14 +344,14 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
     final border = isDark ? AppColor.darkBorder : const Color(0xFFE4E4E7);
 
     return Obx(() {
-      final isSelected = cat.name == 'Others'
+      final isSelected = cat.name == 'Outros'
           ? _isOthers.value
           : (!_isOthers.value &&
               controller.selectedCategory.value == cat.name);
       return GestureDetector(
         onTap: () {
           HapticFeedback.selectionClick();
-          if (cat.name == 'Others') {
+          if (cat.name == 'Outros') {
             _isOthers.value = true;
             controller.selectedCategory.value =
                 _customCategoryController.text;
@@ -431,11 +431,11 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Transaction Date',
+                  Text('Data do lançamento',
                       style: AppTypography.caption(textSecondary)),
                   const SizedBox(height: 2),
                   Obx(() => Text(
-                        DateFormat('EEE, MMM d yyyy').format(
+                        Fmt.weekdayDate(
                             DateTime.parse(controller.selectedDate.value)),
                         style: AppTypography.bodySemiBold(textPrimary),
                       )),
@@ -486,7 +486,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
               style: AppTypography.bodyLarge(textPrimary),
               cursorColor: AppColor.primary,
               decoration: InputDecoration(
-                hintText: 'Transaction name or note…',
+                hintText: 'Nome ou observação…',
                 hintStyle: AppTypography.bodyLarge(
                     textSecondary.withValues(alpha: 0.6)),
                 border: InputBorder.none,
@@ -538,7 +538,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                       child: CircularProgressIndicator(
                           color: Colors.white, strokeWidth: 2),
                     )
-                  : Text('Save Changes',
+                  : Text('Salvar',
                       style: AppTypography.button(Colors.white)),
             ),
           ),

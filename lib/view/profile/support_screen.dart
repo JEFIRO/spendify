@@ -17,23 +17,23 @@ class _SupportScreenState extends State<SupportScreen> {
   final _formKey = GlobalKey<FormState>();
   final _subjectCtrl = TextEditingController();
   final _messageCtrl = TextEditingController();
-  String _selectedCategory = 'General Help';
+  String _selectedCategory = 'Dúvida';
   bool _isLoading = false;
 
   static const _categories = [
-    'General Help',
-    'Bug Report',
-    'Feature Request',
-    'Billing',
-    'Other',
+    'Dúvida',
+    'Problema',
+    'Sugestão',
+    'Cobrança',
+    'Outro',
   ];
 
   static const _categoryIcons = {
-    'General Help': PhosphorIconsLight.question,
-    'Bug Report': PhosphorIconsLight.bug,
-    'Feature Request': PhosphorIconsLight.lightbulb,
-    'Billing': PhosphorIconsLight.creditCard,
-    'Other': PhosphorIconsLight.chatDots,
+    'Dúvida': PhosphorIconsLight.question,
+    'Problema': PhosphorIconsLight.bug,
+    'Sugestão': PhosphorIconsLight.lightbulb,
+    'Cobrança': PhosphorIconsLight.creditCard,
+    'Outro': PhosphorIconsLight.chatDots,
   };
 
   @override
@@ -57,11 +57,11 @@ class _SupportScreenState extends State<SupportScreen> {
         'message': _messageCtrl.text.trim(),
       });
       if (mounted) {
-        CustomToast.successToast('Sent!', 'We\'ll get back to you shortly');
+        CustomToast.successToast('Enviado!', 'We\'ll get back to you shortly');
         Get.back();
       }
     } catch (e) {
-      CustomToast.errorToast('Error', 'Failed to send. Please try again.');
+      CustomToast.errorToast('Erro', 'Não foi possível enviar. Tente de novo.');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -86,7 +86,7 @@ class _SupportScreenState extends State<SupportScreen> {
           icon: PhosphorIcon(PhosphorIconsLight.arrowLeft, color: textPrimary, size: 22),
           onPressed: () => Get.back(),
         ),
-        title: Text('Help & Support', style: TextStyle(color: textPrimary, fontSize: 17, fontWeight: FontWeight.w600)),
+        title: Text('Ajuda e suporte', style: TextStyle(color: textPrimary, fontSize: 17, fontWeight: FontWeight.w600)),
       ),
       body: Form(
         key: _formKey,
@@ -118,7 +118,7 @@ class _SupportScreenState extends State<SupportScreen> {
                       children: [
                         const Text('We\'re here to help', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600)),
                         const SizedBox(height: 3),
-                        Text('Expect a reply within 24 hours', style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 12)),
+                        Text('Respondemos em até 24 horas', style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 12)),
                       ],
                     ),
                   ),
@@ -129,7 +129,7 @@ class _SupportScreenState extends State<SupportScreen> {
             const SizedBox(height: 24),
 
             // ── Category picker ───────────────────────────
-            Text('Category', style: TextStyle(color: textMuted, fontSize: 12, fontWeight: FontWeight.w500)),
+            Text('Categoria', style: TextStyle(color: textMuted, fontSize: 12, fontWeight: FontWeight.w500)),
             const SizedBox(height: 10),
             _CategoryPicker(
               categories: _categories,
@@ -142,37 +142,37 @@ class _SupportScreenState extends State<SupportScreen> {
             const SizedBox(height: 20),
 
             // ── Subject ───────────────────────────────────
-            Text('Subject', style: TextStyle(color: textMuted, fontSize: 12, fontWeight: FontWeight.w500)),
+            Text('Assunto', style: TextStyle(color: textMuted, fontSize: 12, fontWeight: FontWeight.w500)),
             const SizedBox(height: 8),
             TextFormField(
               controller: _subjectCtrl,
               style: TextStyle(color: textPrimary, fontSize: 14),
               decoration: _inputDecoration(
-                hint: 'Brief description of your issue',
+                hint: 'Resumo do seu problema',
                 isDark: isDark,
                 surface: surface,
                 border: border,
               ),
-              validator: (v) => (v == null || v.trim().isEmpty) ? 'Please enter a subject' : null,
+              validator: (v) => (v == null || v.trim().isEmpty) ? 'Informe um assunto' : null,
               textCapitalization: TextCapitalization.sentences,
             ),
 
             const SizedBox(height: 16),
 
             // ── Message ───────────────────────────────────
-            Text('Message', style: TextStyle(color: textMuted, fontSize: 12, fontWeight: FontWeight.w500)),
+            Text('Mensagem', style: TextStyle(color: textMuted, fontSize: 12, fontWeight: FontWeight.w500)),
             const SizedBox(height: 8),
             TextFormField(
               controller: _messageCtrl,
               style: TextStyle(color: textPrimary, fontSize: 14),
               maxLines: 6,
               decoration: _inputDecoration(
-                hint: 'Describe your issue in detail…',
+                hint: 'Descreva com detalhes…',
                 isDark: isDark,
                 surface: surface,
                 border: border,
               ),
-              validator: (v) => (v == null || v.trim().length < 10) ? 'Please provide more detail (min 10 chars)' : null,
+              validator: (v) => (v == null || v.trim().length < 10) ? 'Detalhe um pouco mais (mínimo 10 caracteres)' : null,
               textCapitalization: TextCapitalization.sentences,
             ),
 
@@ -197,7 +197,7 @@ class _SupportScreenState extends State<SupportScreen> {
                         children: [
                           PhosphorIcon(PhosphorIconsLight.paperPlaneTilt, size: 18, color: Colors.white),
                           SizedBox(width: 8),
-                          Text('Send Message', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                          Text('Enviar', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                         ],
                       ),
               ),
@@ -211,7 +211,7 @@ class _SupportScreenState extends State<SupportScreen> {
               children: [
                 PhosphorIcon(PhosphorIconsLight.lock, size: 13, color: textMuted),
                 const SizedBox(width: 5),
-                Text('Your message is private and secure', style: TextStyle(color: textMuted, fontSize: 12)),
+                Text('Sua mensagem é privada', style: TextStyle(color: textMuted, fontSize: 12)),
               ],
             ),
           ],

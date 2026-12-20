@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:spendify/config/app_theme.dart';
@@ -9,11 +11,14 @@ import 'package:spendify/services/notification_service.dart';
 import 'package:spendify/services/widget_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart' as dotenv;
+import 'package:intl/intl.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   GoogleFonts.config.allowRuntimeFetching = true;
 
+  await initializeDateFormatting('pt_BR', null);
+  Intl.defaultLocale = 'pt_BR';
   await dotenv.dotenv.load(fileName: '.env');
   await NotificationService.initialize();
   await WidgetService.init();
@@ -36,19 +41,26 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Initialise the theme controller so it persists for the app lifetime.
     final themeController = Get.put(ThemeController());
 
     return Obx(
       () => GetMaterialApp(
         debugShowCheckedModeBanner: false,
-        title: 'Spendify',
+        title: 'AppCarlos',
         theme: AppTheme.lightTheme(),
         darkTheme: AppTheme.darkTheme(),
         themeMode: themeController.themeMode,
         scaffoldMessengerKey: scaffoldMessengerKey,
         initialRoute: Routes.SPLASH,
         getPages: AppPages.routes,
+        locale: const Locale('pt', 'BR'),
+        fallbackLocale: const Locale('pt', 'BR'),
+        supportedLocales: const [Locale('pt', 'BR')],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
         defaultTransition: Transition.fadeIn,
         transitionDuration: const Duration(milliseconds: 250),
       ),

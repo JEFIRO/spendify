@@ -61,7 +61,7 @@ class OnboardingScreen extends StatelessWidget {
                     GestureDetector(
                       onTap: ctrl.skip,
                       child: Text(
-                        'Skip',
+                        'Pular',
                         style: TextStyle(
                           color: isDark
                               ? AppColor.textSecondary
@@ -90,7 +90,6 @@ class OnboardingScreen extends StatelessWidget {
                   controller: ctrl.pageController,
                   physics: const NeverScrollableScrollPhysics(),
                   children: [
-                    _CurrencyStep(isDark: isDark),
                     _OccupationStep(isDark: isDark),
                     _BudgetStep(isDark: isDark),
                     _CategoriesStep(isDark: isDark),
@@ -130,7 +129,7 @@ class OnboardingScreen extends StatelessWidget {
                               ),
                             )
                           : Text(
-                              isLast ? 'Get Started' : 'Continue',
+                              isLast ? 'Concluir' : 'Continuar',
                               style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w600,
@@ -236,126 +235,21 @@ class _StepScaffold extends StatelessWidget {
   }
 }
 
-// ── Step 1 — Currency ─────────────────────────────────────────────────────────
-
-class _CurrencyStep extends StatelessWidget {
-  final bool isDark;
-  const _CurrencyStep({required this.isDark});
-
-  static const _currencies = [
-    ('INR', '₹', 'Indian Rupee', '🇮🇳'),
-    ('USD', '\$', 'US Dollar', '🇺🇸'),
-    ('EUR', '€', 'Euro', '🇪🇺'),
-    ('GBP', '£', 'British Pound', '🇬🇧'),
-    ('AUD', 'A\$', 'Australian Dollar', '🇦🇺'),
-    ('JPY', '¥', 'Japanese Yen', '🇯🇵'),
-    ('SGD', 'S\$', 'Singapore Dollar', '🇸🇬'),
-    ('AED', 'د.إ', 'UAE Dirham', '🇦🇪'),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final ctrl = Get.find<OnboardingController>();
-    final surfaceColor =
-        isDark ? AppColor.darkSurface : AppColor.lightSurface;
-    final borderColor = isDark ? AppColor.darkBorder : AppColor.lightBorder;
-    final textColor =
-        isDark ? AppColor.textPrimary : AppColor.lightTextPrimary;
-    final subTextColor =
-        isDark ? AppColor.textSecondary : AppColor.lightTextSecondary;
-
-    return _StepScaffold(
-      isDark: isDark,
-      emoji: '💱',
-      title: 'What currency\ndo you use?',
-      subtitle: 'We\'ll use this for all your\ntransactions and budgets.',
-      child: Obx(() {
-        final selectedCurrency = ctrl.currency.value;
-        return GridView.builder(
-          padding: EdgeInsets.zero,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-            childAspectRatio: 2.4,
-          ),
-          itemCount: _currencies.length,
-          itemBuilder: (_, i) {
-            final (code, symbol, name, flag) = _currencies[i];
-            final isSelected = selectedCurrency == code;
-            return GestureDetector(
-              onTap: () {
-                HapticFeedback.selectionClick();
-                ctrl.selectCurrency(code, symbol);
-              },
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 14, vertical: 12),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? AppColor.primary.withValues(alpha: 0.15)
-                      : surfaceColor,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: isSelected ? AppColor.primary : borderColor,
-                    width: 1.5,
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Text(flag, style: const TextStyle(fontSize: 18)),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            '$code $symbol',
-                            style: TextStyle(
-                              color: isSelected ? AppColor.primary : textColor,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          Text(
-                            name,
-                            style: TextStyle(
-                              color: subTextColor,
-                              fontSize: 10,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      }),
-    );
-  }
-}
-
-// ── Step 2 — Occupation ───────────────────────────────────────────────────────
+// ── Step 1 — Occupation ───────────────────────────────────────────────────────
 
 class _OccupationStep extends StatelessWidget {
   final bool isDark;
   const _OccupationStep({required this.isDark});
 
   static const _occupations = [
-    ('Salaried Employee', PhosphorIconsLight.briefcase),
-    ('Self-employed', PhosphorIconsLight.buildings),
+    ('Assalariado', PhosphorIconsLight.briefcase),
+    ('Autônomo', PhosphorIconsLight.buildings),
     ('Freelancer', PhosphorIconsLight.laptop),
-    ('Student', PhosphorIconsLight.graduationCap),
-    ('Business Owner', PhosphorIconsLight.storefront),
-    ('Homemaker', PhosphorIconsLight.house),
-    ('Retired', PhosphorIconsLight.sunHorizon),
-    ('Other', PhosphorIconsLight.dotsThreeCircle),
+    ('Estudante', PhosphorIconsLight.graduationCap),
+    ('Empresário', PhosphorIconsLight.storefront),
+    ('Do lar', PhosphorIconsLight.house),
+    ('Aposentado', PhosphorIconsLight.sunHorizon),
+    ('Outro', PhosphorIconsLight.dotsThreeCircle),
   ];
 
   @override
@@ -372,8 +266,8 @@ class _OccupationStep extends StatelessWidget {
     return _StepScaffold(
       isDark: isDark,
       emoji: '💼',
-      title: 'What do you\ndo for a living?',
-      subtitle: 'This helps us tailor budget\nsuggestions for you.',
+      title: 'Qual é a sua\nocupação?',
+      subtitle: 'Isso ajuda a sugerir um\norçamento que faça sentido.',
       child: Obx(() {
         final selectedOccupation = ctrl.occupation.value;
         return ListView.separated(
@@ -502,7 +396,7 @@ class _BudgetFieldState extends State<_BudgetField> {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Text(
-              widget.ctrl.currencySymbol.value,
+              OnboardingController.currencySymbol,
               style: TextStyle(
                 color: _focused ? AppColor.primary : widget.textColor,
                 fontSize: 22,
@@ -547,7 +441,7 @@ class _BudgetFieldState extends State<_BudgetField> {
       ));
 }
 
-// ── Step 3 — Monthly budget ───────────────────────────────────────────────────
+// ── Step 2 — Monthly budget ───────────────────────────────────────────────────
 
 class _BudgetStep extends StatelessWidget {
   final bool isDark;
@@ -578,8 +472,8 @@ class _BudgetStep extends StatelessWidget {
     return _StepScaffold(
       isDark: isDark,
       emoji: '🎯',
-      title: 'Set your monthly\nspending budget',
-      subtitle: 'How much do you typically\nspend each month?',
+      title: 'Defina seu limite\nde gastos mensal',
+      subtitle: 'Quanto você costuma\ngastar por mês?',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -595,7 +489,7 @@ class _BudgetStep extends StatelessWidget {
           const SizedBox(height: 20),
 
           Text(
-            'Quick select',
+            'Sugestões',
             style: TextStyle(
               color: subTextColor,
               fontSize: 13,
@@ -631,7 +525,7 @@ class _BudgetStep extends StatelessWidget {
                       ),
                     ),
                     child: Text(
-                      '${ctrl.currencySymbol.value}$amt',
+                      '${OnboardingController.currencySymbol}$amt',
                       style: TextStyle(
                         color: isSelected ? AppColor.primary : subTextColor,
                         fontSize: 13,
@@ -649,7 +543,7 @@ class _BudgetStep extends StatelessWidget {
   }
 }
 
-// ── Step 4 — Categories ───────────────────────────────────────────────────────
+// ── Step 3 — Categories ───────────────────────────────────────────────────────
 
 class _CatItem {
   final String label;
@@ -664,28 +558,28 @@ class _CategoriesStep extends StatelessWidget {
   const _CategoriesStep({required this.isDark});
 
   static const _cats = [
-    _CatItem('Food & Drinks', PhosphorIconsLight.coffee, Color(0xFFEAB308)),
+    _CatItem('Alimentação', PhosphorIconsLight.coffee, Color(0xFFEAB308)),
     _CatItem(
-        'Groceries', PhosphorIconsLight.shoppingCart, Color(0xFF22C55E)),
-    _CatItem('Transport', PhosphorIconsLight.bus, Color(0xFF8B5CF6)),
+        'Mercado', PhosphorIconsLight.shoppingCart, Color(0xFF22C55E)),
+    _CatItem('Transporte', PhosphorIconsLight.bus, Color(0xFF8B5CF6)),
     _CatItem(
-        'Bills & Fees', PhosphorIconsLight.receipt, Color(0xFFF97316)),
-    _CatItem('Health', PhosphorIconsLight.heart, Color(0xFFEF4444)),
-    _CatItem('Car', PhosphorIconsLight.car, Color(0xFF6366F1)),
+        'Contas', PhosphorIconsLight.receipt, Color(0xFFF97316)),
+    _CatItem('Saúde', PhosphorIconsLight.heart, Color(0xFFEF4444)),
+    _CatItem('Carro', PhosphorIconsLight.car, Color(0xFF6366F1)),
     _CatItem(
-        'Shopping', PhosphorIconsLight.shoppingBag, Color(0xFFEC4899)),
+        'Compras', PhosphorIconsLight.shoppingBag, Color(0xFFEC4899)),
     _CatItem(
-        'Entertainment', PhosphorIconsLight.popcorn, Color(0xFF14B8A6)),
+        'Lazer', PhosphorIconsLight.popcorn, Color(0xFF14B8A6)),
     _CatItem(
-        'Investments', PhosphorIconsLight.chartBar, Color(0xFF3B82F6)),
+        'Investimentos', PhosphorIconsLight.chartBar, Color(0xFF3B82F6)),
     _CatItem(
-        'Education', PhosphorIconsLight.graduationCap, Color(0xFF8B5CF6)),
+        'Educação', PhosphorIconsLight.graduationCap, Color(0xFF8B5CF6)),
     _CatItem(
-        'Travel', PhosphorIconsLight.airplaneTakeoff, Color(0xFF06B6D4)),
-    _CatItem('Gifts', PhosphorIconsLight.gift, Color(0xFFFF7849)),
+        'Viagem', PhosphorIconsLight.airplaneTakeoff, Color(0xFF06B6D4)),
+    _CatItem('Presentes', PhosphorIconsLight.gift, Color(0xFFFF7849)),
     _CatItem(
-        'Subscriptions', PhosphorIconsLight.infinity, Color(0xFFA855F7)),
-    _CatItem('Others', PhosphorIconsLight.squaresFour, Color(0xFF71717A)),
+        'Assinaturas', PhosphorIconsLight.infinity, Color(0xFFA855F7)),
+    _CatItem('Outros', PhosphorIconsLight.squaresFour, Color(0xFF71717A)),
   ];
 
   @override
@@ -702,8 +596,8 @@ class _CategoriesStep extends StatelessWidget {
     return _StepScaffold(
       isDark: isDark,
       emoji: '🗂️',
-      title: 'Pick your\ntop categories',
-      subtitle: 'Select the ones you spend\non most. You can change later.',
+      title: 'Escolha suas\nprincipais categorias',
+      subtitle: 'Marque as que você mais usa.\nDá para mudar depois.',
       child: Obx(() {
         final selected = ctrl.selectedCategories.toList();
         return GridView.builder(

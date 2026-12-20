@@ -21,7 +21,7 @@ class UserProfile {
     return UserProfile(
       userId: json['user_id'] as String,
       currency: json['currency'] as String? ?? 'INR',
-      currencySymbol: json['currency_symbol'] as String? ?? '₹',
+      currencySymbol: 'R\$',
       occupation: json['occupation'] as String? ?? '',
       monthlyBudget: (json['monthly_budget'] as num?)?.toDouble() ?? 0.0,
       selectedCategories: List<String>.from(json['selected_categories'] ?? []),

@@ -1,9 +1,19 @@
+/// Interpreta uma frase ditada em português e extrai valor, categoria e
+/// descrição.
+///
+/// Exemplos que funcionam:
+///   "cinquenta reais no iFood"
+///   "gastei 120 de gasolina no posto"
+///   "paguei 1.250,00 do aluguel"
+///   "recebi 4 mil de salário"
+///   "35 pila no uber"
 class VoiceParseResult {
   final double? amount;
   final String? category;
   final String? description;
-  final String type; // 'expense' or 'income'
-  /// Confidence of the category match (0.0–1.0). Null when no category found.
+  final String type; // 'expense' ou 'income'
+
+  /// Confiança do casamento da categoria (0.0–1.0). Null quando não achou.
   final double? categoryConfidence;
 
   const VoiceParseResult({
@@ -17,360 +27,324 @@ class VoiceParseResult {
 
 class VoiceParserService {
   static const _incomeKeywords = [
-    'received', 'got', 'earned', 'salary', 'income', 'credited',
-    'refund', 'cashback', 'bonus', 'dividend', 'paid me', 'transferred to me',
-    'freelance', 'stipend', 'pension', 'allowance',
+    'recebi', 'receber', 'recebido', 'ganhei', 'ganho', 'entrou',
+    'salario', 'salário', 'caiu o salario', 'caiu o salário',
+    'pagamento recebido', 'me pagou', 'me pagaram', 'cliente pagou',
+    'freela', 'freelance', 'bico', 'comissao', 'comissão',
+    'estorno', 'estornado', 'reembolso', 'cashback', 'devolveram',
+    'bonus', 'bônus', 'premio', 'prêmio', 'decimo terceiro',
+    'décimo terceiro', 'ferias', 'férias', 'aposentadoria', 'pensao',
+    'pensão', 'aluguel recebido', 'dividendo', 'rendimento', 'lucro',
+    'vendi', 'venda',
   ];
 
   static const Map<String, List<String>> _categoryKeywords = {
-    'Food & Drinks': [
-      // category names & variations
-      'food', 'foods', 'drink', 'drinks', 'eating', 'beverages',
-      // venues
-      'restaurant', 'cafe', 'cafeteria', 'coffee shop', 'tea shop',
-      'dhaba', 'canteen', 'mess', 'bakery', 'bakeries', 'sweet shop',
-      'juice bar', 'bar', 'bistro',
-      // meals
-      'lunch', 'dinner', 'breakfast', 'brunch', 'meal', 'meals',
-      'snack', 'snacks', 'tiffin', 'thali', 'dine', 'dining',
-      // items
-      'coffee', 'tea', 'chai', 'juice', 'smoothie', 'water bottle',
-      'pizza', 'burger', 'biryani', 'pasta', 'sandwich', 'sushi',
-      'ice cream', 'dessert', 'sweets', 'mithai', 'samosa',
-      // apps
-      'zomato', 'swiggy', 'blinkit', 'zepto', 'dunzo',
-      // verbs
-      'eat', 'ate', 'ordered',
+    'Alimentação': [
+      'comida', 'comi', 'comer', 'almoço', 'almoco', 'almocei',
+      'janta', 'jantar', 'jantei', 'café da manhã', 'cafe da manha',
+      'lanche', 'lanchei', 'refeição', 'refeicao', 'marmita',
+      'restaurante', 'lanchonete', 'padaria', 'pizzaria', 'hamburgueria',
+      'churrascaria', 'cafeteria', 'sorveteria', 'bar', 'boteco',
+      'ifood', 'rappi', 'aiqfome', 'zé delivery', 'ze delivery',
+      'delivery', 'pizza', 'hamburguer', 'hambúrguer', 'lanche',
+      'açaí', 'acai', 'salgado', 'coxinha', 'pastel', 'sorvete',
+      'café', 'cafe', 'cerveja', 'chopp', 'refrigerante', 'suco',
+      'mcdonalds', 'burger king', 'subway', 'bobs', 'habibs',
+      'outback', 'starbucks', 'spoleto', 'giraffas',
     ],
-    'Groceries': [
-      // category names
-      'grocery', 'groceries', 'grocer',
-      // items
-      'vegetables', 'veggie', 'veggies', 'fruits', 'fruit',
-      'milk', 'eggs', 'bread', 'rice', 'dal', 'flour', 'atta',
-      'oil', 'ghee', 'sugar', 'salt', 'spices', 'masala',
-      'pulses', 'lentils', 'butter', 'curd', 'yogurt', 'paneer',
-      // stores
-      'supermarket', 'big bazaar', 'dmart', 'reliance fresh',
-      'more supermarket', 'spencer', 'nature basket',
-      // local terms
-      'ration', 'kirana', 'sabzi', 'mandi', 'vegetable market',
+    'Mercado': [
+      'mercado', 'supermercado', 'feira', 'sacolão', 'sacolao',
+      'hortifruti', 'quitanda', 'açougue', 'acougue', 'mercearia',
+      'compras do mês', 'compras do mes', 'rancho',
+      'carrefour', 'atacadão', 'atacadao', 'assaí', 'assai',
+      'pão de açúcar', 'pao de acucar', 'extra', 'bompreço', 'bompreco',
+      'tenda', 'dia a dia', 'arroz', 'feijão', 'feijao', 'leite',
+      'ovos', 'pão', 'carne', 'frango', 'verdura', 'legume', 'fruta',
+      'detergente', 'sabão em pó', 'sabao em po', 'papel higiênico',
+      'papel higienico', 'limpeza',
     ],
-    'Transport': [
-      // category names
-      'transport', 'transportation', 'commute', 'commuting',
-      // ride apps
-      'uber', 'ola', 'rapido', 'bluemart', 'yulu', 'bounce',
-      // vehicle types
-      'auto', 'auto rickshaw', 'rickshaw', 'cab', 'taxi',
-      'bus', 'metro', 'local train', 'ferry', 'boat',
-      // terms
-      'ride', 'fare', 'fare card', 'pass', 'travel pass', 'monthly pass',
-      'token', 'ticket',
-      // indian
-      'irctc', 'local', 'share auto', 'e-rickshaw',
+    'Transporte': [
+      'transporte', 'uber', '99', 'noventa e nove', 'cabify', 'indriver',
+      'taxi', 'táxi', 'corrida', 'ônibus', 'onibus', 'busão', 'busao',
+      'metrô', 'metro', 'trem', 'barca', 'vlt', 'brt',
+      'passagem', 'bilhete único', 'bilhete unico', 'riocard',
+      'vale transporte', 'van', 'lotação', 'lotacao', 'mototaxi',
+      'moto táxi', 'buser', 'clickbus', 'rodoviária', 'rodoviaria',
+      'estacionamento', 'zona azul',
     ],
-    'Bills & Fees': [
-      // category names
-      'bill', 'bills', 'fees', 'utility', 'utilities',
-      // electricity/water/gas
-      'electricity', 'electric', 'power', 'water', 'gas', 'lpg',
-      'cylinder', 'piped gas',
-      // internet/phone
-      'internet', 'wifi', 'broadband', 'fiber', 'phone bill',
-      'mobile bill', 'recharge', 'prepaid', 'postpaid', 'landline',
-      'dth', 'cable tv',
-      // operators
-      'jio', 'airtel', 'vi', 'vodafone', 'idea', 'bsnl', 'tata sky',
-      // housing
-      'rent', 'maintenance', 'society', 'municipal', 'property tax',
-      'house tax', 'emi',
+    'Carro': [
+      'carro', 'veículo', 'veiculo', 'moto', 'automóvel', 'automovel',
+      'gasolina', 'álcool', 'alcool', 'etanol', 'diesel', 'combustível',
+      'combustivel', 'abasteci', 'abastecer', 'posto', 'ipiranga',
+      'shell', 'petrobras', 'br mania', 'gnv',
+      'pedágio', 'pedagio', 'sem parar', 'conectcar', 'veloe',
+      'oficina', 'mecânico', 'mecanico', 'revisão', 'revisao',
+      'troca de óleo', 'troca de oleo', 'pneu', 'bateria',
+      'lavagem', 'lava jato', 'ipva', 'licenciamento', 'multa',
+      'seguro do carro', 'detran',
     ],
-    'Health': [
-      // category names
-      'health', 'healthcare', 'medical', 'medicine', 'medicines',
-      // places
-      'doctor', 'hospital', 'clinic', 'dispensary', 'pharmacy',
-      'chemist', 'diagnostic', 'lab', 'pathology',
-      // treatments
-      'consultation', 'prescription', 'blood test', 'scan', 'mri',
-      'xray', 'x-ray', 'dental', 'dentist', 'eye', 'optician',
-      'surgery', 'operation',
-      // fitness
-      'gym', 'fitness', 'yoga', 'pilates', 'workout', 'supplement',
-      'protein', 'vitamins',
-      // pharmacies
-      'apollo', 'medplus', 'netmeds', 'pharmeasy', 'tata 1mg', '1mg',
+    'Contas': [
+      'conta', 'contas', 'boleto', 'fatura', 'taxa', 'tarifa',
+      'luz', 'energia', 'conta de luz', 'enel', 'cemig', 'copel',
+      'coelba', 'cpfl', 'equatorial', 'light',
+      'água', 'agua', 'conta de água', 'conta de agua', 'sabesp',
+      'cedae', 'embasa', 'gás', 'gas', 'botijão', 'botijao', 'comgás',
+      'internet', 'wifi', 'fibra', 'telefone', 'celular', 'recarga',
+      'plano de celular', 'vivo', 'claro', 'tim', 'oi', 'net',
+      'aluguel', 'condomínio', 'condominio', 'iptu', 'prestação',
+      'prestacao', 'parcela', 'financiamento', 'empréstimo',
+      'emprestimo', 'seguro',
     ],
-    'Car': [
-      // category names
-      'car', 'vehicle', 'automobile',
-      // fuel
-      'petrol', 'diesel', 'fuel', 'cng', 'ev charging',
-      // maintenance
-      'car service', 'service center', 'mechanic', 'garage',
-      'oil change', 'tyre', 'tire', 'puncture', 'battery',
-      'car wash', 'washing',
-      // others
-      'parking', 'toll', 'car insurance', 'vehicle insurance',
+    'Saúde': [
+      'saúde', 'saude', 'médico', 'medico', 'consulta', 'dentista',
+      'hospital', 'clínica', 'clinica', 'posto de saúde',
+      'exame', 'laboratório', 'laboratorio', 'raio x', 'ultrassom',
+      'remédio', 'remedio', 'medicamento', 'farmácia', 'farmacia',
+      'drogaria', 'drogasil', 'droga raia', 'pacheco', 'pague menos',
+      'plano de saúde', 'plano de saude', 'unimed', 'hapvida', 'amil',
+      'psicólogo', 'psicologo', 'terapia', 'fisioterapia',
+      'academia', 'smart fit', 'personal', 'suplemento', 'whey',
+      'óculos', 'oculos', 'oftalmologista', 'vacina',
     ],
-    'Shopping': [
-      // category names
-      'shopping', 'shop', 'shopped', 'purchase', 'purchased',
-      // online stores
-      'amazon', 'flipkart', 'myntra', 'meesho', 'nykaa', 'ajio',
-      'snapdeal', 'tata cliq', 'bata', 'puma', 'nike',
-      // items
-      'clothes', 'clothing', 'shirt', 'tshirt', 't shirt', 'shoes',
-      'dress', 'pants', 'jeans', 'saree', 'kurta', 'apparel', 'fashion',
-      'accessories', 'bag', 'watch', 'jewellery', 'jewelry',
-      'makeup', 'cosmetics', 'perfume', 'grooming',
-      // terms
-      'bought', 'online order', 'delivery', 'mall', 'store', 'market',
+    'Compras': [
+      'comprei', 'compra', 'compras', 'loja', 'shopping',
+      'roupa', 'roupas', 'camisa', 'calça', 'calca', 'tênis', 'tenis',
+      'sapato', 'sandália', 'sandalia', 'bolsa', 'mochila',
+      'mercado livre', 'shopee', 'shein', 'aliexpress', 'amazon',
+      'magalu', 'magazine luiza', 'americanas', 'casas bahia',
+      'renner', 'riachuelo', 'c&a', 'marisa', 'centauro', 'zara',
+      'celular novo', 'notebook', 'eletrônico', 'eletronico',
+      'presente', 'perfume', 'maquiagem', 'cosmético', 'cosmetico',
+      'móvel', 'movel', 'leroy merlin', 'eletrodoméstico',
+      'eletrodomestico',
     ],
-    'Entertainment': [
-      // category names
-      'entertainment', 'fun', 'leisure', 'recreation',
-      // movies
-      'movie', 'movies', 'cinema', 'film', 'pvr', 'inox', 'cinepolis',
-      // streaming
-      'netflix', 'hotstar', 'disney', 'prime video', 'amazon prime',
-      'sony liv', 'zee5', 'apple tv', 'jio cinema',
-      // live events
-      'concert', 'show', 'theatre', 'play', 'event', 'sports',
-      'ipl', 'cricket', 'football',
-      // gaming
-      'gaming', 'game', 'playstation', 'xbox', 'steam',
-      // social
-      'outing', 'pub', 'party', 'night out', 'club', 'lounge',
-      'karaoke', 'bowling', 'arcade',
+    'Lazer': [
+      'lazer', 'cinema', 'filme', 'show', 'festa', 'balada',
+      'teatro', 'museu', 'parque', 'ingresso', 'cinemark', 'kinoplex',
+      'sympla', 'jogo', 'game', 'steam', 'playstation', 'xbox',
+      'passeio', 'rolê', 'role', 'churrasco', 'praia', 'clube',
     ],
-    'Investments': [
-      // category names
-      'investment', 'investments', 'invest', 'investing',
-      // instruments
-      'mutual fund', 'mf', 'stocks', 'stock', 'shares', 'share',
-      'equity', 'sip', 'fixed deposit', 'fd', 'rd', 'recurring deposit',
-      'nps', 'ppf', 'elss', 'bonds', 'debentures', 'gold',
-      // crypto
-      'crypto', 'bitcoin', 'ethereum', 'nft',
-      // platforms
-      'zerodha', 'groww', 'kite', 'upstox', 'angel one',
-      'coin', 'small case', 'paytm money',
+    'Viagem': [
+      'viagem', 'viajei', 'passagem aérea', 'passagem aerea',
+      'voo', 'avião', 'aviao', 'latam', 'gol', 'azul',
+      'hotel', 'pousada', 'hostel', 'airbnb', 'booking', 'decolar',
+      'cvc', '123milhas', 'hospedagem', 'bagagem', 'excursão',
+      'excursao', 'turismo',
     ],
-    'Education': [
-      // category names
-      'education', 'educational', 'learning', 'study', 'studies',
-      // institutions
-      'school', 'college', 'university', 'institute',
-      // costs
-      'fees', 'fee', 'tuition', 'tution', 'coaching',
-      'exam fees', 'admission',
-      // materials
-      'books', 'book', 'stationery', 'notebooks', 'library',
-      // online
-      'course', 'udemy', 'coursera', 'unacademy', 'byju', 'vedantu',
-      'class', 'classes', 'workshop', 'certification',
+    'Educação': [
+      'educação', 'educacao', 'escola', 'colégio', 'colegio',
+      'faculdade', 'universidade', 'mensalidade', 'matrícula',
+      'matricula', 'curso', 'aula', 'professor', 'apostila',
+      'livro', 'material escolar', 'caderno', 'udemy', 'alura',
+      'inglês', 'ingles', 'pós graduação', 'pos graduacao',
     ],
-    'Travel': [
-      // category names
-      'travel', 'travelling', 'traveling', 'trip', 'trips',
-      // accommodation
-      'hotel', 'hostel', 'resort', 'airbnb', 'oyo', 'stay',
-      'accommodation',
-      // transport
-      'flight', 'flights', 'airline', 'airport', 'bus ticket',
-      'train ticket', 'plane',
-      // booking
-      'makemytrip', 'goibibo', 'cleartrip', 'ixigo', 'yatra',
-      // holiday
-      'vacation', 'holiday', 'tour', 'sightseeing', 'safari',
-      // misc
-      'luggage', 'baggage', 'visa', 'passport', 'insurance travel',
-      'roaming', 'forex', 'currency exchange',
+    'Assinaturas': [
+      'assinatura', 'mensalidade do app', 'netflix', 'spotify',
+      'disney', 'globoplay', 'hbo', 'max', 'prime video',
+      'youtube premium', 'deezer', 'paramount', 'apple', 'icloud',
+      'google one', 'chatgpt', 'canva',
     ],
-    'Gifts': [
-      // category names
-      'gift', 'gifts', 'gifting', 'present', 'presents',
-      // occasions
-      'birthday', 'anniversary', 'wedding', 'festival',
-      'diwali', 'christmas', 'holi', 'eid',
-      // charity
-      'donation', 'donate', 'charity', 'temple', 'church', 'mosque',
-      'offering', 'prasad', 'pooja',
+    'Investimentos': [
+      'investimento', 'investi', 'apliquei', 'aplicação', 'aplicacao',
+      'tesouro direto', 'cdb', 'lci', 'lca', 'ação', 'acoes', 'ações',
+      'fundo', 'fii', 'bolsa', 'bitcoin', 'cripto', 'poupança',
+      'poupanca', 'previdência', 'previdencia',
     ],
-    'Subscriptions': [
-      // category names
-      'subscription', 'subscriptions', 'subscribe', 'subscribed',
-      'plan', 'monthly plan', 'annual plan', 'yearly plan',
-      // services
-      'spotify', 'apple', 'icloud', 'google one', 'youtube premium',
-      'microsoft', 'office', 'adobe', 'canva',
-      // misc
-      'membership', 'annual fee', 'renewal', 'auto renewal',
-    ],
-    'Others': [
-      'other', 'others', 'misc', 'miscellaneous', 'general',
-      'random', 'else', 'different', 'various',
+    'Presentes': [
+      'presente', 'presentei', 'aniversário', 'aniversario',
+      'natal', 'dia das mães', 'dia das maes', 'dia dos pais',
+      'lembrancinha', 'doação', 'doacao', 'doei', 'dízimo', 'dizimo',
+      'oferta', 'vaquinha',
     ],
   };
 
-  // Simple edit-distance for fuzzy matching short words (max 8 chars).
-  static int _editDistance(String a, String b) {
-    if (a == b) return 0;
-    if (a.isEmpty) return b.length;
-    if (b.isEmpty) return a.length;
-    final prev = List<int>.generate(b.length + 1, (i) => i);
-    final curr = List<int>.filled(b.length + 1, 0);
-    for (int i = 1; i <= a.length; i++) {
-      curr[0] = i;
-      for (int j = 1; j <= b.length; j++) {
-        final cost = a[i - 1] == b[j - 1] ? 0 : 1;
-        curr[j] = [curr[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost]
-            .reduce((x, y) => x < y ? x : y);
-      }
-      prev.setAll(0, curr);
-    }
-    return prev[b.length];
-  }
+  // Palavras-número em português
+  static const _unidades = {
+    'zero': 0, 'um': 1, 'uma': 1, 'dois': 2, 'duas': 2, 'tres': 3,
+    'três': 3, 'quatro': 4, 'cinco': 5, 'seis': 6, 'sete': 7,
+    'oito': 8, 'nove': 9, 'dez': 10, 'onze': 11, 'doze': 12,
+    'treze': 13, 'quatorze': 14, 'catorze': 14, 'quinze': 15,
+    'dezesseis': 16, 'dezessete': 17, 'dezoito': 18, 'dezenove': 19,
+  };
 
-  // Returns true if any word in the input is "close enough" to the keyword.
-  static bool _fuzzyMatch(List<String> inputWords, String keyword) {
-    final kWords = keyword.split(' ');
-    if (kWords.length > 1) {
-      // For multi-word keywords, check substring first
-      return false; // handled by contains() in the main loop
-    }
-    if (keyword.length < 4) return false; // skip very short keywords
-    for (final w in inputWords) {
-      if (w.length < 3) continue;
-      final dist = _editDistance(w, keyword);
-      // Allow 1 typo for 4-5 char words, 2 typos for 6+ char words
-      final threshold = keyword.length >= 6 ? 2 : 1;
-      if (dist <= threshold) return true;
-    }
-    return false;
-  }
+  static const _dezenas = {
+    'vinte': 20, 'trinta': 30, 'quarenta': 40, 'cinquenta': 50,
+    'cinquënta': 50, 'sessenta': 60, 'setenta': 70, 'oitenta': 80,
+    'noventa': 90,
+  };
 
-  // Convert spoken number words to a digit string, e.g. "two thousand" → "2000"
-  static String _wordsToDigits(String input) {
-    const ones = {
-      'zero': 0, 'one': 1, 'two': 2, 'three': 3, 'four': 4, 'five': 5,
-      'six': 6, 'seven': 7, 'eight': 8, 'nine': 9, 'ten': 10,
-      'eleven': 11, 'twelve': 12, 'thirteen': 13, 'fourteen': 14,
-      'fifteen': 15, 'sixteen': 16, 'seventeen': 17, 'eighteen': 18,
-      'nineteen': 19,
-    };
-    const tens = {
-      'twenty': 20, 'thirty': 30, 'forty': 40, 'fifty': 50,
-      'sixty': 60, 'seventy': 70, 'eighty': 80, 'ninety': 90,
-    };
-    const multipliers = {
-      'hundred': 100, 'thousand': 1000,
-      'lakh': 100000, 'lac': 100000, 'lacs': 100000, 'lakhs': 100000,
-      'crore': 10000000, 'crores': 10000000,
-    };
+  static const _centenas = {
+    'cem': 100, 'cento': 100, 'duzentos': 200, 'trezentos': 300,
+    'quatrocentos': 400, 'quinhentos': 500, 'seiscentos': 600,
+    'setecentos': 700, 'oitocentos': 800, 'novecentos': 900,
+  };
 
+  static const _multiplicadores = {
+    'mil': 1000, 'milhao': 1000000, 'milhão': 1000000,
+    'milhoes': 1000000, 'milhões': 1000000,
+  };
+
+  /// "duzentos e cinquenta" → "250"
+  static String _palavrasParaDigitos(String input) {
     final tokens = input.toLowerCase().split(RegExp(r'[\s,\-]+'));
-    double current = 0;
-    double result = 0;
+    double atual = 0;
+    double total = 0;
+    var achou = false;
 
     for (final t in tokens) {
-      if (ones.containsKey(t)) {
-        current += ones[t]!;
-      } else if (tens.containsKey(t)) {
-        current += tens[t]!;
-      } else if (multipliers.containsKey(t)) {
-        final m = multipliers[t]!;
-        if (m == 100) {
-          current *= m;
-        } else {
-          result += (current == 0 ? 1 : current) * m;
-          current = 0;
-        }
+      if (_unidades.containsKey(t)) {
+        atual += _unidades[t]!;
+        achou = true;
+      } else if (_dezenas.containsKey(t)) {
+        atual += _dezenas[t]!;
+        achou = true;
+      } else if (_centenas.containsKey(t)) {
+        atual += _centenas[t]!;
+        achou = true;
+      } else if (_multiplicadores.containsKey(t)) {
+        final m = _multiplicadores[t]!;
+        total += (atual == 0 ? 1 : atual) * m;
+        atual = 0;
+        achou = true;
       }
     }
-    result += current;
+    total += atual;
 
-    if (result > 0) {
-      // Replace the word-number portion with the digit equivalent
-      final wordPattern = RegExp(
-        r'\b(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|lakh|lakhs|lac|lacs|crore|crores)(?:\s+(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|lakh|lakhs|lac|lacs|crore|crores))*\b',
+    if (achou && total > 0) {
+      final todas = [
+        ..._unidades.keys,
+        ..._dezenas.keys,
+        ..._centenas.keys,
+        ..._multiplicadores.keys,
+      ].join('|');
+      final padrao = RegExp(
+        r'\b(?:' + todas + r')(?:\s+(?:e\s+)?(?:' + todas + r'))*\b',
         caseSensitive: false,
       );
-      return input.replaceFirstMapped(wordPattern, (_) => result.toInt().toString());
+      return input.replaceFirstMapped(padrao, (_) => total.toInt().toString());
     }
     return input;
   }
 
+  /// "1.250,00" → 1250.0 · "50,90" → 50.9 · "1250" → 1250.0
+  static double? _parseValor(String raw) {
+    var s = raw.trim();
+    final ultimaVirgula = s.lastIndexOf(',');
+    final ultimoPonto = s.lastIndexOf('.');
+
+    if (ultimaVirgula > ultimoPonto) {
+      s = s.replaceAll('.', '').replaceAll(',', '.');
+    } else if (ultimoPonto > ultimaVirgula) {
+      final casas = s.length - ultimoPonto - 1;
+      if (casas == 3 && ultimaVirgula == -1) {
+        s = s.replaceAll('.', '');
+      } else {
+        s = s.replaceAll(',', '');
+      }
+    }
+    return double.tryParse(s);
+  }
+
+  static int _editDistance(String a, String b) {
+    if (a == b) return 0;
+    if (a.isEmpty) return b.length;
+    if (b.isEmpty) return a.length;
+
+    var anterior = List<int>.generate(b.length + 1, (i) => i);
+    var atual = List<int>.filled(b.length + 1, 0);
+
+    for (var i = 0; i < a.length; i++) {
+      atual[0] = i + 1;
+      for (var j = 0; j < b.length; j++) {
+        final custo = a[i] == b[j] ? 0 : 1;
+        atual[j + 1] = [
+          atual[j] + 1,
+          anterior[j + 1] + 1,
+          anterior[j] + custo,
+        ].reduce((x, y) => x < y ? x : y);
+      }
+      final tmp = anterior;
+      anterior = atual;
+      atual = tmp;
+    }
+    return anterior[b.length];
+  }
+
+  /// Casamento tolerante a erro de transcrição, só para palavra única.
+  static bool _fuzzyMatch(List<String> inputWords, String keyword) {
+    if (keyword.contains(' ')) return false; // multipalavra vai no contains()
+    if (keyword.length < 4) return false;
+    for (final w in inputWords) {
+      if (w.length < 3) continue;
+      final dist = _editDistance(w, keyword);
+      final limite = keyword.length >= 6 ? 2 : 1;
+      if (dist <= limite) return true;
+    }
+    return false;
+  }
+
   static VoiceParseResult parse(String text) {
-    // Pre-process: convert word-numbers to digits ("two thousand" → "2000")
-    final preprocessed = _wordsToDigits(text.toLowerCase().trim());
-    final lower = preprocessed.toLowerCase().trim();
+    final preprocessado = _palavrasParaDigitos(text.toLowerCase().trim());
+    final lower = preprocessado.toLowerCase().trim();
     final inputWords = lower.split(RegExp(r'[\s,]+'));
 
-    // Determine type
     final isIncome = _incomeKeywords.any((k) => lower.contains(k));
 
-    // Extract amount — supports: "200", "₹200", "rs 200", "200 rupees", "2k", "2.5k",
-    // "2 lakh", "2.5 crore", "2 thousand"
+    // Valor: "50", "R$ 50", "50 reais", "50,90", "1.250,00", "2 mil", "35 pila"
     double? amount;
     final amountRegex = RegExp(
-      r'(?:rs\.?\s*|₹\s*|inr\s*)?(\d+(?:,\d+)*(?:\.\d+)?)\s*(k|thousand|lakh|lakhs|lacs?|crores?|cr)?(?:\s*(?:rupees?|rs\.?|bucks?|inr))?',
+      r'(?:r\$\s*|rs\.?\s*)?'
+      r'(\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)'
+      r'\s*(mil|k|milh(?:ao|ão|oes|ões))?'
+      r'(?:\s*(?:reais|real|pila|conto|contos|pau|mangos?))?',
       caseSensitive: false,
     );
     final match = amountRegex.firstMatch(lower);
     if (match != null) {
-      final raw = match.group(1)!.replaceAll(',', '');
-      amount = double.tryParse(raw);
-      final suffix = match.group(2)?.toLowerCase();
-      if (suffix == 'k' || suffix == 'thousand') {
+      amount = _parseValor(match.group(1)!);
+      final sufixo = match.group(2)?.toLowerCase();
+      if (sufixo == 'mil' || sufixo == 'k') {
         amount = (amount ?? 0) * 1000;
-      } else if (suffix == 'lakh' || suffix == 'lakhs' || suffix == 'lac' || suffix == 'lacs') {
-        amount = (amount ?? 0) * 100000;
-      } else if (suffix == 'crore' || suffix == 'crores' || suffix == 'cr') {
-        amount = (amount ?? 0) * 10000000;
+      } else if (sufixo != null && sufixo.startsWith('milh')) {
+        amount = (amount ?? 0) * 1000000;
       }
     }
 
-    // Detect category — exact substring (score 2) + fuzzy single-word (score 1)
-    // Minimum score of 1.0 required to auto-select a category.
-    // Below that the result is null so the user picks manually.
+    // Categoria: substring vale mais, fuzzy de palavra única vale menos
     String? category;
-    double bestScore = 0;
+    double melhorScore = 0;
     _categoryKeywords.forEach((cat, keywords) {
       double score = 0;
       for (final k in keywords) {
         if (lower.contains(k)) {
-          // Longer keyword matches are more confident
           score += 1 + (k.length / 20);
         } else if (_fuzzyMatch(inputWords, k)) {
           score += 0.6;
         }
       }
-      if (score > bestScore) {
-        bestScore = score;
+      if (score > melhorScore) {
+        melhorScore = score;
         category = cat;
       }
     });
 
-    // Only keep the category if the score is confident enough.
-    // Below 1.0 means only weak fuzzy matches — let the user pick manually.
     const minScore = 1.0;
     const maxScore = 5.0;
     double? confidence;
-    if (bestScore >= minScore) {
-      confidence = (bestScore / maxScore).clamp(0.0, 1.0);
+    if (melhorScore >= minScore) {
+      confidence = (melhorScore / maxScore).clamp(0.0, 1.0);
     } else {
       category = null;
     }
 
-    // Build description from the cleaned-up text
+    // Descrição: tira as palavras de função e os números
     final stopWords = {
-      'on', 'for', 'at', 'the', 'a', 'an', 'in', 'from', 'to', 'of',
-      'spent', 'paid', 'bought', 'got', 'received', 'rupees', 'rs', 'inr',
-      'bucks', 'thousand', 'hundred', 'lakh', 'lakhs', 'lac', 'lacs',
-      'crore', 'crores', 'and', 'i', 'me', 'my',
+      'no', 'na', 'nos', 'nas', 'em', 'de', 'do', 'da', 'dos', 'das',
+      'com', 'por', 'para', 'pra', 'pro', 'ao', 'aos', 'um', 'uma',
+      'os', 'as', 'que', 'foi', 'era', 'meu', 'minha', 'eu', 'me',
+      'gastei', 'gasto', 'paguei', 'pagar', 'pago', 'comprei',
+      'recebi', 'ganhei', 'reais', 'real', 'pila', 'conto', 'contos',
+      'mil', 'milhao', 'milhão', 'hoje', 'ontem', 'agora',
     };
     final tokens = lower
         .split(RegExp(r'[\s,]+'))

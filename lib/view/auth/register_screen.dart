@@ -35,12 +35,12 @@ class RegisterScreen extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text('Already have an account?',
+                Text('Já tem conta?',
                     style: TextStyle(color: textMuted, fontSize: 14)),
                 TextButton(
                   onPressed: () => Get.toNamed(Routes.LOGIN),
                   style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6)),
-                  child: const Text('Sign in',
+                  child: const Text('Entrar',
                       style: TextStyle(color: AppColor.primary, fontSize: 14, fontWeight: FontWeight.w600)),
                 ),
               ],
@@ -68,7 +68,7 @@ class RegisterScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 28),
-                Text('Create account',
+                Text('Criar conta',
                     style: TextStyle(
                       color: textPrimary,
                       fontSize: 26,
@@ -76,16 +76,16 @@ class RegisterScreen extends StatelessWidget {
                       letterSpacing: -0.8,
                     )),
                 const SizedBox(height: 6),
-                Text('Start tracking your finances today',
+                Text('Comece a organizar suas finanças',
                     style: TextStyle(color: textMuted, fontSize: 14)),
                 const SizedBox(height: 36),
 
-                Text('Full name',
+                Text('Nome completo',
                     style: TextStyle(color: textPrimary, fontSize: 13, fontWeight: FontWeight.w500)),
                 const SizedBox(height: 8),
                 _Field(
                   controller: controller.nameC,
-                  hint: 'John Doe',
+                  hint: 'Maria da Silva',
                   keyboardType: TextInputType.name,
                   inputBg: inputBg,
                   border: border,
@@ -96,7 +96,7 @@ class RegisterScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
 
-                Text('Email',
+                Text('E-mail',
                     style: TextStyle(color: textPrimary, fontSize: 13, fontWeight: FontWeight.w500)),
                 const SizedBox(height: 8),
                 _Field(
@@ -113,7 +113,7 @@ class RegisterScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
 
-                Text('Password',
+                Text('Senha',
                     style: TextStyle(color: textPrimary, fontSize: 13, fontWeight: FontWeight.w500)),
                 const SizedBox(height: 8),
                 Obx(() => _Field(
@@ -163,7 +163,7 @@ class RegisterScreen extends StatelessWidget {
                                 height: 20,
                                 child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                               )
-                            : const Text('Create Account',
+                            : const Text('Criar conta',
                                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
                       ),
                     )),

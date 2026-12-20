@@ -33,7 +33,7 @@ class GoalsController extends GetxController {
       goals.value = response.map((map) => SpendingGoal.fromMap(map)).toList();
     } catch (e) {
       debugPrint('Error fetching goals: $e');
-      CustomToast.errorToast('Error', 'Failed to load spending goals');
+      CustomToast.errorToast('Erro', 'Não foi possível carregar os limites');
     } finally {
       isLoading.value = false;
     }
@@ -54,10 +54,10 @@ class GoalsController extends GetxController {
         'period': period,
       });
       await fetchGoals();
-      CustomToast.successToast('Goal set', 'Spending limit saved successfully');
+      CustomToast.successToast('Limite definido', 'Limite salvo');
     } catch (e) {
       debugPrint('Error adding goal: $e');
-      CustomToast.errorToast('Error', 'Failed to save spending goal');
+      CustomToast.errorToast('Erro', 'Não foi possível salvar o limite');
     }
   }
 
@@ -65,10 +65,10 @@ class GoalsController extends GetxController {
     try {
       await supabaseC.from('spending_goals').delete().eq('id', goalId);
       goals.removeWhere((g) => g.id == goalId);
-      CustomToast.successToast('Deleted', 'Spending goal removed');
+      CustomToast.successToast('Excluído', 'Limite removido');
     } catch (e) {
       debugPrint('Error deleting goal: $e');
-      CustomToast.errorToast('Error', 'Failed to delete spending goal');
+      CustomToast.errorToast('Erro', 'Não foi possível excluir o limite');
     }
   }
 
@@ -108,16 +108,16 @@ class GoalsController extends GetxController {
       final prevSpent = spent - addedAmount;
       final pct = spent / goal.limitAmount;
       final prevPct = prevSpent / goal.limitAmount;
-      final label = goal.category == 'All' ? 'Total spending' : goal.category;
+      final label = goal.category == 'All' ? 'Total gasto' : goal.category;
       final sym = Get.find<HomeController>().currencySymbol.value;
 
       if (prevPct < 1.0 && pct >= 1.0) {
-        const title = 'Limit exceeded!';
+        const title = 'Limite estourado!';
         final body = '$label has crossed your $sym${goal.limitAmount.toStringAsFixed(0)} ${goal.period} limit';
         CustomToast.errorToast(title, body);
         NotificationService.showBudgetAlert(title: title, body: body);
       } else if (prevPct < 0.9 && pct >= 0.9) {
-        const title = 'Approaching limit';
+        const title = 'Perto do limite';
         final body = '$label is at ${(pct * 100).toStringAsFixed(0)}% of your $sym${goal.limitAmount.toStringAsFixed(0)} ${goal.period} limit';
         CustomToast.errorToast(title, body);
         NotificationService.showBudgetAlert(title: title, body: body);

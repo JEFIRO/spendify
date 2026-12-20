@@ -1,25 +1,6 @@
-// ignore_for_file: avoid_print
-//
-// Supabase SQL — run once in the SQL editor:
-// ─────────────────────────────────────────────────────────────────────────────
-// CREATE TABLE IF NOT EXISTS user_profiles (
-//   user_id         UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-//   currency        TEXT NOT NULL DEFAULT 'INR',
-//   currency_symbol TEXT NOT NULL DEFAULT '₹',
-//   occupation      TEXT NOT NULL DEFAULT '',
-//   monthly_budget  NUMERIC(12,2) NOT NULL DEFAULT 0,
-//   selected_categories TEXT[] NOT NULL DEFAULT '{}',
-//   onboarding_complete BOOLEAN NOT NULL DEFAULT FALSE,
-//   created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
-// );
-//
-// ALTER TABLE user_profiles ENABLE ROW LEVEL SECURITY;
-//
-// CREATE POLICY "Users manage own profile"
-//   ON user_profiles FOR ALL
-//   USING  (auth.uid() = user_id)
-//   WITH CHECK (auth.uid() = user_id);
-// ─────────────────────────────────────────────────────────────────────────────
+// O schema de user_profiles vive em supabase/migrations/0001_baseline.sql.
+// O bloco de SQL que ficava aqui estava desatualizado (moeda padrão INR) e foi
+// removido para não existirem duas versões da mesma tabela.
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -32,20 +13,21 @@ class OnboardingController extends GetxController {
   final PageController pageController = PageController();
 
   final RxInt currentStep = 0.obs;
-  static const int totalSteps = 4;
+  static const int totalSteps = 3;
 
-  // Step 1 — Currency
-  final RxString currency = 'INR'.obs;
-  final RxString currencySymbol = '₹'.obs;
+  // Moeda fixa: o app é só para o Brasil.
+  // Mantidos como campos porque o schema de user_profiles exige os dois.
+  static const String currency = 'BRL';
+  static const String currencySymbol = 'R\$';
 
-  // Step 2 — Occupation
+  // Step 1 — Occupation
   final RxString occupation = ''.obs;
 
-  // Step 3 — Monthly budget
+  // Step 2 — Monthly budget
   final RxDouble monthlyBudget = 0.0.obs;
   final TextEditingController budgetController = TextEditingController();
 
-  // Step 4 — Categories
+  // Step 3 — Categories
   final RxList<String> selectedCategories = <String>[].obs;
 
   final RxBool isSaving = false.obs;
@@ -55,11 +37,6 @@ class OnboardingController extends GetxController {
     pageController.dispose();
     budgetController.dispose();
     super.onClose();
-  }
-
-  void selectCurrency(String c, String symbol) {
-    currency.value = c;
-    currencySymbol.value = symbol;
   }
 
   void selectOccupation(String o) => occupation.value = o;
@@ -111,18 +88,20 @@ class OnboardingController extends GetxController {
 
       await supabaseC.from('user_profiles').upsert({
         'user_id': userId,
-        'currency': currency.value,
-        'currency_symbol': currencySymbol.value,
+        'currency': currency,
+        'currency_symbol': currencySymbol,
         'occupation': occupation.value,
         'monthly_budget': budget,
         'selected_categories': selectedCategories.toList(),
         'onboarding_complete': true,
       });
 
-      Get.offAll(() => const BottomNav());
+      // O diagnóstico é a continuação natural: o onboarding cobre só ~20% do
+      // que o PRD pede. Quem não quiser preencher agora usa o "Pular" de lá.
+      Get.offAllNamed(Routes.DIAGNOSIS);
     } catch (e) {
       debugPrint('Onboarding save error: $e');
-      CustomToast.errorToast('Error', 'Could not save preferences. Try again.');
+      CustomToast.errorToast('Erro', 'Não foi possível salvar. Tente de novo.');
     } finally {
       isSaving.value = false;
     }
@@ -138,8 +117,8 @@ class OnboardingController extends GetxController {
       }
       await supabaseC.from('user_profiles').upsert({
         'user_id': userId,
-        'currency': currency.value,
-        'currency_symbol': currencySymbol.value,
+        'currency': currency,
+        'currency_symbol': currencySymbol,
         'occupation': occupation.value,
         'monthly_budget': 0.0,
         'selected_categories': <String>[],

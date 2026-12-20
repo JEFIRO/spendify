@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
-import 'package:intl/intl.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/controller/home_controller/home_controller.dart';
 import 'package:spendify/controller/wallet_controller/wallet_controller.dart';
+import 'package:spendify/config/formatters.dart';
 
 class CommonBottomSheet extends StatefulWidget {
   const CommonBottomSheet({super.key});
@@ -34,15 +34,15 @@ class _CommonBottomSheetState extends State<CommonBottomSheet> {
   }
 
   final List<_CategoryItem> _categories = const [
-    _CategoryItem('Investments', PhosphorIconsLight.chartBar),
-    _CategoryItem('Health', PhosphorIconsLight.heart),
-    _CategoryItem('Bills & Fees', PhosphorIconsLight.receipt),
-    _CategoryItem('Food & Drinks', PhosphorIconsLight.coffee),
-    _CategoryItem('Car', PhosphorIconsLight.car),
-    _CategoryItem('Groceries', PhosphorIconsLight.shoppingCart),
-    _CategoryItem('Gifts', PhosphorIconsLight.gift),
-    _CategoryItem('Transport', PhosphorIconsLight.bus),
-    _CategoryItem('Others', PhosphorIconsLight.squaresFour),
+    _CategoryItem('Investimentos', PhosphorIconsLight.chartBar),
+    _CategoryItem('Saúde', PhosphorIconsLight.heart),
+    _CategoryItem('Contas', PhosphorIconsLight.receipt),
+    _CategoryItem('Alimentação', PhosphorIconsLight.coffee),
+    _CategoryItem('Carro', PhosphorIconsLight.car),
+    _CategoryItem('Mercado', PhosphorIconsLight.shoppingCart),
+    _CategoryItem('Presentes', PhosphorIconsLight.gift),
+    _CategoryItem('Transporte', PhosphorIconsLight.bus),
+    _CategoryItem('Outros', PhosphorIconsLight.squaresFour),
   ];
 
   @override
@@ -90,7 +90,7 @@ class _CommonBottomSheetState extends State<CommonBottomSheet> {
                   children: [
                     // Title
                     Center(
-                      child: Text('Add Transaction',
+                      child: Text('Novo lançamento',
                           style: TextStyle(
                             color: isDark ? AppColor.textPrimary : const Color(0xFF09090B),
                             fontSize: 16,
@@ -106,7 +106,7 @@ class _CommonBottomSheetState extends State<CommonBottomSheet> {
                     const SizedBox(height: 20),
 
                     // Category label
-                    Text('Category',
+                    Text('Categoria',
                         style: TextStyle(
                           color: isDark ? AppColor.textSecondary : const Color(0xFF71717A),
                           fontSize: 12,
@@ -151,7 +151,7 @@ class _CommonBottomSheetState extends State<CommonBottomSheet> {
         child: Row(
           children: [
             Expanded(child: _TypePill(
-              label: 'Income',
+              label: 'Receita',
               isSelected: isIncome,
               selectedColor: AppColor.income,
               isDark: isDark,
@@ -162,7 +162,7 @@ class _CommonBottomSheetState extends State<CommonBottomSheet> {
               },
             )),
             Expanded(child: _TypePill(
-              label: 'Expense',
+              label: 'Despesa',
               isSelected: !isIncome,
               selectedColor: AppColor.expense,
               isDark: isDark,
@@ -191,7 +191,7 @@ class _CommonBottomSheetState extends State<CommonBottomSheet> {
       return Column(
         children: [
           Text(
-            isExpense ? 'Expense amount' : 'Income amount',
+            isExpense ? 'Valor da despesa' : 'Valor da receita',
             style: TextStyle(color: textMuted, fontSize: 12, fontWeight: FontWeight.w400),
           ),
           const SizedBox(height: 12),
@@ -260,7 +260,7 @@ class _CommonBottomSheetState extends State<CommonBottomSheet> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (preferred.isNotEmpty) ...[
-          Text('Your categories',
+          Text('Suas categorias',
               style: TextStyle(
                 color: isDark ? AppColor.textTertiary : const Color(0xFF9CA3AF),
                 fontSize: 11,
@@ -313,7 +313,7 @@ class _CommonBottomSheetState extends State<CommonBottomSheet> {
               cursorColor: AppColor.primary,
               onChanged: (val) => controller.selectedCategory.value = val,
               decoration: InputDecoration(
-                hintText: 'Custom category name…',
+                hintText: 'Nome da nova categoria…',
                 hintStyle: TextStyle(color: textMuted, fontSize: 14),
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
@@ -336,14 +336,14 @@ class _CommonBottomSheetState extends State<CommonBottomSheet> {
     final border = isDark ? AppColor.darkBorder : const Color(0xFFE4E4E7);
 
     return Obx(() {
-      final isSelected = cat.name == 'Others'
+      final isSelected = cat.name == 'Outros'
           ? _isOthers.value
           : (!_isOthers.value && controller.selectedCategory.value == cat.name);
 
       return GestureDetector(
         onTap: () {
           HapticFeedback.selectionClick();
-          if (cat.name == 'Others') {
+          if (cat.name == 'Outros') {
             _isOthers.value = true;
             controller.selectedCategory.value = _customCategoryController.text;
           } else {
@@ -409,8 +409,8 @@ class _CommonBottomSheetState extends State<CommonBottomSheet> {
             const SizedBox(width: 10),
             Expanded(
               child: Obx(() => Text(
-                    DateFormat('EEE, MMM d yyyy')
-                        .format(DateTime.parse(controller.selectedDate.value)),
+                    Fmt.weekdayDate(
+                        DateTime.parse(controller.selectedDate.value)),
                     style: TextStyle(color: textPrimary, fontSize: 14, fontWeight: FontWeight.w500),
                   )),
             ),
@@ -439,7 +439,7 @@ class _CommonBottomSheetState extends State<CommonBottomSheet> {
         style: TextStyle(color: textPrimary, fontSize: 14),
         cursorColor: AppColor.primary,
         decoration: InputDecoration(
-          hintText: 'Note (optional)',
+          hintText: 'Observação (opcional)',
           hintStyle: TextStyle(color: textMuted, fontSize: 14),
           border: InputBorder.none,
           enabledBorder: InputBorder.none,
@@ -489,7 +489,7 @@ class _CommonBottomSheetState extends State<CommonBottomSheet> {
                       child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                     )
                   : Text(
-                      isExpense ? 'Add Expense' : 'Add Income',
+                      isExpense ? 'Nova despesa' : 'Nova receita',
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 15,

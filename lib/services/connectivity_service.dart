@@ -67,14 +67,14 @@ class ConnectivityService extends GetxService {
           const PhosphorIcon(PhosphorIconsLight.wifiX, color: AppColor.expense, size: 16),
           const SizedBox(width: 8),
           Text(
-            'No internet connection',
+            'Sem conexão com a internet',
             style: TextStyle(
                 color: textColor, fontWeight: FontWeight.w600, fontSize: 14),
           ),
         ],
       ),
       messageText: Text(
-        'Check your connection and try again.',
+        'Verifique sua conexão e tente de novo.',
         style: TextStyle(color: mutedColor, fontSize: 12),
       ),
       backgroundColor: bg,
@@ -109,7 +109,7 @@ class ConnectivityService extends GetxService {
           const PhosphorIcon(PhosphorIconsLight.wifiHigh, color: AppColor.income, size: 16),
           const SizedBox(width: 8),
           Text(
-            'Back online',
+            'Conexão restabelecida',
             style: TextStyle(
                 color: textColor, fontWeight: FontWeight.w600, fontSize: 14),
           ),

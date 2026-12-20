@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
-import 'package:intl/intl.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/controller/home_controller/home_controller.dart';
 import 'package:spendify/controller/theme_controller.dart';
 import 'package:spendify/routes/app_pages.dart';
 import 'package:spendify/view/profile/edit_profile_screen.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
+import 'package:spendify/config/formatters.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -29,7 +29,7 @@ class ProfileScreen extends StatelessWidget {
         elevation: 0,
         scrolledUnderElevation: 0,
         automaticallyImplyLeading: false,
-        title: Text('Profile', style: TextStyle(color: textPrimary, fontSize: 17, fontWeight: FontWeight.w600)),
+        title: Text('Perfil', style: TextStyle(color: textPrimary, fontSize: 17, fontWeight: FontWeight.w600)),
       ),
       body: SingleChildScrollView(
         child: Column(
@@ -81,18 +81,17 @@ class ProfileScreen extends StatelessWidget {
 
             // ── Stats row ─────────────────────────────────
             Obx(() {
-              final fmt = NumberFormat('#,##0', 'en_IN');
-              final net = ctrl.totalIncome.value - ctrl.totalExpense.value;
+                            final net = ctrl.totalIncome.value - ctrl.totalExpense.value;
               final isPos = net >= 0;
               return Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
                 child: Row(
                   children: [
-                    _StatBox(label: 'Transactions', value: '${ctrl.transactions.length}', color: AppColor.primary, isDark: isDark),
+                    _StatBox(label: 'Lançamentos', value: '${ctrl.transactions.length}', color: AppColor.primary, isDark: isDark),
                     const SizedBox(width: 10),
                     _StatBox(
-                      label: 'Net balance',
-                      value: '${isPos ? '+' : '-'}${ctrl.currencySymbol.value}${fmt.format(net.abs())}',
+                      label: 'Saldo',
+                      value: '${isPos ? '+' : '-'}${ctrl.currencySymbol.value}${Fmt.integer(net.abs())}',
                       color: isPos ? AppColor.income : AppColor.expense,
                       isDark: isDark,
                     ),
@@ -106,13 +105,13 @@ class ProfileScreen extends StatelessWidget {
             // ── Settings list ─────────────────────────────
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-              child: Text('Settings', style: TextStyle(color: textMuted, fontSize: 12, fontWeight: FontWeight.w500)),
+              child: Text('Ajustes', style: TextStyle(color: textMuted, fontSize: 12, fontWeight: FontWeight.w500)),
             ),
 
             _SettingRow(
               icon: PhosphorIconsLight.sliders,
-              label: 'Edit Preferences',
-              subtitle: 'Currency, occupation, budget & categories',
+              label: 'Editar preferências',
+              subtitle: 'Ocupação, orçamento e categorias',
               trailing: PhosphorIcon(PhosphorIconsLight.caretRight, size: 18, color: textMuted),
               textPrimary: textPrimary,
               textMuted: textMuted,
@@ -122,7 +121,7 @@ class ProfileScreen extends StatelessWidget {
 
             Obx(() => _SettingRow(
               icon: themeCtrl.isDarkMode ? PhosphorIconsLight.moon : PhosphorIconsLight.sun,
-              label: 'Appearance',
+              label: 'Aparência',
               trailing: Switch(
                 value: themeCtrl.isDarkMode,
                 onChanged: (_) => themeCtrl.toggleTheme(),
@@ -139,8 +138,8 @@ class ProfileScreen extends StatelessWidget {
 
             _SettingRow(
               icon: PhosphorIconsLight.headset,
-              label: 'Help & Support',
-              subtitle: 'Report a bug or ask for help',
+              label: 'Ajuda e suporte',
+              subtitle: 'Relate um problema ou peça ajuda',
               trailing: PhosphorIcon(PhosphorIconsLight.caretRight, size: 18, color: textMuted),
               textPrimary: textPrimary,
               textMuted: textMuted,
@@ -154,8 +153,8 @@ class ProfileScreen extends StatelessWidget {
             // ── Logout ────────────────────────────────────
             _SettingRow(
               icon: PhosphorIconsLight.signOut,
-              label: 'Sign out',
-              subtitle: 'Log out of your account',
+              label: 'Sair',
+              subtitle: 'Encerrar a sessão',
               iconColor: AppColor.expense,
               labelColor: AppColor.expense,
               trailing: const PhosphorIcon(PhosphorIconsLight.caretRight, size: 18, color: AppColor.expense),
@@ -164,7 +163,7 @@ class ProfileScreen extends StatelessWidget {
               divColor: divColor,
               onTap: () async {
                 await ctrl.signOut();
-                CustomToast.successToast('Success', 'Logged out');
+                CustomToast.successToast('Pronto', 'Sessão encerrada');
               },
             ),
 

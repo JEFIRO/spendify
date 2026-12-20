@@ -27,7 +27,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   Future<void> _sendReset() async {
     final email = _emailCtrl.text.trim();
     if (email.isEmpty || !email.contains('@')) {
-      CustomToast.errorToast('Invalid email', 'Please enter a valid email address');
+      CustomToast.errorToast('E-mail inválido', 'Please enter a valid email address');
       return;
     }
     setState(() => _isLoading = true);
@@ -122,14 +122,14 @@ class _FormView extends StatelessWidget {
           child: const Center(child: PhosphorIcon(PhosphorIconsLight.key, color: AppColor.primary, size: 22)),
         ),
         const SizedBox(height: 28),
-        Text('Forgot password?',
+        Text('Esqueceu a senha?',
             style: TextStyle(color: textPrimary, fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.8)),
         const SizedBox(height: 6),
         Text('Enter your email and we\'ll send you a reset link',
             style: TextStyle(color: textMuted, fontSize: 14)),
         const SizedBox(height: 36),
 
-        Text('Email', style: TextStyle(color: textPrimary, fontSize: 13, fontWeight: FontWeight.w500)),
+        Text('E-mail', style: TextStyle(color: textPrimary, fontSize: 13, fontWeight: FontWeight.w500)),
         const SizedBox(height: 8),
         _EmailField(
           controller: emailCtrl,
@@ -155,7 +155,7 @@ class _FormView extends StatelessWidget {
             ),
             child: isLoading
                 ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                : const Text('Send Reset Link', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                : const Text('Enviar link', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
           ),
         ),
       ],
@@ -259,7 +259,7 @@ class _SuccessView extends StatelessWidget {
           child: const Center(child: PhosphorIcon(PhosphorIconsLight.paperPlaneTilt, color: AppColor.income, size: 22)),
         ),
         const SizedBox(height: 28),
-        Text('Check your inbox', style: TextStyle(color: textPrimary, fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.8)),
+        Text('Confira seu e-mail', style: TextStyle(color: textPrimary, fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.8)),
         const SizedBox(height: 10),
         RichText(
           text: TextSpan(
@@ -284,7 +284,7 @@ class _SuccessView extends StatelessWidget {
               shadowColor: Colors.transparent,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
-            child: const Text('Back to Sign In', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+            child: const Text('Voltar para entrar', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
           ),
         ),
       ],

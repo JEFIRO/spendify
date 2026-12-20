@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
-import 'package:intl/intl.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/controller/all_transaction/all_transaction_controller.dart';
 import 'package:spendify/utils/utils.dart';
 import 'package:spendify/view/wallet/transaction_list_item.dart';
+import 'package:spendify/config/formatters.dart';
 
 class AllTransactionsScreen extends StatefulWidget {
   final String initialType; // 'income', 'expense', or '' for all
@@ -79,7 +79,7 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
           icon: PhosphorIcon(PhosphorIconsLight.arrowLeft, color: textPrimary, size: 20),
           onPressed: Get.back,
         ),
-        title: Text('Transactions',
+        title: Text('Lançamentos',
             style: TextStyle(color: textPrimary, fontSize: 17, fontWeight: FontWeight.w600)),
         actions: [
           Obx(() {
@@ -144,7 +144,7 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
           style: TextStyle(color: textPrimary, fontSize: 14),
           cursorColor: AppColor.primary,
           decoration: InputDecoration(
-            hintText: 'Search transactions…',
+            hintText: 'Buscar lançamentos…',
             hintStyle: TextStyle(color: textMuted, fontSize: 14),
             filled: true,
             fillColor: inputBg,
@@ -257,7 +257,7 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
               PhosphorIcon(PhosphorIconsLight.receipt,
                   size: 40, color: textMuted.withValues(alpha: 0.3)),
               const SizedBox(height: 10),
-              Text('No transactions found',
+              Text('Nenhum lançamento encontrado',
                   style: TextStyle(color: textMuted, fontSize: 14)),
             ],
           ),
@@ -269,7 +269,7 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
       String? lastMonthKey;
       for (final tx in transactions) {
         final date = DateTime.parse(tx['date']);
-        final monthKey = DateFormat('MMMM yyyy').format(date);
+        final monthKey = Fmt.fullMonthYear(date);
         if (monthKey != lastMonthKey) {
           items.add(_ListItem.header(monthKey));
           lastMonthKey = monthKey;
@@ -375,8 +375,8 @@ class _WeekStripState extends State<_WeekStrip> {
     final we = ws.add(const Duration(days: 6));
     setState(() {
       _monthLabel = ws.month == we.month
-          ? DateFormat('MMMM yyyy').format(ws)
-          : '${DateFormat('MMM').format(ws)} – ${DateFormat('MMM yyyy').format(we)}';
+          ? Fmt.fullMonthYear(ws)
+          : '${Fmt.monthShort(ws)} – ${Fmt.monthYear(we)}';
     });
   }
 
@@ -420,7 +420,7 @@ class _WeekStripState extends State<_WeekStrip> {
                 if (widget.selectedDay != null)
                   GestureDetector(
                     onTap: widget.onClear,
-                    child: const Text('Clear',
+                    child: const Text('Limpar',
                         style: TextStyle(
                             color: AppColor.primary,
                             fontSize: 12,
@@ -458,7 +458,7 @@ class _WeekStripState extends State<_WeekStrip> {
                           children: [
                             // Day abbreviation
                             Text(
-                              DateFormat('E').format(day)[0],
+                              Fmt.weekdayShort(day)[0],
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w500,
@@ -531,7 +531,7 @@ class _WeekStripState extends State<_WeekStrip> {
               child: Row(
                 children: [
                   Text(
-                    DateFormat('EEEE, MMM d').format(widget.selectedDay!),
+                    Fmt.weekdayLong(widget.selectedDay!),
                     style: const TextStyle(
                         color: AppColor.primary,
                         fontSize: 12,

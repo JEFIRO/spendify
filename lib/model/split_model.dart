@@ -31,7 +31,7 @@ class SplitModel {
         title: m['title'] as String,
         totalAmount: (m['total_amount'] as num).toDouble(),
         paidBy: m['paid_by'] as String,
-        category: (m['category'] as String?) ?? 'Others',
+        category: (m['category'] as String?) ?? 'Outros',
         date: DateTime.parse(m['date'] as String),
         notes: m['notes'] as String?,
         createdBy: m['created_by'] as String,

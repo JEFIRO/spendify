@@ -65,7 +65,7 @@ class LoginScreen extends StatelessWidget {
                 const SizedBox(height: 24),
 
                 Text(
-                  'Welcome to Spendify',
+                  'Bem-vindo ao AppCarlos',
                   style: TextStyle(
                     color: textPrimary,
                     fontSize: 26,
@@ -75,7 +75,7 @@ class LoginScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Sign in to track your finances',
+                  'Entre para organizar suas finanças',
                   style: TextStyle(color: textMuted, fontSize: 15),
                 ),
 
@@ -88,7 +88,7 @@ class LoginScreen extends StatelessWidget {
                             ? controller.signInWithGoogle
                             : null,
                         isLoading: controller.isGoogleLoading.isTrue,
-                        label: 'Continue with Google',
+                        label: 'Continuar com Google',
                         icon: _GoogleIcon(),
                         cardBg: cardBg,
                         border: border,
@@ -104,7 +104,7 @@ class LoginScreen extends StatelessWidget {
                             ? controller.signInWithApple
                             : null,
                         isLoading: controller.isAppleLoading.isTrue,
-                        label: 'Continue with Apple',
+                        label: 'Continuar com Apple',
                         icon: Icon(
                           Icons.apple,
                           color: textPrimary,
@@ -118,7 +118,7 @@ class LoginScreen extends StatelessWidget {
                 const Spacer(flex: 1),
 
                 Text(
-                  'By signing in, you agree to our Terms & Privacy Policy.',
+                  'Ao entrar, você concorda com os Termos e a Política de Privacidade.',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: textMuted, fontSize: 12, height: 1.5),
                 ),

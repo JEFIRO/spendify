@@ -93,7 +93,7 @@ class GroupsController extends GetxController {
       return group;
     } catch (e) {
       debugPrint('GroupsController.createGroup error: $e');
-      CustomToast.errorToast('Error', 'Failed to create group');
+      CustomToast.errorToast('Erro', 'Não foi possível criar o grupo');
       return null;
     }
   }
@@ -110,7 +110,7 @@ class GroupsController extends GetxController {
           .maybeSingle();
 
       if (res == null) {
-        CustomToast.errorToast('Invalid code', 'No group found with this code');
+        CustomToast.errorToast('Código inválido', 'Nenhum grupo com esse código');
         return false;
       }
 
@@ -130,18 +130,18 @@ class GroupsController extends GetxController {
             msg.contains('23505') ||
             msg.contains('unique')) {
           CustomToast.errorToast(
-              'Already joined', 'You are already in this group');
+              'Você já está no grupo', 'Você já participa deste grupo');
           return false;
         }
         rethrow;
       }
 
       await fetchGroups();
-      CustomToast.successToast('Joined!', 'Welcome to ${res['name']}');
+      CustomToast.successToast('Entrou!', 'Welcome to ${res['name']}');
       return true;
     } catch (e) {
       debugPrint('GroupsController.joinGroup error: $e');
-      CustomToast.errorToast('Error', 'Failed to join group');
+      CustomToast.errorToast('Erro', 'Não foi possível entrar no grupo');
       return false;
     }
   }
@@ -176,8 +176,8 @@ class GroupsController extends GetxController {
 
       if (net.abs() > 0.01) {
         CustomToast.errorToast(
-          'Cannot leave',
-          'You still have unsettled balances in this group.',
+          'Não dá para sair',
+          'Você ainda tem saldos em aberto neste grupo.',
         );
         return;
       }
@@ -189,10 +189,10 @@ class GroupsController extends GetxController {
           .eq('user_id', uid);
 
       groups.removeWhere((g) => g.id == groupId);
-      CustomToast.successToast('Left group', 'You have left the group');
+      CustomToast.successToast('Saiu do grupo', 'Você saiu do grupo');
     } catch (e) {
       debugPrint('GroupsController.leaveGroup error: $e');
-      CustomToast.errorToast('Error', 'Failed to leave group');
+      CustomToast.errorToast('Erro', 'Não foi possível sair do grupo');
     }
   }
 
@@ -205,9 +205,9 @@ class GroupsController extends GetxController {
           .select('name')
           .eq('id', uid)
           .maybeSingle();
-      return (res?['name'] as String?) ?? 'Member';
+      return (res?['name'] as String?) ?? 'Participante';
     } catch (_) {
-      return 'Member';
+      return 'Participante';
     }
   }
 

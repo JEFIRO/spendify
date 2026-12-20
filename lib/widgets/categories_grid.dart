@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/controller/home_controller/home_controller.dart';
 import 'package:spendify/utils/utils.dart';
+import 'package:spendify/config/formatters.dart';
 
 class CategoriesGrid extends StatelessWidget {
   const CategoriesGrid({super.key});
@@ -107,7 +107,7 @@ class CategoriesGrid extends StatelessWidget {
                       style: titleText(16, Colors.white),
                     ),
                     Text(
-                      'Total: ${NumberFormat.currency(locale: 'en_US', symbol: controller.currencySymbol.value).format(totalAmount)}',
+                      'Total: ${Fmt.money(totalAmount)}',
                       style: titleText(16, Colors.white),
                     ),
                   ],
@@ -118,12 +118,12 @@ class CategoriesGrid extends StatelessWidget {
                   children: [
                     if (incomeAmount > 0)
                       Text(
-                        'Income: ${NumberFormat.currency(locale: 'en_US', symbol: controller.currencySymbol.value).format(incomeAmount)}',
+                        'Receitas: ${Fmt.money(incomeAmount)}',
                         style: normalText(14, Colors.green),
                       ),
                     if (expenseAmount > 0)
                       Text(
-                        'Expense: ${NumberFormat.currency(locale: 'en_US', symbol: controller.currencySymbol.value).format(expenseAmount)}',
+                        'Despesas: ${Fmt.money(expenseAmount)}',
                         style: normalText(14, Colors.red),
                       ),
                   ],

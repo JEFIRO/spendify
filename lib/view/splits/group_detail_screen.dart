@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/controller/groups_controller/groups_controller.dart';
@@ -11,6 +10,7 @@ import 'package:spendify/model/group_model.dart';
 import 'package:spendify/model/split_model.dart';
 import 'package:spendify/view/splits/add_split_screen.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
+import 'package:spendify/config/formatters.dart';
 
 class GroupDetailScreen extends StatefulWidget {
   final GroupModel group;
@@ -112,7 +112,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                               Clipboard.setData(
                                   ClipboardData(text: widget.group.inviteCode));
                               CustomToast.successToast(
-                                  'Copied!', 'Invite code copied to clipboard');
+                                  'Copiado!', 'Código de convite copiado');
                             },
                             child: Container(
                               padding: const EdgeInsets.symmetric(
@@ -196,7 +196,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                   child: Row(
                     children: [
                       Text(
-                        'Expenses',
+                        'Despesas',
                         style: TextStyle(
                           color: textPrimary,
                           fontSize: 15,
@@ -248,7 +248,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
         backgroundColor: AppColor.primary,
         foregroundColor: Colors.white,
         icon: const PhosphorIcon(PhosphorIconsLight.plus, size: 18),
-        label: const Text('Add expense',
+        label: const Text('Nova despesa',
             style: TextStyle(fontWeight: FontWeight.w600)),
       ),
     );
@@ -294,7 +294,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
             ),
             const SizedBox(height: 16),
             Text(
-              'Leave group?',
+              'Sair do grupo?',
               style: TextStyle(
                   color: textPrimary,
                   fontSize: 18,
@@ -302,7 +302,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              'You will lose access to all splits in "${widget.group.name}". Unsettled balances will remain.',
+              'Você perde o acesso às divisões de "${widget.group.name}". Saldos em aberto continuam valendo.',
               style: TextStyle(color: textMuted, fontSize: 14, height: 1.5),
               textAlign: TextAlign.center,
             ),
@@ -325,7 +325,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                       borderRadius: BorderRadius.circular(100)),
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
-                child: const Text('Leave group',
+                child: const Text('Sair do grupo',
                     style: TextStyle(fontWeight: FontWeight.w600)),
               ),
             ),
@@ -334,7 +334,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
               width: double.infinity,
               child: TextButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: Text('Cancel',
+                child: Text('Cancelar',
                     style: TextStyle(
                         color: textMuted, fontWeight: FontWeight.w600)),
               ),
@@ -367,8 +367,7 @@ class _BalancesSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final cardBg = isDark ? AppColor.darkCard : const Color(0xFFF9F9F9);
     final border = isDark ? AppColor.darkBorder : const Color(0xFFEEEEEE);
-    final fmt = NumberFormat('#,##0.00');
-
+    
     // ✅ Obx so balances section rebuilds when myBalances/simplifiedDebts change
     return Obx(() {
       final totalOwed = ctrl.myTotalOwed();
@@ -380,7 +379,7 @@ class _BalancesSection extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Your balance',
+              'Seu saldo',
               style: TextStyle(
                   color: textPrimary,
                   fontSize: 15,
@@ -392,7 +391,7 @@ class _BalancesSection extends StatelessWidget {
                 if (totalOwed > 0)
                   Expanded(
                     child: _BalancePill(
-                      label: 'You owe',
+                      label: 'Você deve',
                       amount: totalOwed,
                       color: AppColor.expense,
                       isDark: isDark,
@@ -402,7 +401,7 @@ class _BalancesSection extends StatelessWidget {
                 if (totalToMe > 0)
                   Expanded(
                     child: _BalancePill(
-                      label: 'Owed to you',
+                      label: 'A receber',
                       amount: totalToMe,
                       color: AppColor.income,
                       isDark: isDark,
@@ -423,7 +422,7 @@ class _BalancesSection extends StatelessWidget {
                               color: AppColor.income, size: 18),
                           SizedBox(width: 8),
                           Text(
-                            'All settled up!',
+                            'Tudo quitado!',
                             style: TextStyle(
                               color: AppColor.income,
                               fontSize: 14,
@@ -443,7 +442,7 @@ class _BalancesSection extends StatelessWidget {
                 final color = isOwed ? AppColor.income : AppColor.expense;
                 final label = isOwed
                     ? '${ctrl.nameOf(e.key)} owes you'
-                    : 'You owe ${ctrl.nameOf(e.key)}';
+                    : 'Você deve a ${ctrl.nameOf(e.key)}';
                 return Container(
                   margin: const EdgeInsets.only(bottom: 8),
                   padding:
@@ -480,7 +479,7 @@ class _BalancesSection extends StatelessWidget {
                             style: TextStyle(color: textMuted, fontSize: 13)),
                       ),
                       Text(
-                        '₹${fmt.format(e.value.abs())}',
+                        'R\$${Fmt.number(e.value.abs())}',
                         style: TextStyle(
                             color: color,
                             fontSize: 14,
@@ -494,7 +493,7 @@ class _BalancesSection extends StatelessWidget {
             if (ctrl.simplifiedDebts.isNotEmpty) ...[
               const SizedBox(height: 16),
               Text(
-                'Group settlements',
+                'Acertos do grupo',
                 style: TextStyle(
                     color: textPrimary,
                     fontSize: 15,
@@ -544,7 +543,7 @@ class _BalancesSection extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          '₹${fmt.format(d.amount)}',
+                          'R\$${Fmt.number(d.amount)}',
                           style: const TextStyle(
                             color: AppColor.expense,
                             fontSize: 14,
@@ -595,7 +594,7 @@ class _BalancePill extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            '₹${NumberFormat('#,##0.00').format(amount)}',
+            'R\$${Fmt.number(amount)}',
             style: TextStyle(
                 color: color, fontSize: 17, fontWeight: FontWeight.w800),
           ),
@@ -663,8 +662,7 @@ class _SplitTileState extends State<_SplitTile> {
     final border = isDark ? AppColor.darkBorder : const Color(0xFFEEEEEE);
     final textPrimary = isDark ? AppColor.textPrimary : const Color(0xFF09090B);
     final textMuted = isDark ? AppColor.textSecondary : const Color(0xFF71717A);
-    final fmt = NumberFormat('#,##0.00');
-
+    
     final catColor = AppColor.categoryColor(split.category);
     final paidByMe = split.paidBy == myUid;
     final myShare = split.shares.where((s) => s.userId == myUid).firstOrNull;
@@ -721,8 +719,8 @@ class _SplitTileState extends State<_SplitTile> {
                           const SizedBox(height: 3),
                           Text(
                             paidByMe
-                                ? 'You paid'
-                                : 'Paid by ${widget.ctrl.nameOf(split.paidBy)}',
+                                ? 'Você pagou'
+                                : 'Pago por ${widget.ctrl.nameOf(split.paidBy)}',
                             style: TextStyle(color: textMuted, fontSize: 12),
                           ),
                         ],
@@ -732,7 +730,7 @@ class _SplitTileState extends State<_SplitTile> {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text(
-                          '₹${fmt.format(split.totalAmount)}',
+                          'R\$${Fmt.number(split.totalAmount)}',
                           style: TextStyle(
                             color: textPrimary,
                             fontSize: 15,
@@ -749,7 +747,7 @@ class _SplitTileState extends State<_SplitTile> {
                               borderRadius: BorderRadius.circular(100),
                             ),
                             child: const Text(
-                              'Settled',
+                              'Quitado',
                               style: TextStyle(
                                 color: AppColor.income,
                                 fontSize: 11,
@@ -759,7 +757,7 @@ class _SplitTileState extends State<_SplitTile> {
                           )
                         else if (paidByMe && pendingFromOthers > 0)
                           Text(
-                            '₹${fmt.format(pendingFromOthers)} pending',
+                            'R\$${Fmt.number(pendingFromOthers)} a receber',
                             style: const TextStyle(
                               color: AppColor.income,
                               fontSize: 12,
@@ -777,7 +775,7 @@ class _SplitTileState extends State<_SplitTile> {
                               borderRadius: BorderRadius.circular(100),
                             ),
                             child: Text(
-                              '₹${fmt.format(myShare.amountOwed)} due',
+                              'R\$${Fmt.number(myShare.amountOwed)} a pagar',
                               style: const TextStyle(
                                 color: AppColor.expense,
                                 fontSize: 11,
@@ -787,7 +785,7 @@ class _SplitTileState extends State<_SplitTile> {
                           )
                         else
                           Text(
-                            DateFormat('d MMM').format(split.date),
+                            Fmt.dayMonth(split.date),
                             style: TextStyle(color: textMuted, fontSize: 12),
                           ),
                       ],
@@ -850,24 +848,24 @@ class _SplitTileState extends State<_SplitTile> {
 
   PhosphorIconData _catIcon(String cat) {
     final k = cat.toLowerCase();
-    if (k.contains('food') || k.contains('drink') || k.contains('restaurant'))
+    if (k.contains('aliment') || k.contains('drink') || k.contains('restaurante'))
       return PhosphorIconsLight.forkKnife;
-    if (k.contains('grocer')) return PhosphorIconsLight.shoppingCart;
-    if (k.contains('transport') || k.contains('bus'))
+    if (k.contains('mercado')) return PhosphorIconsLight.shoppingCart;
+    if (k.contains('transporte') || k.contains('bus'))
       return PhosphorIconsLight.bus;
-    if (k.contains('car') || k.contains('fuel')) return PhosphorIconsLight.car;
-    if (k.contains('shop')) return PhosphorIconsLight.bag;
-    if (k.contains('bill')) return PhosphorIconsLight.lightning;
-    if (k.contains('health') || k.contains('medical'))
+    if (k.contains('car') || k.contains('gasolina')) return PhosphorIconsLight.car;
+    if (k.contains('compra')) return PhosphorIconsLight.bag;
+    if (k.contains('conta')) return PhosphorIconsLight.lightning;
+    if (k.contains('saude') || k.contains('medical'))
       return PhosphorIconsLight.pill;
-    if (k.contains('entertain') || k.contains('film'))
+    if (k.contains('lazer') || k.contains('film'))
       return PhosphorIconsLight.filmSlate;
-    if (k.contains('travel') || k.contains('trip'))
+    if (k.contains('viagem') || k.contains('trip'))
       return PhosphorIconsLight.airplane;
     if (k.contains('invest')) return PhosphorIconsLight.trendUp;
     if (k.contains('edu')) return PhosphorIconsLight.graduationCap;
-    if (k.contains('subscri')) return PhosphorIconsLight.receipt;
-    if (k.contains('gift')) return PhosphorIconsLight.gift;
+    if (k.contains('assinatura')) return PhosphorIconsLight.receipt;
+    if (k.contains('presente')) return PhosphorIconsLight.gift;
     return PhosphorIconsLight.tag;
   }
 }
@@ -905,8 +903,7 @@ class _ShareRowState extends State<_ShareRow> {
   Widget build(BuildContext context) {
     final share = widget.share;
     final ctrl = widget.ctrl;
-    final fmt = NumberFormat('#,##0.00');
-    final name = ctrl.nameOf(share.userId);
+        final name = ctrl.nameOf(share.userId);
     final isMe = share.userId == widget.myUid;
     final isPayer = share.userId == widget.split.paidBy;
 
@@ -936,19 +933,19 @@ class _ShareRowState extends State<_ShareRow> {
                   ),
                 ),
                 if (isPayer)
-                  const Text('Paid',
+                  const Text('Pago',
                       style: TextStyle(color: AppColor.income, fontSize: 11))
                 else if (share.isSettled)
-                  const Text('Settled',
+                  const Text('Quitado',
                       style: TextStyle(color: AppColor.income, fontSize: 11))
                 else
-                  const Text('Due',
+                  const Text('A pagar',
                       style: TextStyle(color: AppColor.expense, fontSize: 11)),
               ],
             ),
           ),
           Text(
-            '₹${fmt.format(share.amountOwed)}',
+            'R\$${Fmt.number(share.amountOwed)}',
             style: TextStyle(
               color: share.isSettled
                   ? AppColor.income
@@ -980,7 +977,7 @@ class _ShareRowState extends State<_ShareRow> {
                             strokeWidth: 2, color: AppColor.primary),
                       )
                     : Text(
-                        'Pay ${ctrl.nameOf(widget.split.paidBy)}',
+                        'Pagar ${ctrl.nameOf(widget.split.paidBy)}',
                         style: const TextStyle(
                           color: AppColor.primary,
                           fontSize: 12,
@@ -1029,7 +1026,7 @@ class _EmptySplits extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           Text(
-            'No expenses yet',
+            'Nenhuma despesa ainda',
             style: TextStyle(
               color: isDark ? AppColor.textPrimary : const Color(0xFF09090B),
               fontSize: 16,
@@ -1038,7 +1035,7 @@ class _EmptySplits extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            'Tap "+ Add expense" to log the first split expense',
+            'Toque em "+ Nova despesa" para lançar a primeira',
             style: TextStyle(color: textMuted, fontSize: 13, height: 1.5),
             textAlign: TextAlign.center,
           ),

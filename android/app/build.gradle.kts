@@ -4,7 +4,6 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("dev.flutter.flutter-gradle-plugin")
-    id("com.google.gms.google-services")
 }
 
 val localProperties = Properties()
@@ -23,7 +22,7 @@ if (keyPropertiesFile.exists()) {
 }
 
 android {
-    namespace = "com.sentientlabs.spendify"
+    namespace = "com.devjefiro.financas"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -51,7 +50,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.sentientlabs.spendify"
+        applicationId = "com.devjefiro.financas"
         minSdk = flutter.minSdkVersion
         targetSdk = 35
         versionCode = flutterVersionCode.toInt()

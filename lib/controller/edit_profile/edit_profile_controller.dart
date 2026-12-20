@@ -6,8 +6,8 @@ import 'package:spendify/main.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
 
 class EditProfileController extends GetxController {
-  final RxString currency = 'INR'.obs;
-  final RxString currencySymbol = '₹'.obs;
+  final RxString currency = 'BRL'.obs;
+  final RxString currencySymbol = 'R\$'.obs;
   final RxString occupation = ''.obs;
   final RxDouble monthlyBudget = 0.0.obs;
   final RxList<String> selectedCategories = <String>[].obs;
@@ -41,8 +41,8 @@ class EditProfileController extends GetxController {
           .maybeSingle();
 
       if (data != null) {
-        currency.value = data['currency'] ?? 'INR';
-        currencySymbol.value = data['currency_symbol'] ?? '₹';
+        currency.value = 'BRL'; // app é só BRL
+        currencySymbol.value = 'R\$';
         occupation.value = data['occupation'] ?? '';
         monthlyBudget.value =
             (data['monthly_budget'] as num?)?.toDouble() ?? 0.0;
@@ -59,11 +59,6 @@ class EditProfileController extends GetxController {
     } finally {
       isLoading.value = false;
     }
-  }
-
-  void selectCurrency(String c, String symbol) {
-    currency.value = c;
-    currencySymbol.value = symbol;
   }
 
   void selectOccupation(String o) => occupation.value = o;
@@ -105,11 +100,11 @@ class EditProfileController extends GetxController {
         hc.occupation.value = occupation.value;
       } catch (_) {}
 
-      CustomToast.successToast('Saved', 'Preferences updated');
+      CustomToast.successToast('Salvo', 'Preferências atualizadas');
       Get.back();
     } catch (e) {
       debugPrint('EditProfile save error: $e');
-      CustomToast.errorToast('Error', 'Could not save preferences. Try again.');
+      CustomToast.errorToast('Erro', 'Não foi possível salvar. Tente de novo.');
     } finally {
       isSaving.value = false;
     }

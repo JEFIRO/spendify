@@ -3,16 +3,19 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:home_widget/home_widget.dart';
-import 'package:intl/intl.dart';
 import 'package:spendify/widgets/spendify_widget_preview.dart';
+import 'package:spendify/config/formatters.dart';
+import 'package:spendify/config/feature_flags.dart';
 
 class WidgetService {
   static const _androidProvider = 'SpendifyWidgetReceiver';
   static const _iOSKind = 'SpendifyWidget';
-  static const _appGroupId = 'group.com.sentientlabs.spendify';
+  static const _appGroupId = 'group.com.devjefiro.financas';
 
   static bool get _supported =>
-      !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+      FeatureFlags.homeWidget &&
+      !kIsWeb &&
+      (Platform.isAndroid || Platform.isIOS);
 
   static Future<void> init() async {
     if (!_supported) return;
@@ -28,9 +31,8 @@ class WidgetService {
   }) async {
     if (!_supported) return;
 
-    final fmt       = NumberFormat('#,##0', 'en_IN');
-    final spentStr  = '$currencySymbol${fmt.format(monthSpent)}';
-    final budgetStr = monthlyBudget > 0 ? '$currencySymbol${fmt.format(monthlyBudget)}' : '';
+    final spentStr  = '$currencySymbol${Fmt.integer(monthSpent)}';
+    final budgetStr = monthlyBudget > 0 ? '$currencySymbol${Fmt.integer(monthlyBudget)}' : '';
     final budgetPct = monthlyBudget > 0
         ? (monthSpent / monthlyBudget).clamp(0.0, 1.0)
         : 0.0;

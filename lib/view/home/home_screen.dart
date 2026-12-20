@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
-import 'package:intl/intl.dart';
 import 'package:showcaseview/showcaseview.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/controller/home_controller/home_controller.dart';
@@ -16,6 +15,8 @@ import 'package:spendify/view/home/components/transaction_list.dart';
 import 'package:spendify/view/wallet/add_transaction_screen.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:spendify/view/wallet/sms_import_screen.dart';
+import 'package:spendify/config/formatters.dart';
+import 'package:spendify/config/feature_flags.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -66,13 +67,12 @@ class _Header extends StatelessWidget {
     final textPrimary = isDark ? AppColor.textPrimary : const Color(0xFF09090B);
     final textMuted = isDark ? AppColor.textSecondary : const Color(0xFF71717A);
     final divColor = isDark ? AppColor.darkBorder : const Color(0xFFF4F4F5);
-    final fmt = NumberFormat('#,##0.##', 'en_IN');
-    final now = DateTime.now();
+        final now = DateTime.now();
     final greeting = now.hour < 12
-        ? 'Good morning'
+        ? 'Bom dia'
         : now.hour < 17
-            ? 'Good afternoon'
-            : 'Good evening';
+            ? 'Boa tarde'
+            : 'Boa noite';
 
     return SafeArea(
       bottom: false,
@@ -97,7 +97,7 @@ class _Header extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Your finances',
+                        'Suas finanças',
                         style: TextStyle(
                           color: textPrimary,
                           fontSize: 18,
@@ -108,7 +108,8 @@ class _Header extends StatelessWidget {
                     ],
                   ),
                   const Spacer(),
-                  // SMS scan button (Android only)
+                  // Importação por SMS — FeatureFlags.smsImport
+                  if (FeatureFlags.smsImport)
                   GestureDetector(
                     onTap: () => Get.to(() => const SmsImportScreen(),
                         transition: Transition.fadeIn),
@@ -158,9 +159,9 @@ class _Header extends StatelessWidget {
             ),
             Showcase(
               key: Get.find<WalkthroughController>().balanceKey,
-              title: 'Your financial overview',
+              title: 'Visão geral das suas finanças',
               description:
-                  'See your total balance, income, and expenses at a glance. Tap the eye to hide amounts.',
+                  'Veja saldo, receitas e despesas de uma vez. Toque no olho para ocultar os valores.',
               tooltipBackgroundColor: AppColor.primary,
               textColor: Colors.white,
               titleTextStyle: const TextStyle(
@@ -181,7 +182,7 @@ class _Header extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Total balance',
+                    Text('Saldo total',
                         style: TextStyle(color: textMuted, fontSize: 12)),
                     const SizedBox(height: 6),
                     AnimatedSwitcher(
@@ -189,7 +190,7 @@ class _Header extends StatelessWidget {
                       child: Text(
                         key: ValueKey(visible),
                         visible
-                            ? '${ctrl.currencySymbol.value}${fmt.format(ctrl.totalBalance.value)}'
+                            ? '${ctrl.currencySymbol.value}${Fmt.flexible(ctrl.totalBalance.value)}'
                             : '${ctrl.currencySymbol.value}  ••••••',
                         style: TextStyle(
                           color: textPrimary,
@@ -209,7 +210,7 @@ class _Header extends StatelessWidget {
               child: Row(
                 children: [
                   _StatPill(
-                    label: 'Income',
+                    label: 'Receitas',
                     value: visible
                         ? '${ctrl.currencySymbol.value}${_compact(ctrl.totalIncome.value)}'
                         : '•••',
@@ -218,7 +219,7 @@ class _Header extends StatelessWidget {
                   ),
                   const SizedBox(width: 10),
                   _StatPill(
-                    label: 'Expenses',
+                    label: 'Despesas',
                     value: visible
                         ? '${ctrl.currencySymbol.value}${_compact(ctrl.totalExpense.value)}'
                         : '•••',
@@ -239,7 +240,7 @@ class _Header extends StatelessWidget {
   String _compact(double v) {
     if (v >= 100000) return '${(v / 100000).toStringAsFixed(1)}L';
     if (v >= 1000) return '${(v / 1000).toStringAsFixed(1)}K';
-    return NumberFormat('#,##0', 'en_IN').format(v);
+    return Fmt.integer(v);
   }
 }
 
@@ -302,7 +303,7 @@ class _MonthSummary extends StatelessWidget {
     final textPrimary = isDark ? AppColor.textPrimary : const Color(0xFF09090B);
     final textMuted = isDark ? AppColor.textSecondary : const Color(0xFF71717A);
     final divColor = isDark ? AppColor.darkBorder : const Color(0xFFF4F4F5);
-    final monthName = DateFormat('MMMM').format(DateTime.now());
+    final monthName = Fmt.monthName(DateTime.now());
 
     return Obx(() {
       if (ctrl.isOverviewLoading.value && ctrl.allTransactions.isEmpty) {
@@ -325,8 +326,7 @@ class _MonthSummary extends StatelessWidget {
           .where((t) => t['type'] == 'income')
           .fold(0.0, (s, t) => s + (t['amount'] as num).toDouble());
       final saved = monthIncome - monthSpent;
-      final fmt = NumberFormat('#,##0', 'en_IN');
-
+      
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -362,25 +362,25 @@ class _MonthSummary extends StatelessWidget {
               children: [
                 _MiniStat(
                   icon: PhosphorIconsLight.arrowUp,
-                  label: 'Earned',
+                  label: 'Recebido',
                   value:
-                      '${ctrl.currencySymbol.value}${fmt.format(monthIncome)}',
+                      '${ctrl.currencySymbol.value}${Fmt.integer(monthIncome)}',
                   color: AppColor.income,
                   isDark: isDark,
                 ),
                 _MiniStat(
                   icon: PhosphorIconsLight.arrowDown,
-                  label: 'Spent',
+                  label: 'Gasto',
                   value:
-                      '${ctrl.currencySymbol.value}${fmt.format(monthSpent)}',
+                      '${ctrl.currencySymbol.value}${Fmt.integer(monthSpent)}',
                   color: AppColor.expense,
                   isDark: isDark,
                 ),
                 _MiniStat(
                   icon: PhosphorIconsLight.piggyBank,
-                  label: saved >= 0 ? 'Saved' : 'Over',
+                  label: saved >= 0 ? 'Guardado' : 'Acima',
                   value:
-                      '${ctrl.currencySymbol.value}${fmt.format(saved.abs())}',
+                      '${ctrl.currencySymbol.value}${Fmt.integer(saved.abs())}',
                   color: saved >= 0 ? AppColor.income : AppColor.expense,
                   isDark: isDark,
                 ),
@@ -403,9 +403,9 @@ class _MonthSummary extends StatelessWidget {
           const SizedBox(height: 20),
           Showcase(
             key: Get.find<WalkthroughController>().quickActionsKey,
-            title: 'Log transactions fast',
+            title: 'Registre rápido',
             description:
-                'Tap to record an expense or income in seconds, with categories and notes.',
+                'Toque para lançar uma despesa ou receita em segundos, com categoria e observação.',
             tooltipBackgroundColor: AppColor.primary,
             textColor: Colors.white,
             titleTextStyle: const TextStyle(
@@ -427,7 +427,7 @@ class _MonthSummary extends StatelessWidget {
                 children: [
                   Expanded(
                     child: _QuickAction(
-                      label: 'Add expense',
+                      label: 'Despesa',
                       color: AppColor.expense,
                       onTap: () => Get.to(() =>
                           const AddTransactionScreen(initialType: 'expense')),
@@ -436,7 +436,7 @@ class _MonthSummary extends StatelessWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: _QuickAction(
-                      label: 'Add income',
+                      label: 'Receita',
                       color: AppColor.income,
                       onTap: () => Get.to(() =>
                           const AddTransactionScreen(initialType: 'income')),
@@ -582,8 +582,7 @@ class _BudgetBar extends StatelessWidget {
     final textMuted =
         isDark ? AppColor.textSecondary : AppColor.lightTextSecondary;
     final trackColor = isDark ? AppColor.darkCard : const Color(0xFFF4F4F5);
-    final fmt = NumberFormat('#,##0', 'en_IN');
-
+    
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
@@ -595,7 +594,7 @@ class _BudgetBar extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text('Monthly Budget',
+              Text('Orçamento do mês',
                   style: TextStyle(
                       color: textMuted,
                       fontSize: 12,
@@ -603,8 +602,8 @@ class _BudgetBar extends StatelessWidget {
               const Spacer(),
               Text(
                 isOver
-                    ? '$sym${fmt.format(spent - budget)} over'
-                    : '$sym${fmt.format(budget - spent)} left',
+                    ? '$sym${Fmt.integer(spent - budget)} over'
+                    : '$sym${Fmt.integer(budget - spent)} left',
                 style: TextStyle(
                     color: barColor, fontSize: 12, fontWeight: FontWeight.w600),
               ),
@@ -624,10 +623,10 @@ class _BudgetBar extends StatelessWidget {
           const SizedBox(height: 6),
           Row(
             children: [
-              Text('$sym${fmt.format(spent)} spent',
+              Text('$sym${Fmt.integer(spent)} spent',
                   style: TextStyle(color: textMuted, fontSize: 11)),
               const Spacer(),
-              Text('of $sym${fmt.format(budget)}',
+              Text('de $sym${Fmt.integer(budget)}',
                   style: TextStyle(
                       color: textPrimary,
                       fontSize: 11,
@@ -860,7 +859,7 @@ class _InsightsStrip extends StatelessWidget {
               width: double.infinity,
               child: TextButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: Text('Got it',
+                child: Text('Entendi',
                     style: TextStyle(
                       color: accent,
                       fontWeight: FontWeight.w600,
@@ -889,6 +888,8 @@ class _InsightsStrip extends StatelessWidget {
         return _InsightsShimmer(isDark: isDark);
       }
 
+      if (!FeatureFlags.autoInsights) return const SizedBox.shrink();
+
       final insights = InsightsService.compute(
         allTransactions: ctrl.allTransactions.toList(),
         monthlyBudget: ctrl.monthlyBudget.value,
@@ -901,7 +902,7 @@ class _InsightsStrip extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-            child: Text('Insights',
+            child: Text('Análises',
                 style: TextStyle(
                     color: textPrimary,
                     fontSize: 14,
@@ -943,9 +944,9 @@ class _InsightCard extends StatelessWidget {
         isDark ? AppColor.textSecondary : AppColor.lightTextSecondary;
 
     final typeLabel = switch (insight.type) {
-      InsightType.warning => 'Watch out',
-      InsightType.positive => 'Nice',
-      InsightType.info => 'Info',
+      InsightType.warning => 'Atenção',
+      InsightType.positive => 'Tranquilo',
+      InsightType.info => 'Aviso',
     };
 
     return Container(
@@ -1050,52 +1051,52 @@ class _BudgetAlertsBanner extends StatelessWidget {
   const _BudgetAlertsBanner({required this.isDark});
 
   static const _catColors = {
-    'Food & Drinks': Color(0xFFEAB308),
-    'Groceries': Color(0xFF22C55E),
-    'Transport': Color(0xFF8B5CF6),
-    'Bills & Fees': Color(0xFFF97316),
-    'Health': Color(0xFFEF4444),
-    'Car': Color(0xFF6366F1),
-    'Shopping': Color(0xFFEC4899),
-    'Entertainment': Color(0xFF14B8A6),
-    'Investments': Color(0xFF3B82F6),
-    'Education': Color(0xFF8B5CF6),
-    'Travel': Color(0xFF06B6D4),
-    'Gifts': Color(0xFFFF7849),
-    'Subscriptions': Color(0xFFA855F7),
-    'Others': Color(0xFF71717A),
+    'Alimentação': Color(0xFFEAB308),
+    'Mercado': Color(0xFF22C55E),
+    'Transporte': Color(0xFF8B5CF6),
+    'Contas': Color(0xFFF97316),
+    'Saúde': Color(0xFFEF4444),
+    'Carro': Color(0xFF6366F1),
+    'Compras': Color(0xFFEC4899),
+    'Lazer': Color(0xFF14B8A6),
+    'Investimentos': Color(0xFF3B82F6),
+    'Educação': Color(0xFF8B5CF6),
+    'Viagem': Color(0xFF06B6D4),
+    'Presentes': Color(0xFFFF7849),
+    'Assinaturas': Color(0xFFA855F7),
+    'Outros': Color(0xFF71717A),
     'All': AppColor.primary,
   };
 
   static PhosphorIconData _catIcon(String category) {
     switch (category) {
-      case 'Food & Drinks':
+      case 'Alimentação':
         return PhosphorIconsLight.forkKnife;
-      case 'Groceries':
+      case 'Mercado':
         return PhosphorIconsLight.shoppingCart;
-      case 'Transport':
+      case 'Transporte':
         return PhosphorIconsLight.bus;
-      case 'Car':
+      case 'Carro':
         return PhosphorIconsLight.car;
-      case 'Shopping':
+      case 'Compras':
         return PhosphorIconsLight.bag;
-      case 'Bills & Fees':
+      case 'Contas':
         return PhosphorIconsLight.lightning;
-      case 'Health':
+      case 'Saúde':
         return PhosphorIconsLight.pill;
-      case 'Entertainment':
+      case 'Lazer':
         return PhosphorIconsLight.filmSlate;
-      case 'Travel':
+      case 'Viagem':
         return PhosphorIconsLight.airplane;
-      case 'Investments':
+      case 'Investimentos':
         return PhosphorIconsLight.trendUp;
-      case 'Education':
+      case 'Educação':
         return PhosphorIconsLight.graduationCap;
-      case 'Subscriptions':
+      case 'Assinaturas':
         return PhosphorIconsLight.receipt;
-      case 'Gifts':
+      case 'Presentes':
         return PhosphorIconsLight.gift;
-      case 'Others':
+      case 'Outros':
         return PhosphorIconsLight.tag;
       default:
         return PhosphorIconsLight.chartBar;
@@ -1117,8 +1118,7 @@ class _BudgetAlertsBanner extends StatelessWidget {
     final trackColor = isDark ? AppColor.darkBorder : const Color(0xFFE4E4E7);
     final divColor = isDark ? AppColor.darkBorder : const Color(0xFFF4F4F5);
     final sym = Get.find<HomeController>().currencySymbol.value;
-    final fmt = NumberFormat('#,##0', 'en_IN');
-
+    
     return Obx(() {
       final atRisk = goalsCtrl.goals.where((g) {
         final spent = goalsCtrl.currentSpending(g);
@@ -1137,7 +1137,7 @@ class _BudgetAlertsBanner extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-            child: Text('Budget Alerts',
+            child: Text('Alertas de orçamento',
                 style: TextStyle(
                     color: textPrimary,
                     fontSize: 14,
@@ -1187,7 +1187,7 @@ class _BudgetAlertsBanner extends StatelessWidget {
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            g.category == 'All' ? 'Total Spending' : g.category,
+                            g.category == 'All' ? 'Total gasto' : g.category,
                             style: TextStyle(
                                 color: textPrimary,
                                 fontSize: 14,
@@ -1203,7 +1203,7 @@ class _BudgetAlertsBanner extends StatelessWidget {
                           ),
                           child: Text(
                             isOver
-                                ? 'Over limit'
+                                ? 'Acima do limite'
                                 : '${(pct * 100).toInt()}% used',
                             style: TextStyle(
                                 color: barColor,
@@ -1227,12 +1227,12 @@ class _BudgetAlertsBanner extends StatelessWidget {
                     Row(
                       children: [
                         Text(
-                          '$sym${fmt.format(spent)} spent',
+                          '$sym${Fmt.integer(spent)} spent',
                           style: TextStyle(color: textMuted, fontSize: 11),
                         ),
                         const Spacer(),
                         Text(
-                          'of $sym${fmt.format(g.limitAmount)} ${g.period}',
+                          'de $sym${Fmt.integer(g.limitAmount)} ${g.period == 'monthly' ? 'por mês' : 'por semana'}',
                           style: TextStyle(
                               color: textPrimary,
                               fontSize: 11,
@@ -1301,7 +1301,7 @@ class _UrgentGoalsBanner extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-            child: Text('Upcoming Deadlines',
+            child: Text('Prazos próximos',
                 style: TextStyle(
                     color: textPrimary,
                     fontSize: 14,
@@ -1328,8 +1328,7 @@ class _UrgentGoalTile extends StatelessWidget {
     final cardBg = isDark ? AppColor.darkCard : const Color(0xFFF4F4F5);
     final trackColor = isDark ? AppColor.darkBorder : const Color(0xFFE4E4E7);
     final sym = Get.find<HomeController>().currencySymbol.value;
-    final fmt = NumberFormat('#,##0', 'en_IN');
-
+    
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final deadline = DateTime(
@@ -1343,9 +1342,9 @@ class _UrgentGoalTile extends StatelessWidget {
             : AppColor.primary;
 
     final urgencyLabel = daysLeft == 0
-        ? 'Due today'
+        ? 'Vence hoje'
         : daysLeft == 1
-            ? 'Due tomorrow'
+            ? 'Vence amanhã'
             : '$daysLeft days left';
 
     final pct = (goal.savedAmount / goal.targetAmount).clamp(0.0, 1.0);
@@ -1406,7 +1405,7 @@ class _UrgentGoalTile extends StatelessWidget {
                 Text('${(pct * 100).toInt()}% funded',
                     style: TextStyle(color: textMuted, fontSize: 11)),
                 const Spacer(),
-                Text('$sym${fmt.format(remaining)} to go',
+                Text('$sym${Fmt.integer(remaining)} to go',
                     style: TextStyle(
                         color: urgencyColor,
                         fontSize: 11,

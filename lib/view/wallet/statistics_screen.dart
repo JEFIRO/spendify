@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/config/app_theme.dart';
@@ -10,6 +9,7 @@ import 'package:spendify/model/categories_model.dart';
 import 'package:spendify/utils/utils.dart';
 import 'package:spendify/view/wallet/all_transaction_screen.dart';
 import 'package:spendify/view/wallet/transaction_details_screen.dart';
+import 'package:spendify/config/formatters.dart';
 
 class StatisticsScreen extends StatefulWidget {
   const StatisticsScreen({super.key});
@@ -68,7 +68,7 @@ class _StatisticsScreenState extends State<StatisticsScreen>
         final bg = isDark ? AppColor.darkCard : Colors.white;
         final textPrimary = isDark ? AppColor.textPrimary : const Color(0xFF09090B);
         final textMuted = isDark ? AppColor.textSecondary : const Color(0xFF71717A);
-        final months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        final months = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 
         return StatefulBuilder(builder: (ctx, setLocal) {
           return Dialog(
@@ -379,8 +379,7 @@ class _TopSectionState extends State<_TopSection> {
     final divider = isDark ? AppColor.darkBorder : AppColor.lightBorder;
     final segBg = isDark ? AppColor.darkCard : const Color(0xFFEEECE8);
     final tooltipBg = isDark ? AppColor.darkElevated : Colors.white;
-    final fmt = NumberFormat('#,##0', 'en_IN');
-    final sym = Get.find<HomeController>().currencySymbol.value;
+        final sym = Get.find<HomeController>().currencySymbol.value;
     final isExpense = widget.viewType == 'expense';
     final isPositive = widget.net >= 0;
     final activeColor = widget.activeColor;
@@ -392,7 +391,7 @@ class _TopSectionState extends State<_TopSection> {
         ? DateTime(widget.month.year, widget.month.month, _selectedDay!)
         : null;
     final selLabel = selDate != null
-        ? '${DateFormat('d MMM').format(selDate)}  ·  $sym${fmt.format(selVal)}'
+        ? '${Fmt.dayMonth(selDate)}  ·  $sym${Fmt.integer(selVal)}'
         : null;
 
     return GestureDetector(
@@ -422,7 +421,7 @@ class _TopSectionState extends State<_TopSection> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        DateFormat('MMMM yyyy').format(widget.month),
+                        Fmt.fullMonthYear(widget.month),
                         style: TextStyle(
                             color: textMuted,
                             fontSize: 13,
@@ -477,7 +476,7 @@ class _TopSectionState extends State<_TopSection> {
                 tabs: [
                   Tab(
                     child: Text(
-                      'Expenses',
+                      'Despesas',
                       style: TextStyle(
                         color: widget.tab.index == 0
                             ? AppColor.expense
@@ -491,7 +490,7 @@ class _TopSectionState extends State<_TopSection> {
                   ),
                   Tab(
                     child: Text(
-                      'Income',
+                      'Receita',
                       style: TextStyle(
                         color: widget.tab.index == 1
                             ? AppColor.income
@@ -518,7 +517,7 @@ class _TopSectionState extends State<_TopSection> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '$sym${fmt.format(widget.activeTotal)}',
+                      '$sym${Fmt.integer(widget.activeTotal)}',
                       style: TextStyle(
                         color: textPrimary,
                         fontSize: 42,
@@ -529,7 +528,7 @@ class _TopSectionState extends State<_TopSection> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${isExpense ? 'spent' : 'earned'} in ${DateFormat('MMMM').format(widget.month)}',
+                      '${isExpense ? 'spent' : 'earned'} in ${Fmt.monthName(widget.month)}',
                       style: TextStyle(color: textDim, fontSize: 13),
                     ),
                   ],
@@ -542,8 +541,8 @@ class _TopSectionState extends State<_TopSection> {
             Row(
               children: [
                 _InlineStat(
-                  label: isExpense ? 'Income' : 'Expenses',
-                  value: '$sym${fmt.format(isExpense ? widget.income : widget.spent)}',
+                  label: isExpense ? 'Receita' : 'Despesas',
+                  value: '$sym${Fmt.integer(isExpense ? widget.income : widget.spent)}',
                   color: isExpense ? AppColor.income : AppColor.expense,
                   textMuted: textMuted,
                 ),
@@ -554,8 +553,8 @@ class _TopSectionState extends State<_TopSection> {
                   margin: const EdgeInsets.symmetric(horizontal: 16),
                 ),
                 _InlineStat(
-                  label: isPositive ? 'Saved' : 'Over',
-                  value: '$sym${fmt.format(widget.net.abs())}',
+                  label: isPositive ? 'Guardado' : 'Acima',
+                  value: '$sym${Fmt.integer(widget.net.abs())}',
                   color: isPositive ? AppColor.income : AppColor.expense,
                   textMuted: textMuted,
                 ),
@@ -567,7 +566,7 @@ class _TopSectionState extends State<_TopSection> {
                     margin: const EdgeInsets.symmetric(horizontal: 16),
                   ),
                   _InlineStat(
-                    label: 'Spend rate',
+                    label: 'Ritmo de gasto',
                     value:
                         '${(widget.spent / widget.income * 100).toStringAsFixed(0)}%',
                     color: textPrimary,
@@ -837,8 +836,7 @@ class _CategoryBreakdownState extends State<_CategoryBreakdown> {
         isDark ? AppColor.textPrimary : AppColor.lightTextPrimary;
     final divider = isDark ? AppColor.darkBorder : AppColor.lightBorder;
     final sym = Get.find<HomeController>().currencySymbol.value;
-    final fmt = NumberFormat('#,##0', 'en_IN');
-    final isExpense = viewType == 'expense';
+        final isExpense = viewType == 'expense';
     final top5 = sorted.take(5).toList();
     final visible = _showAll ? sorted : top5;
 
@@ -851,7 +849,7 @@ class _CategoryBreakdownState extends State<_CategoryBreakdown> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Categories',
+            'Categorias',
             style: TextStyle(
               color: textMuted,
               fontSize: 11,
@@ -939,7 +937,7 @@ class _CategoryBreakdownState extends State<_CategoryBreakdown> {
 
               return _CategoryRow(
                 name: cat.key,
-                amount: '$sym${fmt.format(cat.value)}',
+                amount: '$sym${Fmt.integer(cat.value)}',
                 pct: pct,
                 color: color,
                 isDark: isDark,
@@ -986,7 +984,7 @@ class _CategoryBreakdownState extends State<_CategoryBreakdown> {
                 child: const Padding(
                   padding: EdgeInsets.only(top: 8, bottom: 4),
                   child: Text(
-                    'Show less',
+                    'Ver menos',
                     style: TextStyle(
                       color: AppColor.primary,
                       fontSize: 12,
@@ -1159,13 +1157,12 @@ class _TransactionsSection extends StatelessWidget {
     required this.month,
   });
 
-
   String _title(Map<String, dynamic> tx) {
     final t = tx['description'];
     if (t != null && (t as String).isNotEmpty) return t;
     final cat = (tx['category'] as String?) ?? '';
     if (cat.isNotEmpty) return cat;
-    return tx['type'] == 'income' ? 'Income' : 'Expense';
+    return tx['type'] == 'income' ? 'Receita' : 'Despesa';
   }
 
   @override
@@ -1180,15 +1177,14 @@ class _TransactionsSection extends StatelessWidget {
     final sym = Get.find<HomeController>().currencySymbol.value;
     final isExpense = viewType == 'expense';
     final amountColor = isExpense ? AppColor.expense : AppColor.income;
-    final fmt = NumberFormat('#,##0', 'en_IN');
-
+    
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            isExpense ? 'Expenses' : 'Income',
+            isExpense ? 'Despesas' : 'Receita',
             style: TextStyle(
               color: textMuted,
               fontSize: 11,
@@ -1300,7 +1296,7 @@ class _TransactionsSection extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            '${isExpense ? '−' : '+'}$sym${fmt.format((tx['amount'] as num).toDouble())}',
+                            '${isExpense ? '−' : '+'}$sym${Fmt.integer((tx['amount'] as num).toDouble())}',
                             style: TextStyle(
                               color: amountColor,
                               fontSize: 13,
@@ -1333,7 +1329,7 @@ class _TransactionsSection extends StatelessWidget {
                     children: [
                       const SizedBox(width: 46),
                       Text(
-                        'See all ${filteredTx.length} transactions',
+                        'Ver os ${filteredTx.length} lançamentos',
                         style: const TextStyle(
                           color: AppColor.primary,
                           fontSize: 13,

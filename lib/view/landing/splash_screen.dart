@@ -30,7 +30,7 @@ class SplashScreen extends StatelessWidget {
               const _Logo(),
               const SizedBox(height: 20),
               Text(
-                'Spendify',
+                'AppCarlos',
                 style: TextStyle(
                   color: textPrimary,
                   fontSize: 28,
@@ -40,7 +40,7 @@ class SplashScreen extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                'Smart money. Clear picture.',
+                'Suas contas claras.',
                 style: TextStyle(color: textMuted, fontSize: 14),
               ),
             ],

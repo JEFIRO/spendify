@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
-import 'package:intl/intl.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/config/app_theme.dart';
 import 'package:spendify/controller/home_controller/home_controller.dart';
+import 'package:spendify/config/formatters.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // USER INFO CARD  — hero balance card shown at the top of the home screen.
@@ -18,8 +18,7 @@ class UserInfoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = Get.find<HomeController>();
-    final fmt = NumberFormat('#,##0.00', 'en_IN');
-
+    
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(AppDimens.spaceXXL),
@@ -36,7 +35,7 @@ class UserInfoCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Total Balance',
+                'Saldo total',
                 style: AppTypography.captionSemiBold(
                   Colors.white.withOpacity(0.65),
                 ),
@@ -56,7 +55,7 @@ class UserInfoCard extends StatelessWidget {
                 child: Text(
                   key: ValueKey(controller.isAmountVisible.value),
                   controller.isAmountVisible.value
-                      ? '${controller.currencySymbol.value}${fmt.format(controller.totalBalance.value)}'
+                      ? '${controller.currencySymbol.value}${Fmt.number(controller.totalBalance.value)}'
                       : '${controller.currencySymbol.value} ••••••',
                   style: AppTypography.amountDisplay(Colors.white),
                 ),
@@ -69,9 +68,9 @@ class UserInfoCard extends StatelessWidget {
                 children: [
                   Expanded(
                     child: _StatTile(
-                      label: 'Income',
+                      label: 'Receitas',
                       value: controller.isAmountVisible.value
-                          ? '${controller.currencySymbol.value}${fmt.format(controller.totalIncome.value)}'
+                          ? '${controller.currencySymbol.value}${Fmt.number(controller.totalIncome.value)}'
                           : '${controller.currencySymbol.value} •••••',
                       icon: PhosphorIconsLight.arrowUp,
                       iconColor: AppColor.income,
@@ -87,9 +86,9 @@ class UserInfoCard extends StatelessWidget {
                   ),
                   Expanded(
                     child: _StatTile(
-                      label: 'Expenses',
+                      label: 'Despesas',
                       value: controller.isAmountVisible.value
-                          ? '${controller.currencySymbol.value}${fmt.format(controller.totalExpense.value)}'
+                          ? '${controller.currencySymbol.value}${Fmt.number(controller.totalExpense.value)}'
                           : '${controller.currencySymbol.value} •••••',
                       icon: PhosphorIconsLight.arrowDown,
                       iconColor: AppColor.expense,
@@ -133,7 +132,7 @@ class _VisibilityChip extends StatelessWidget {
             ),
             const SizedBox(width: AppDimens.spaceXS),
             Text(
-              isVisible ? 'Hide' : 'Show',
+              isVisible ? 'Ocultar' : 'Mostrar',
               style: AppTypography.caption(Colors.white),
             ),
           ],

@@ -16,6 +16,7 @@ import 'package:spendify/view/profile/profile_screen.dart';
 import 'package:spendify/view/splits/splits_screen.dart';
 import 'package:spendify/view/wallet/statistics_screen.dart';
 import 'package:spendify/view/wallet/add_transaction_screen.dart';
+import 'package:spendify/config/feature_flags.dart';
 
 class BottomNav extends StatefulWidget {
   const BottomNav({super.key});
@@ -186,7 +187,7 @@ class _NavBar extends StatelessWidget {
               Expanded(
                 child: _NavItem(
                   icon: PhosphorIconsLight.house,
-                  label: 'Home',
+                  label: 'Início',
                   isActive: current == 0,
                   onTap: () => onTap(0),
                 ),
@@ -195,9 +196,9 @@ class _NavBar extends StatelessWidget {
               Expanded(
                 child: Showcase(
                   key: wCtrl.statsNavKey,
-                  title: 'Smart insights',
+                  title: 'Análises',
                   description:
-                      'Charts and spending breakdowns to understand where your money goes.',
+                      'Gráficos e detalhamento de gastos para entender para onde vai seu dinheiro.',
                   targetShapeBorder: const CircleBorder(),
                   tooltipBackgroundColor: AppColor.primary,
                   textColor: Colors.white,
@@ -213,7 +214,7 @@ class _NavBar extends StatelessWidget {
                   ),
                   child: _NavItem(
                     icon: PhosphorIconsLight.chartBar,
-                    label: 'Stats',
+                    label: 'Relatórios',
                     isActive: current == 1,
                     onTap: () => onTap(1),
                   ),
@@ -222,9 +223,9 @@ class _NavBar extends StatelessWidget {
               // ── Centre + button — showcased ──
               Showcase(
                 key: wCtrl.addBtnKey,
-                title: 'Log a transaction',
+                title: 'Lançar um movimento',
                 description:
-                    'Tap + anytime to record an expense or income instantly.',
+                    'Toque no + a qualquer momento para registrar uma despesa ou receita.',
                 targetShapeBorder: const CircleBorder(),
                 tooltipBackgroundColor: AppColor.primary,
                 textColor: Colors.white,
@@ -285,9 +286,9 @@ class _NavBar extends StatelessWidget {
               Expanded(
                 child: Showcase(
                   key: wCtrl.goalsNavKey,
-                  title: 'Budgets & goals',
+                  title: 'Orçamento e metas',
                   description:
-                      'Set category spending limits and track your savings goals.',
+                      'Defina limites por categoria e acompanhe suas metas de poupança.',
                   targetShapeBorder: const CircleBorder(),
                   tooltipBackgroundColor: AppColor.primary,
                   textColor: Colors.white,
@@ -303,7 +304,7 @@ class _NavBar extends StatelessWidget {
                   ),
                   child: _NavItem(
                     icon: PhosphorIconsLight.wallet,
-                    label: 'Goals',
+                    label: 'Metas',
                     isActive: current == 2,
                     onTap: () => onTap(2),
                   ),
@@ -313,7 +314,7 @@ class _NavBar extends StatelessWidget {
               Expanded(
                 child: _NavItem(
                   icon: PhosphorIconsLight.user,
-                  label: 'Profile',
+                  label: 'Perfil',
                   isActive: current == 3,
                   onTap: () => onTap(3),
                 ),
@@ -424,19 +425,20 @@ class _AddSpeedDial extends StatelessWidget {
                   dy: -64,
                   child: _DialAction(
                     icon: PhosphorIconsLight.receipt,
-                    label: 'Expense',
+                    label: 'Despesa',
                     color: AppColor.expense,
                     onTap: onExpense,
                   ),
                 ),
-                _RadialSlot(
+                if (FeatureFlags.groupSplits)
+                  _RadialSlot(
                   open: open,
                   delayMs: 40,
                   dx: 0,
                   dy: -118,
                   child: _DialAction(
                     icon: PhosphorIconsLight.usersThree,
-                    label: 'Split bill',
+                    label: 'Dividir conta',
                     color: AppColor.primary,
                     onTap: onSplitBill,
                   ),
@@ -448,7 +450,7 @@ class _AddSpeedDial extends StatelessWidget {
                   dy: -64,
                   child: _DialAction(
                     icon: PhosphorIconsLight.money,
-                    label: 'Income',
+                    label: 'Receita',
                     color: AppColor.income,
                     onTap: onIncome,
                   ),

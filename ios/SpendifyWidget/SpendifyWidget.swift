@@ -14,7 +14,7 @@ struct SpendifyEntry: TimelineEntry {
 // ── Data provider ─────────────────────────────────────────────────────────────
 
 struct SpendifyProvider: TimelineProvider {
-    private let appGroupId = "group.com.example.spendify"
+    private let appGroupId = "group.com.devjefiro.financas"
 
     func placeholder(in context: Context) -> SpendifyEntry {
         SpendifyEntry(date: Date(), monthSpent: "₹12,450",

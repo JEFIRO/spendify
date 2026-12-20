@@ -11,6 +11,7 @@ abstract class Routes {
   static const GETSTARTED = _Paths.GETSTARTED;
   static const PROFILE = _Paths.PROFILE;
   static const ONBOARDING = _Paths.ONBOARDING;
+  static const DIAGNOSIS = _Paths.DIAGNOSIS;
   static const SUPPORT = _Paths.SUPPORT;
 }
 
@@ -21,5 +22,6 @@ abstract class _Paths {
   static const GETSTARTED = '/getStarted';
   static const PROFILE = '/profile';
   static const ONBOARDING = '/onboarding';
+  static const DIAGNOSIS = '/diagnosis';
   static const SUPPORT = '/support';
 }

@@ -25,7 +25,7 @@ class EditProfileScreen extends StatelessWidget {
         backgroundColor: bg,
         elevation: 0,
         scrolledUnderElevation: 0,
-        title: Text('Edit Preferences',
+        title: Text('Editar preferências',
             style: TextStyle(
                 color: textPrimary,
                 fontSize: 17,
@@ -44,7 +44,7 @@ class EditProfileScreen extends StatelessWidget {
                         height: 18,
                         child: CircularProgressIndicator(
                             strokeWidth: 2, color: AppColor.primary))
-                    : const Text('Save',
+                    : const Text('Salvar',
                         style: TextStyle(
                             color: AppColor.primary,
                             fontSize: 15,
@@ -62,26 +62,20 @@ class EditProfileScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // ── Currency ──────────────────────────────────
-              _SectionHeader(label: 'Currency', textMuted: textMuted),
-              _CurrencySection(isDark: isDark, ctrl: ctrl),
-
-              Divider(height: 32, color: divColor),
-
               // ── Occupation ────────────────────────────────
-              _SectionHeader(label: 'Occupation', textMuted: textMuted),
+              _SectionHeader(label: 'Ocupação', textMuted: textMuted),
               _OccupationSection(isDark: isDark, ctrl: ctrl),
 
               Divider(height: 32, color: divColor),
 
               // ── Monthly budget ────────────────────────────
-              _SectionHeader(label: 'Monthly Budget', textMuted: textMuted),
+              _SectionHeader(label: 'Orçamento mensal', textMuted: textMuted),
               _BudgetSection(isDark: isDark, ctrl: ctrl),
 
               Divider(height: 32, color: divColor),
 
               // ── Categories ────────────────────────────────
-              _SectionHeader(label: 'Spending Categories', textMuted: textMuted),
+              _SectionHeader(label: 'Categorias de gasto', textMuted: textMuted),
               _CategoriesSection(isDark: isDark, ctrl: ctrl),
             ],
           ),
@@ -110,101 +104,6 @@ class _SectionHeader extends StatelessWidget {
       );
 }
 
-// ── Currency ──────────────────────────────────────────────────────────────────
-
-class _CurrencySection extends StatelessWidget {
-  final bool isDark;
-  final EditProfileController ctrl;
-  const _CurrencySection({required this.isDark, required this.ctrl});
-
-  static const _currencies = [
-    ('INR', '₹', 'Indian Rupee', '🇮🇳'),
-    ('USD', '\$', 'US Dollar', '🇺🇸'),
-    ('EUR', '€', 'Euro', '🇪🇺'),
-    ('GBP', '£', 'British Pound', '🇬🇧'),
-    ('AUD', 'A\$', 'Australian Dollar', '🇦🇺'),
-    ('JPY', '¥', 'Japanese Yen', '🇯🇵'),
-    ('SGD', 'S\$', 'Singapore Dollar', '🇸🇬'),
-    ('AED', 'د.إ', 'UAE Dirham', '🇦🇪'),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final surface = isDark ? AppColor.darkSurface : AppColor.lightSurface;
-    final border = isDark ? AppColor.darkBorder : AppColor.lightBorder;
-    final textColor = isDark ? AppColor.textPrimary : AppColor.lightTextPrimary;
-    final subText =
-        isDark ? AppColor.textSecondary : AppColor.lightTextSecondary;
-
-    return Obx(() {
-      final selected = ctrl.currency.value;
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 10,
-            childAspectRatio: 2.6,
-          ),
-          itemCount: _currencies.length,
-          itemBuilder: (_, i) {
-            final (code, symbol, name, flag) = _currencies[i];
-            final isSelected = selected == code;
-            return GestureDetector(
-              onTap: () {
-                HapticFeedback.selectionClick();
-                ctrl.selectCurrency(code, symbol);
-              },
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? AppColor.primary.withValues(alpha: 0.12)
-                      : surface,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                      color: isSelected ? AppColor.primary : border,
-                      width: 1.5),
-                ),
-                child: Row(
-                  children: [
-                    Text(flag, style: const TextStyle(fontSize: 16)),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text('$code $symbol',
-                              style: TextStyle(
-                                  color: isSelected
-                                      ? AppColor.primary
-                                      : textColor,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600)),
-                          Text(name,
-                              style:
-                                  TextStyle(color: subText, fontSize: 9),
-                              overflow: TextOverflow.ellipsis),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
-      );
-    });
-  }
-}
-
 // ── Occupation ────────────────────────────────────────────────────────────────
 
 class _OccupationSection extends StatelessWidget {
@@ -213,14 +112,14 @@ class _OccupationSection extends StatelessWidget {
   const _OccupationSection({required this.isDark, required this.ctrl});
 
   static const _occupations = [
-    ('Salaried Employee', PhosphorIconsLight.briefcase),
-    ('Self-employed', PhosphorIconsLight.buildings),
+    ('Assalariado', PhosphorIconsLight.briefcase),
+    ('Autônomo', PhosphorIconsLight.buildings),
     ('Freelancer', PhosphorIconsLight.laptop),
-    ('Student', PhosphorIconsLight.graduationCap),
-    ('Business Owner', PhosphorIconsLight.storefront),
-    ('Homemaker', PhosphorIconsLight.house),
-    ('Retired', PhosphorIconsLight.sunHorizon),
-    ('Other', PhosphorIconsLight.dotsThreeCircle),
+    ('Estudante', PhosphorIconsLight.graduationCap),
+    ('Empresário', PhosphorIconsLight.storefront),
+    ('Do lar', PhosphorIconsLight.house),
+    ('Aposentado', PhosphorIconsLight.sunHorizon),
+    ('Outro', PhosphorIconsLight.dotsThreeCircle),
   ];
 
   @override
@@ -423,7 +322,7 @@ class _BudgetSection extends StatelessWidget {
             hintColor: hintColor,
           ),
           const SizedBox(height: 16),
-          Text('Quick select',
+          Text('Sugestões',
               style: TextStyle(
                   color: subText,
                   fontSize: 13,
@@ -484,20 +383,20 @@ class _CategoriesSection extends StatelessWidget {
   const _CategoriesSection({required this.isDark, required this.ctrl});
 
   static const _cats = [
-    _CatItem('Food & Drinks', PhosphorIconsLight.coffee, Color(0xFFEAB308)),
-    _CatItem('Groceries', PhosphorIconsLight.shoppingCart, Color(0xFF22C55E)),
-    _CatItem('Transport', PhosphorIconsLight.bus, Color(0xFF8B5CF6)),
-    _CatItem('Bills & Fees', PhosphorIconsLight.receipt, Color(0xFFF97316)),
-    _CatItem('Health', PhosphorIconsLight.heart, Color(0xFFEF4444)),
-    _CatItem('Car', PhosphorIconsLight.car, Color(0xFF6366F1)),
-    _CatItem('Shopping', PhosphorIconsLight.shoppingBag, Color(0xFFEC4899)),
-    _CatItem('Entertainment', PhosphorIconsLight.popcorn, Color(0xFF14B8A6)),
-    _CatItem('Investments', PhosphorIconsLight.chartBar, Color(0xFF3B82F6)),
-    _CatItem('Education', PhosphorIconsLight.graduationCap, Color(0xFF8B5CF6)),
-    _CatItem('Travel', PhosphorIconsLight.airplaneTakeoff, Color(0xFF06B6D4)),
-    _CatItem('Gifts', PhosphorIconsLight.gift, Color(0xFFFF7849)),
-    _CatItem('Subscriptions', PhosphorIconsLight.infinity, Color(0xFFA855F7)),
-    _CatItem('Others', PhosphorIconsLight.squaresFour, Color(0xFF71717A)),
+    _CatItem('Alimentação', PhosphorIconsLight.coffee, Color(0xFFEAB308)),
+    _CatItem('Mercado', PhosphorIconsLight.shoppingCart, Color(0xFF22C55E)),
+    _CatItem('Transporte', PhosphorIconsLight.bus, Color(0xFF8B5CF6)),
+    _CatItem('Contas', PhosphorIconsLight.receipt, Color(0xFFF97316)),
+    _CatItem('Saúde', PhosphorIconsLight.heart, Color(0xFFEF4444)),
+    _CatItem('Carro', PhosphorIconsLight.car, Color(0xFF6366F1)),
+    _CatItem('Compras', PhosphorIconsLight.shoppingBag, Color(0xFFEC4899)),
+    _CatItem('Lazer', PhosphorIconsLight.popcorn, Color(0xFF14B8A6)),
+    _CatItem('Investimentos', PhosphorIconsLight.chartBar, Color(0xFF3B82F6)),
+    _CatItem('Educação', PhosphorIconsLight.graduationCap, Color(0xFF8B5CF6)),
+    _CatItem('Viagem', PhosphorIconsLight.airplaneTakeoff, Color(0xFF06B6D4)),
+    _CatItem('Presentes', PhosphorIconsLight.gift, Color(0xFFFF7849)),
+    _CatItem('Assinaturas', PhosphorIconsLight.infinity, Color(0xFFA855F7)),
+    _CatItem('Outros', PhosphorIconsLight.squaresFour, Color(0xFF71717A)),
   ];
 
   @override

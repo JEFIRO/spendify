@@ -1,4 +1,4 @@
-package com.sentientlabs.spendify
+package com.devjefiro.financas
 
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
