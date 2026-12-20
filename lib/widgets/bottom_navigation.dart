@@ -1,4 +1,6 @@
 import 'dart:ui' show ImageFilter;
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -17,6 +19,7 @@ import 'package:spendify/view/splits/splits_screen.dart';
 import 'package:spendify/view/wallet/statistics_screen.dart';
 import 'package:spendify/view/wallet/add_transaction_screen.dart';
 import 'package:spendify/config/feature_flags.dart';
+import 'package:spendify/view/finance/accounts_screen.dart';
 
 class BottomNav extends StatefulWidget {
   const BottomNav({super.key});
@@ -81,6 +84,14 @@ class _BottomNavState extends State<BottomNav> {
     Get.to(() => const AddTransactionScreen(initialType: 'income'));
   }
 
+  void _addTransfer() {
+    _closeDial();
+    // A tela de contas é onde a transferência mora: ela já lista as contas
+    // com saldo e abre a folha de transferir.
+    Get.to(() => const AccountsScreen(abrirTransferencia: true),
+        transition: Transition.cupertino);
+  }
+
   void _addSplitBill() {
     _closeDial();
     // Splits is not a bottom-tab destination; open it as a flow.
@@ -129,6 +140,7 @@ class _BottomNavState extends State<BottomNav> {
                     onExpense: _addExpense,
                     onIncome: _addIncome,
                     onSplitBill: _addSplitBill,
+                    onTransfer: _addTransfer,
                   ),
                 ),
             ],
@@ -373,6 +385,7 @@ class _AddSpeedDial extends StatelessWidget {
   final VoidCallback onExpense;
   final VoidCallback onSplitBill;
   final VoidCallback onIncome;
+  final VoidCallback onTransfer;
 
   const _AddSpeedDial({
     required this.isDark,
@@ -381,6 +394,7 @@ class _AddSpeedDial extends StatelessWidget {
     required this.onExpense,
     required this.onSplitBill,
     required this.onIncome,
+    required this.onTransfer,
   });
 
   @override
@@ -418,49 +432,65 @@ class _AddSpeedDial extends StatelessWidget {
               alignment: Alignment.bottomCenter,
               clipBehavior: Clip.none,
               children: [
-                _RadialSlot(
-                  open: open,
-                  delayMs: 0,
-                  dx: -92,
-                  dy: -64,
-                  child: _DialAction(
-                    icon: PhosphorIconsLight.receipt,
-                    label: 'Despesa',
-                    color: AppColor.expense,
-                    onTap: onExpense,
-                  ),
-                ),
-                if (FeatureFlags.groupSplits)
-                  _RadialSlot(
-                  open: open,
-                  delayMs: 40,
-                  dx: 0,
-                  dy: -118,
-                  child: _DialAction(
-                    icon: PhosphorIconsLight.usersThree,
-                    label: 'Dividir conta',
-                    color: AppColor.primary,
-                    onTap: onSplitBill,
-                  ),
-                ),
-                _RadialSlot(
-                  open: open,
-                  delayMs: 80,
-                  dx: 92,
-                  dy: -64,
-                  child: _DialAction(
-                    icon: PhosphorIconsLight.money,
-                    label: 'Receita',
-                    color: AppColor.income,
-                    onTap: onIncome,
-                  ),
-                ),
+                ..._montarSlots(open),
               ],
             ),
           ),
         ),
       ],
     );
+  }
+
+  /// Distribui as ações num arco, de acordo com quantas existem. O arco é
+  /// recalculado porque "Dividir conta" pode estar desligada pela flag: com
+  /// posição fixa, desligá-la deixaria um buraco no meio.
+  List<Widget> _montarSlots(bool open) {
+    final acoes = <_DialAction>[
+      _DialAction(
+        icon: PhosphorIconsLight.receipt,
+        label: 'Despesa',
+        color: AppColor.expense,
+        onTap: onExpense,
+      ),
+      if (FeatureFlags.groupSplits)
+        _DialAction(
+          icon: PhosphorIconsLight.usersThree,
+          label: 'Dividir conta',
+          color: AppColor.primary,
+          onTap: onSplitBill,
+        ),
+      _DialAction(
+        icon: PhosphorIconsLight.money,
+        label: 'Receita',
+        color: AppColor.income,
+        onTap: onIncome,
+      ),
+      _DialAction(
+        icon: PhosphorIconsLight.arrowsLeftRight,
+        label: 'Transferência',
+        color: AppColor.primary,
+        onTap: onTransfer,
+      ),
+    ];
+
+    const raio = 124.0;
+    final n = acoes.length;
+    // Abre o leque de 160° a 20° (da esquerda para a direita, por cima).
+    const inicio = 160.0;
+    const fim = 20.0;
+    final passo = n == 1 ? 0.0 : (inicio - fim) / (n - 1);
+
+    return List<Widget>.generate(n, (i) {
+      final graus = inicio - passo * i;
+      final rad = graus * math.pi / 180.0;
+      return _RadialSlot(
+        open: open,
+        delayMs: 40 * i,
+        dx: raio * math.cos(rad),
+        dy: -raio * math.sin(rad),
+        child: acoes[i],
+      );
+    });
   }
 }
 

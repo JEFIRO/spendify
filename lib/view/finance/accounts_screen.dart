@@ -8,6 +8,7 @@ import 'package:spendify/config/formatters.dart';
 import 'package:spendify/controller/finance/accounts_controller.dart';
 import 'package:spendify/model/finance_models.dart';
 import 'package:spendify/view/finance/finance_widgets.dart';
+import 'package:spendify/widgets/toast/custom_toast.dart';
 
 String nomeDoTipoDeConta(AccountKind k) => switch (k) {
       AccountKind.checking => 'Conta corrente',
@@ -25,12 +26,41 @@ IconData iconeDoTipoDeConta(AccountKind k) => switch (k) {
       AccountKind.other => PhosphorIconsLight.wallet,
     };
 
-class AccountsScreen extends StatelessWidget {
-  const AccountsScreen({super.key});
+class AccountsScreen extends StatefulWidget {
+  /// Abre a folha de transferência assim que as contas carregam. É como o
+  /// item "Transferência" do menu do "+" chega aqui.
+  final bool abrirTransferencia;
+
+  const AccountsScreen({super.key, this.abrirTransferencia = false});
+
+  @override
+  State<AccountsScreen> createState() => _AccountsScreenState();
+}
+
+class _AccountsScreenState extends State<AccountsScreen> {
+  late final AccountsController ctrl = Get.put(AccountsController());
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.abrirTransferencia) return;
+    // Espera o carregamento: a folha precisa de pelo menos duas contas.
+    ever<bool>(ctrl.carregando, (carregando) {
+      if (carregando || !mounted) return;
+      final cores = FinCores(Theme.of(context).brightness == Brightness.dark);
+      if (ctrl.contas.length >= 2) {
+        _folhaDeTransferencia(context, ctrl, cores);
+      } else {
+        CustomToast.errorToast(
+          'Faltam contas',
+          'Cadastre duas contas para poder transferir.',
+        );
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    final ctrl = Get.put(AccountsController());
     final cores = FinCores(Theme.of(context).brightness == Brightness.dark);
 
     return Scaffold(

@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:spendify/controller/goals_controller/goals_controller.dart';
 import 'package:spendify/controller/home_controller/home_controller.dart';
+import 'package:spendify/data/repositories/finance_repository.dart';
+import 'package:spendify/data/repositories/transaction_repository.dart';
 import 'package:spendify/main.dart';
+import 'package:spendify/model/finance_models.dart';
 import 'package:spendify/services/notification_service.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
 
@@ -15,6 +18,48 @@ class TransactionController extends GetxController {
   var isSubmitted = false.obs;
   var selectedDate = DateTime.now().toIso8601String().obs;
   final homeC = Get.find<HomeController>();
+
+  // ── forma de pagamento ─────────────────────────────────────────────────
+  // Sem isso a movimentação nasce solta: não entra em saldo de conta
+  // nenhuma e nunca cai em fatura. É o que liga a tela ao ledger.
+  final _finance = FinanceRepository();
+  final _txRepo = TransactionRepository();
+
+  final RxList<AccountModel> contas = <AccountModel>[].obs;
+  final RxList<CardModel> cartoes = <CardModel>[].obs;
+
+  /// null = conta (débito/dinheiro). Preenchido = compra no crédito.
+  final Rxn<String> cartaoEscolhido = Rxn<String>();
+  final Rxn<String> contaEscolhida = Rxn<String>();
+
+  bool get noCredito => cartaoEscolhido.value != null;
+
+  Future<void> carregarFormasDePagamento() async {
+    try {
+      final r = await Future.wait([
+        _finance.accountsWithBalance(),
+        _finance.cards(),
+      ]);
+      contas.value = r[0] as List<AccountModel>;
+      cartoes.value = r[1] as List<CardModel>;
+      // A primeira conta vira o padrão: é o caso comum, e evita que o
+      // cliente precise escolher algo em todo lançamento.
+      if (contaEscolhida.value == null && contas.isNotEmpty) {
+        contaEscolhida.value = contas.first.id;
+      }
+    } catch (e) {
+      debugPrint('TransactionController: formas de pagamento — $e');
+    }
+  }
+
+  void escolherConta(String? id) {
+    contaEscolhida.value = id;
+    cartaoEscolhido.value = null;
+  }
+
+  void escolherCartao(String id) {
+    cartaoEscolhido.value = id;
+  }
 
   @override
   void dispose() {
@@ -61,14 +106,40 @@ class TransactionController extends GetxController {
         if (!silent) CustomToast.errorToast('Erro', 'Você não está conectado');
         return;
       }
-      await supabaseC.from('transactions').insert({
-        'user_id': currentUser.id,
-        'amount': amount,
-        'description': titleController.text,
-        'type': selectedType.value,
-        'category': selectedCategory.value,
-        'date': selectedDate.value,
-      });
+      // Compra no crédito segue pelo repositório, que resolve em qual
+      // fatura ela cai pela regra de fechamento do cartão. Despesa no
+      // crédito NÃO sai da conta agora — sai quando a fatura for paga.
+      final cartaoId = cartaoEscolhido.value;
+      if (cartaoId != null && selectedType.value == 'expense') {
+        final cartao = cartoes.firstWhereOrNull((c) => c.id == cartaoId);
+        if (cartao == null) {
+          if (!silent) {
+            CustomToast.errorToast('Erro', 'Cartão não encontrado.');
+          }
+          isLoading.value = false;
+          isSubmitted.value = false;
+          return;
+        }
+        await _txRepo.addCardExpense(
+          card: cartao,
+          amount: amount,
+          description: titleController.text,
+          category: selectedCategory.value,
+          date: DateTime.parse(selectedDate.value),
+        );
+      } else {
+        await supabaseC.from('transactions').insert({
+          'user_id': currentUser.id,
+          'amount': amount,
+          'description': titleController.text,
+          'type': selectedType.value,
+          'category': selectedCategory.value,
+          'date': selectedDate.value,
+          // Sem account_id a movimentação não move saldo nenhum.
+          'account_id': contaEscolhida.value,
+          'payment_method': contaEscolhida.value == null ? null : 'debit',
+        });
+      }
 
       // Update balance based on transaction type
 

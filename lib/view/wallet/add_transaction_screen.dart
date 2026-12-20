@@ -152,6 +152,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       controller.selectedType.value = widget.initialType;
     }
     _noteFocus.addListener(() => setState(() {}));
+    controller.carregarFormasDePagamento();
     _initSpeech();
   }
 
@@ -445,6 +446,51 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             ),
                             Divider(height: 1, color: divColor),
 
+                            // Forma de pagamento — conta ou cartão.
+                            // Sem ela a movimentação não entra em saldo
+                            // nenhum e não cai em fatura.
+                            Obx(() {
+                              final cartaoId =
+                                  controller.cartaoEscolhido.value;
+                              final contaId = controller.contaEscolhida.value;
+                              String texto;
+                              PhosphorIconData icone;
+                              if (cartaoId != null) {
+                                final c = controller.cartoes
+                                    .firstWhereOrNull((x) => x.id == cartaoId);
+                                texto = '${c?.name ?? 'Cartão'} · crédito';
+                                icone = PhosphorIconsLight.creditCard;
+                              } else {
+                                final a = controller.contas
+                                    .firstWhereOrNull((x) => x.id == contaId);
+                                texto = a?.name ?? 'Escolher conta ou cartão';
+                                icone = PhosphorIconsLight.bank;
+                              }
+                              return _buildInfoRow(
+                                isDark: isDark,
+                                textPrimary: textPrimary,
+                                textMuted: textMuted,
+                                divColor: divColor,
+                                icon: icone,
+                                label: Text(
+                                  texto,
+                                  style: TextStyle(
+                                      color: contaId == null &&
+                                              cartaoId == null
+                                          ? textMuted
+                                          : textPrimary,
+                                      fontSize: 14),
+                                ),
+                                trailing: PhosphorIcon(
+                                    PhosphorIconsLight.caretRight,
+                                    color: textMuted,
+                                    size: 15),
+                                onTap: () => _escolherFormaDePagamento(
+                                    isDark, textPrimary, textMuted),
+                              );
+                            }),
+                            Divider(height: 1, color: divColor),
+
                             // Note toggle / field
                             if (!_noteVisible)
                               _buildInfoRow(
@@ -632,6 +678,103 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           },
         );
       }),
+    );
+  }
+
+  // ── Forma de pagamento ────────────────────────────────────────────────────
+
+  void _escolherFormaDePagamento(
+      bool isDark, Color textPrimary, Color textMuted) {
+    final fundo = isDark ? AppColor.darkElevated : Colors.white;
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: fundo,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Obx(() {
+          final contas = controller.contas;
+          final cartoes = controller.cartoes;
+
+          if (contas.isEmpty && cartoes.isEmpty) {
+            return Padding(
+              padding: const EdgeInsets.all(28),
+              child: Text(
+                'Nenhuma conta ou cartão cadastrado.\n'
+                'Cadastre em Perfil › Minhas finanças.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: textMuted, fontSize: 14, height: 1.5),
+              ),
+            );
+          }
+
+          return ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(0, 18, 0, 8),
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(22, 0, 22, 12),
+                child: Text('Forma de pagamento',
+                    style: TextStyle(
+                        color: textPrimary,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700)),
+              ),
+              if (contas.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 4, 22, 6),
+                  child: Text('Contas',
+                      style: TextStyle(color: textMuted, fontSize: 12)),
+                ),
+              ...contas.map((a) => ListTile(
+                    leading: const PhosphorIcon(PhosphorIconsLight.bank,
+                        color: AppColor.primary, size: 21),
+                    title: Text(a.name,
+                        style:
+                            TextStyle(color: textPrimary, fontSize: 15)),
+                    subtitle: Text(Fmt.money(a.balance ?? 0),
+                        style: TextStyle(color: textMuted, fontSize: 13)),
+                    trailing: controller.contaEscolhida.value == a.id &&
+                            !controller.noCredito
+                        ? const PhosphorIcon(PhosphorIconsLight.check,
+                            color: AppColor.primary, size: 18)
+                        : null,
+                    onTap: () {
+                      controller.escolherConta(a.id);
+                      Navigator.of(ctx).pop();
+                    },
+                  )),
+              if (cartoes.isNotEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 10, 22, 6),
+                  child: Text('Cartões de crédito',
+                      style: TextStyle(color: textMuted, fontSize: 12)),
+                ),
+                ...cartoes.map((c) => ListTile(
+                      leading: const PhosphorIcon(PhosphorIconsLight.creditCard,
+                          color: AppColor.primary, size: 21),
+                      title: Text(c.name,
+                          style:
+                              TextStyle(color: textPrimary, fontSize: 15)),
+                      subtitle: Text(
+                          'Entra na fatura, sai da conta só no pagamento',
+                          style: TextStyle(color: textMuted, fontSize: 12)),
+                      trailing: controller.cartaoEscolhido.value == c.id
+                          ? const PhosphorIcon(PhosphorIconsLight.check,
+                              color: AppColor.primary, size: 18)
+                          : null,
+                      onTap: () {
+                        controller.escolherCartao(c.id!);
+                        Navigator.of(ctx).pop();
+                      },
+                    )),
+              ],
+            ],
+          );
+        }),
+      ),
     );
   }
 
