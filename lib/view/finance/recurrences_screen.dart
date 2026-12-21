@@ -307,6 +307,9 @@ void _folhaDeRecorrencia(
   final categoria = TextEditingController();
   final dia = TextEditingController(text: '5');
   final tipo = 'expense'.obs;
+  // Já nasce com a primeira conta: assim a pendente gerada todo mês tem
+  // destino desde o começo e não precisa de ajuste no caminho comum.
+  final conta = (ctrl.contas.isEmpty ? '' : ctrl.contas.first.id ?? '').obs;
 
   abrirFolha(
     context,
@@ -359,6 +362,39 @@ void _folhaDeRecorrencia(
           ),
         ],
       ),
+      const SizedBox(height: 12),
+      // Sem conta, a ocorrência gerada todo mês entra sem saber de onde sai,
+      // e precisa ser ajustada à mão em "A confirmar" antes de valer.
+      if (ctrl.contas.isEmpty)
+        Text(
+          'Cadastre uma conta em Minhas finanças para dizer de onde isto '
+          'sai. Sem ela, cada ocorrência vai precisar de ajuste antes de '
+          'ser confirmada.',
+          style: TextStyle(color: cores.apagado, fontSize: 12, height: 1.4),
+        )
+      else
+        Obx(() => DropdownButtonFormField<String>(
+              initialValue: conta.value.isEmpty ? null : conta.value,
+              dropdownColor: cores.elevado,
+              decoration: InputDecoration(
+                labelText: tipo.value == 'income' ? 'Entra em' : 'Sai de',
+                labelStyle: TextStyle(color: cores.apagado, fontSize: 14),
+                filled: true,
+                fillColor: cores.card,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide(color: cores.borda),
+                ),
+              ),
+              style: TextStyle(color: cores.texto, fontSize: 15),
+              items: ctrl.contas
+                  .map((a) => DropdownMenuItem(
+                        value: a.id,
+                        child: Text(a.name),
+                      ))
+                  .toList(),
+              onChanged: (v) => conta.value = v ?? conta.value,
+            )),
     ],
     onConfirmar: () => ctrl.criarRecorrencia(
       descricao: descricao.text,
@@ -370,6 +406,7 @@ void _folhaDeRecorrencia(
       // O dia é limitado a 28 porque nem todo mês tem 29, 30 ou 31: a
       // recorrência precisa cair em todos eles.
       diaDoMes: (int.tryParse(dia.text) ?? 5).clamp(1, 28),
+      contaId: conta.value.isEmpty ? null : conta.value,
     ),
   );
 }
