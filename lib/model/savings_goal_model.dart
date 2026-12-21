@@ -6,6 +6,9 @@ class SavingsGoal {
   final double savedAmount;
   final String emoji;
   final DateTime? targetDate;
+  /// Conta onde o dinheiro guardado fica. Nula: a contribuição sai da conta
+  /// de origem sem destino registrado.
+  final String? savingsAccountId;
   final DateTime createdAt;
 
   const SavingsGoal({
@@ -16,6 +19,7 @@ class SavingsGoal {
     required this.savedAmount,
     required this.emoji,
     this.targetDate,
+    this.savingsAccountId,
     required this.createdAt,
   });
 
@@ -30,6 +34,7 @@ class SavingsGoal {
       targetDate: map['target_date'] != null
           ? DateTime.parse(map['target_date'] as String)
           : null,
+      savingsAccountId: map['savings_account_id'] as String?,
       createdAt: DateTime.parse(map['created_at'] as String),
     );
   }
@@ -43,10 +48,11 @@ class SavingsGoal {
       'emoji': emoji,
       if (targetDate != null)
         'target_date': targetDate!.toIso8601String().substring(0, 10),
+      if (savingsAccountId != null) 'savings_account_id': savingsAccountId,
     };
   }
 
-  SavingsGoal copyWith({double? savedAmount}) {
+  SavingsGoal copyWith({double? savedAmount, String? savingsAccountId}) {
     return SavingsGoal(
       id: id,
       userId: userId,
@@ -55,6 +61,7 @@ class SavingsGoal {
       savedAmount: savedAmount ?? this.savedAmount,
       emoji: emoji,
       targetDate: targetDate,
+      savingsAccountId: savingsAccountId ?? this.savingsAccountId,
       createdAt: createdAt,
     );
   }

@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:spendify/controller/home_controller/home_controller.dart';
+import 'package:spendify/config/formatters.dart';
+import 'package:spendify/data/repositories/transaction_repository.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/model/savings_goal_model.dart';
 import 'package:spendify/services/notification_service.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
 
 class SavingsController extends GetxController {
+  final _tx = TransactionRepository();
   var goals = <SavingsGoal>[].obs;
   var isLoading = false.obs;
 
@@ -76,10 +78,30 @@ class SavingsController extends GetxController {
     }
   }
 
-  Future<void> addSavings(String goalId, double amount) async {
+  /// Guardar dinheiro é transferência, não despesa.
+  ///
+  /// Antes isto só incrementava saved_amount: o contador da meta crescia sem
+  /// o dinheiro sair de lugar nenhum, e o saldo das contas não refletia o que
+  /// estava guardado. Agora a contribuição sai da conta escolhida e, se a
+  /// meta tiver conta de poupança, entra nela — neutra na despesa do mês, que
+  /// é o que o PRD pede: guardar não é gastar.
+  Future<void> addSavings(
+    String goalId,
+    double amount, {
+    required String fromAccountId,
+  }) async {
     try {
       final goal = goals.firstWhereOrNull((g) => g.id == goalId);
       if (goal == null) return;
+
+      await _tx.contributeToSavings(
+        fromAccountId: fromAccountId,
+        savingsAccountId: goal.savingsAccountId,
+        amount: amount,
+        date: DateTime.now(),
+        description: 'Guardado para ${goal.name}',
+      );
+
       final newSaved = goal.savedAmount + amount;
       await supabaseC
           .from('savings_goals')
@@ -88,14 +110,15 @@ class SavingsController extends GetxController {
       final idx = goals.indexWhere((g) => g.id == goalId);
       if (idx != -1) goals[idx] = goal.copyWith(savedAmount: newSaved);
       if (newSaved >= goal.targetAmount) {
-        CustomToast.successToast('Meta batida! 🎉', '${goal.name} is fully funded!');
+        CustomToast.successToast('Meta batida! 🎉', 'Você juntou tudo para ${goal.name}.');
         NotificationService.showMilestone(
-          '${goal.emoji} Goal reached!',
-          '${goal.name} is fully funded! Time to celebrate 🎉',
+          '${goal.emoji} Meta batida!',
+          'Você juntou tudo para ${goal.name}. 🎉',
         );
       } else {
-        final sym = Get.find<HomeController>().currencySymbol.value;
-        CustomToast.successToast('Guardado!', '$sym${amount.toStringAsFixed(0)} saved toward ${goal.name}');
+        CustomToast.successToast('Guardado!',
+            '${Fmt.money(amount)} em ${goal.name} — saiu da conta, não '
+            'entrou como despesa.');
       }
     } catch (e) {
       debugPrint('Error updating savings: $e');

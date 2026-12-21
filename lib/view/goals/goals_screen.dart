@@ -14,6 +14,8 @@ import 'package:spendify/model/spending_goal_model.dart';
 import 'package:spendify/utils/utils.dart';
 import 'package:spendify/config/formatters.dart';
 import 'package:spendify/config/feature_flags.dart';
+import 'package:spendify/data/repositories/finance_repository.dart';
+import 'package:spendify/model/finance_models.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // GOALS SCREEN
@@ -1526,6 +1528,30 @@ class _AddMoneySheetState extends State<_AddMoneySheet> {
   final _amountController = TextEditingController();
   bool _isSaving = false;
 
+  // De qual conta o dinheiro sai. Guardar é transferência: tem de sair de
+  // algum lugar, senão o contador da meta cresce sem lastro.
+  List<AccountModel> _contas = [];
+  String? _contaId;
+
+  @override
+  void initState() {
+    super.initState();
+    _carregarContas();
+  }
+
+  Future<void> _carregarContas() async {
+    try {
+      final contas = await FinanceRepository().accountsWithBalance();
+      if (!mounted) return;
+      setState(() {
+        _contas = contas;
+        _contaId = contas.isEmpty ? null : contas.first.id;
+      });
+    } catch (e) {
+      debugPrint('_AddMoneySheet: falha ao carregar contas — $e');
+    }
+  }
+
   @override
   void dispose() {
     _amountController.dispose();
@@ -1539,8 +1565,16 @@ class _AddMoneySheetState extends State<_AddMoneySheet> {
           .showSnackBar(const SnackBar(content: Text('Informe um valor válido')));
       return;
     }
+    final contaId = _contaId;
+    if (contaId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Cadastre uma conta para dizer de onde o dinheiro sai'),
+      ));
+      return;
+    }
     setState(() => _isSaving = true);
-    await widget.controller.addSavings(widget.goal.id, amount);
+    await widget.controller
+        .addSavings(widget.goal.id, amount, fromAccountId: contaId);
     setState(() => _isSaving = false);
     if (mounted) Navigator.of(context).pop();
   }
@@ -1598,7 +1632,7 @@ class _AddMoneySheetState extends State<_AddMoneySheet> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis),
                       Text(
-                        '${Get.find<HomeController>().currencySymbol.value}${Fmt.integer(remaining)} still needed',
+                        'faltam ${Fmt.money(remaining)}',
                         style: AppTypography.caption(textSecondary),
                       ),
                     ],
@@ -1618,6 +1652,31 @@ class _AddMoneySheetState extends State<_AddMoneySheet> {
                 prefixText: Get.find<HomeController>().currencySymbol.value,
                 hintText: 'ex.: 1000',
               ),
+            ),
+            const SizedBox(height: AppDimens.spaceLG),
+            if (_contas.isEmpty)
+              Text(
+                'Cadastre uma conta em Perfil › Minhas finanças: guardar é '
+                'transferência, então o dinheiro precisa sair de algum lugar.',
+                style: AppTypography.caption(textSecondary),
+              )
+            else
+              DropdownButtonFormField<String>(
+                initialValue: _contaId,
+                decoration: const InputDecoration(labelText: 'Sai de'),
+                items: _contas
+                    .map((a) => DropdownMenuItem(
+                          value: a.id,
+                          child: Text('${a.name} · ${Fmt.money(a.balance ?? 0)}'),
+                        ))
+                    .toList(),
+                onChanged: (v) => setState(() => _contaId = v),
+              ),
+            const SizedBox(height: AppDimens.spaceSM),
+            Text(
+              'Guardar não é gastar: isto sai da conta mas não entra como '
+              'despesa do mês.',
+              style: AppTypography.caption(textSecondary),
             ),
             const SizedBox(height: AppDimens.spaceXXXL),
             SizedBox(
