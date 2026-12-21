@@ -1,6 +1,7 @@
 # Semanas 3-4 — o que falta
 
-Estado em 21/12/2026, conferido no código e no banco, não no plano.
+Fechada em 21/12/2026. Os dez itens entraram; o que segue registra como,
+e o que ficou para depois.
 
 ## Já fechado
 
@@ -12,101 +13,62 @@ Estado em 21/12/2026, conferido no código e no banco, não no plano.
 | 5. Transferências neutras | Tela e teste 0003 |
 | 10. Metas de poupança | Contribuição virou transferência (`74aab17`, `c6df107`), teste 0007 |
 | — Confirmação de pendentes | Tela, trava de destino e teste 0006 (`1aa10dd`) |
+| 2. Parcelamento na tela | Folha de parcelas no crédito, até 24× (`68123fc`) |
+| 6. Geração mensal | Roda na abertura, idempotente pelo banco (`eee9fa3`) |
+| 7. Áudio pt-BR | Mostra a frase e o que entendeu (`68123fc`) |
+| 8. Importação de CSV | Mapeamento, prévia, dedupe, limite (`afeb0b9`) |
+| 9. Importação de SMS | Era um bug: gravava sem conta e sem confirmar (`5eee95d`) |
 
-Testes de banco: 0001 a 0007, 56 asserções. Testes Dart: 21.
+Testes de banco: 0001 a 0007, 56 asserções. Testes Dart: 52.
 
-## O que falta, na ordem que eu faria
+## O que esta semana ensinou
 
-### 1. Importação de SMS — **é um bug, não um recurso** (item 9)
+### O SMS não era um item pendente, era um vazamento
 
-`sms_import_screen.dart:80` insere direto em `transactions` **sem
-`account_id`, sem `source`, sem `confirmation_status`**. Ou seja:
+`sms_import_screen.dart` gravava direto em `transactions` sem
+`account_id`, sem `source` e sem `confirmation_status`. A movimentação
+valia sem o cliente ver e não saía de conta nenhuma. O plano o listava em
+nono, como "parser mantido"; na verdade era o mais urgente dos dez, e o
+conserto foi pequeno — rotear para pendente e perguntar a conta.
 
-- a movimentação entra já confirmada, sem o cliente ver — o PRD exige
-  confirmação (critério 4);
-- entra **sem conta**, que é exatamente o bug do lançamento solto
-  corrigido em `87bfc29`: conta no mês, não sai de lugar nenhum, saldo
-  para de bater.
+A lição não é sobre SMS. É que um item descrito como "manter o que já
+existe" merece ser lido antes de ser acreditado.
 
-É a mesma classe de erro que `addResource` tinha. Enquanto estiver assim,
-importar SMS corrompe o saldo em silêncio.
+### Idempotência por estado, não por flag
 
-**Trabalho:** rotear a importação para `confirmation_status: 'pending'` e
-`source: 'sms'`, pedir a conta na prévia (ou deixar a tela de pendentes
-pedir), e aproveitar o dedupe que já existe. O parser brasileiro já foi
-reescrito; a prévia já existe. É ligação, não construção.
+A geração mensal não guarda "já rodei este mês". Ela pergunta ao banco
+quais recorrências o mês já tem. Uma flag mente em três situações reais:
+a geração falha no meio, o cliente troca de aparelho, ou ele apaga uma
+ocorrência de propósito e ela ressuscita. Perguntar pelo que existe
+acerta nas três.
 
-**Teste:** importar dois SMS, confirmar um, conferir que o mês e o saldo
-só mudam depois da confirmação, e que reimportar não duplica.
+### Três dígitos depois da vírgula são milhar
 
-### 2. Geração mensal das recorrências (item 6)
+A primeira versão do leitor de CSV transformava `1.500` em `1,50`. Mil e
+quinhentos reais viravam um e cinquenta, e o cliente só descobriria
+conferindo o saldo. O teste pegou antes de o código rodar uma vez.
 
-Hoje só existe "Lançar neste mês", manual. Falta gerar sozinho.
+Centavo tem dois dígitos; três são um grupo de milhar. É a única pista
+que separa a notação brasileira da americana quando só há um separador.
 
-**Decisão a tomar:** onde roda. Um `pg_cron` no Supabase gera para todo
-mundo todo dia 1º, mesmo com o app fechado — é o certo a prazo, e é o que
-o PRD pressupõe. Alternativa barata: gerar ao abrir o app, comparando a
-última geração com o mês corrente. Recomendo a segunda agora e a primeira
-quando houver mais de um cliente, porque o Carlos é um só e `pg_cron`
-exige cuidado com fuso e com reentrância.
+### Uma regra, uma tela
 
-**Cuidado:** a geração tem de ser idempotente. Abrir o app três vezes no
-dia 1º não pode criar três pendentes. Chave: recorrência + mês.
+CSV, SMS, áudio e recorrência convergem todos para "A confirmar". Nenhum
+deles tem prévia própria. A tentação era dar a cada um a sua — cada
+prévia é fácil sozinha, e o erro só aparece quando duas discordam sobre o
+que significa confirmar.
 
-**Teste:** rodar a geração duas vezes para o mesmo mês e conferir que sai
-uma pendente só.
+## Decisões a revisitar
 
-### 3. Parcelamento na tela (item 2)
-
-`createInstallmentPurchase` existe e o rateio de centavos está testado
-(8 testes), mas **não há como comprar em 10× pelo app** — procurei em
-`lib/view/` e `lib/controller/` e não há uma chamada.
-
-**Trabalho:** campo "em quantas vezes" na despesa de cartão, prévia das
-parcelas antes de confirmar, e o aviso de que cada parcela cai na fatura
-do seu mês.
-
-### 4. Importação de CSV (item 8)
-
-É o maior dos quatro e o único que começa do zero: não há pacote `csv`
-nem `file_picker` no `pubspec.yaml`.
-
-**Trabalho:** escolher arquivo, mapear colunas (data, valor, descrição),
-prévia editável, dedupe por hash reaproveitando `sms_imported_hashes`,
-confirmação, e o limite de 1 por mês no plano grátis (critério 5).
-
-**Observação:** a prévia editável e a confirmação são a tela de pendentes
-que já existe. O que falta de verdade é ler o arquivo e mapear as
-colunas — o resto desemboca em algo pronto.
-
-### 5. Áudio — provavelmente já está pronto (item 7)
-
-`localeId: 'pt_BR'` está em `add_transaction_screen.dart:1063`, o parser
-foi reescrito, nenhum arquivo de áudio é salvo (o `speech_to_text`
-transcreve em streaming) e o resultado cai **no formulário**, que o
-cliente revisa e confirma com todos os campos editáveis — incluindo conta
-e cartão, desde `87bfc29`.
-
-O PRD pede "tela de confirmação obrigatória com todos os campos
-editáveis". O formulário preenchido é isso, com uma diferença: ele não
-diz ao cliente **o que o app entendeu e com que confiança**.
-
-**Trabalho mínimo:** mostrar a frase transcrita e marcar os campos que
-vieram do parser, para o cliente saber o que conferir. Meia hora, não um
-dia. E documentar que nenhum áudio é persistido.
-
-## Ordem e porquê
-
-1 primeiro porque é um bug que corrompe saldo. 2 depois porque fecha a
-recorrência, que já tem tela e teste. 3 em seguida porque a lógica já
-está pronta e testada — é só expor. 4 por último entre os grandes, porque
-é o único que começa do zero. 5 em qualquer momento, é pequeno.
-
-## Pronto quando
-
-Critérios 2, 3, 4, 5, 7 e 8 do PRD passam. Hoje passam 2, 7 e 8
-(movimentação completa, parcelamento no banco, fatura sem duplicar). 3, 4
-e 5 dependem dos itens acima.
+- **Geração na abertura do app, não `pg_cron`.** Certa para um cliente.
+  Quando houver muitos, vira função agendada no Supabase; a consulta de
+  idempotência já serve aos dois casos.
+- **Limite do grátis conferido no cliente.** `csv_imports` registra, e a
+  tela respeita, mas nada no banco impede. Com um cliente, tudo bem; com
+  cobrança de verdade, vira política de RLS ou trigger.
+- **Categoria do CSV entra como "Outros".** Dá para adivinhar pela
+  descrição, reaproveitando o que o parser de SMS já faz. Não entrou
+  porque adivinhar errado em lote é pior do que não adivinhar.
 
 ## Fora do plano, ainda aberto
 
@@ -114,3 +76,8 @@ e 5 dependem dos itens acima.
   original: Ankit180898. Decisão do cliente.
 - `HomeController` sobrescreve o saldo derivado — bug aberto por escolha.
 - Proteção contra senha vazada desligada no Supabase (chave no painel).
+- Cinco funções `SECURITY DEFINER` chamáveis por qualquer usuário
+  autenticado. Elas sustentam as políticas de RLS e precisam ser
+  `definer`, mas `is_my_client` e `owns_or_advises` respondem sobre
+  qualquer uuid que lhes passem. Com um cliente não expõe nada; vale
+  revogar o `EXECUTE` antes de haver muitos.
