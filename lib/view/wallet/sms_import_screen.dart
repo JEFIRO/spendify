@@ -11,6 +11,8 @@ import 'package:spendify/services/sms_parser_service.dart';
 import 'package:spendify/utils/utils.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/config/formatters.dart';
+import 'package:spendify/data/repositories/finance_repository.dart';
+import 'package:spendify/model/finance_models.dart';
 
 class SmsImportScreen extends StatefulWidget {
   const SmsImportScreen({super.key});
@@ -24,10 +26,29 @@ class _SmsImportScreenState extends State<SmsImportScreen> {
   final _txCtrl = Get.find<TransactionController>();
   bool _importing = false;
 
+  // Em qual conta o que veio do SMS caiu. Sem isso a movimentação entra sem
+  // sair de lugar nenhum e o saldo para de bater — era o bug desta tela.
+  List<AccountModel> _contas = [];
+  String? _contaId;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _smsCtrl.scanSms());
+    _carregarContas();
+  }
+
+  Future<void> _carregarContas() async {
+    try {
+      final contas = await FinanceRepository().accountsWithBalance();
+      if (!mounted) return;
+      setState(() {
+        _contas = contas;
+        _contaId = contas.isEmpty ? null : contas.first.id;
+      });
+    } catch (e) {
+      debugPrint('SmsImportScreen: falha ao carregar contas — $e');
+    }
   }
 
 Future<void> _importSelected() async {
@@ -76,7 +97,13 @@ Future<void> _importSelected() async {
       return;
     }
 
-    // Batch insert — one network call instead of N
+    // Entra como PENDENTE, nunca confirmada.
+    //
+    // O PRD exige que o cliente confirme o que o app adivinhou antes de
+    // valer, e isto aqui é adivinhação: o parser leu um SMS do banco. Antes
+    // estas linhas entravam confirmadas e sem account_id — contavam no mês
+    // sem sair de conta nenhuma, o mesmo lançamento solto corrigido na
+    // despesa manual. Quem decide agora é a tela "A confirmar".
     final rows = toInsert.map((tx) => {
       'user_id': currentUser.id,
       'amount': tx.amount,
@@ -84,6 +111,10 @@ Future<void> _importSelected() async {
       'type': tx.type,
       'category': tx.category,
       'date': tx.date.toIso8601String().split('T')[0],
+      'account_id': _contaId,
+      'payment_method': _contaId == null ? null : 'debit',
+      'source': 'sms',
+      'confirmation_status': 'pending',
     }).toList();
 
     await supabaseC.from('transactions').insert(rows);
@@ -100,8 +131,11 @@ Future<void> _importSelected() async {
 
     final count = toInsert.length;
     Get.snackbar(
-      'Importado',
-      '$count transaction${count == 1 ? '' : 's'} added successfully.',
+      'Esperando você',
+      count == 1
+          ? '1 movimentação foi para "A confirmar". Nada entrou no saldo ainda.'
+          : '$count movimentações foram para "A confirmar". Nada entrou no '
+              'saldo ainda.',
       snackPosition: SnackPosition.BOTTOM,
       backgroundColor: AppColor.income,
       colorText: Colors.white,
@@ -322,7 +356,42 @@ Future<void> _importSelected() async {
                 }
                 return Padding(
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-                  child: GestureDetector(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_contas.isNotEmpty)
+                        DropdownButtonFormField<String>(
+                          initialValue: _contaId,
+                          decoration: const InputDecoration(
+                            labelText: 'Caiu em qual conta',
+                            isDense: true,
+                          ),
+                          items: _contas
+                              .map((a) => DropdownMenuItem(
+                                    value: a.id,
+                                    child: Text(a.name),
+                                  ))
+                              .toList(),
+                          onChanged: (v) => setState(() => _contaId = v),
+                        ),
+                      const SizedBox(height: 8),
+                      Text(
+                        _contas.isEmpty
+                            ? 'Sem conta cadastrada, isto vai para "A confirmar" '
+                                'esperando que você diga de onde saiu.'
+                            : 'Nada entra no saldo agora: vai para "A confirmar" '
+                                'para você conferir antes de valer.',
+                        style: TextStyle(
+                            fontSize: 12,
+                            height: 1.4,
+                            color: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.color
+                                ?.withValues(alpha: 0.7)),
+                      ),
+                      const SizedBox(height: 12),
+                      GestureDetector(
                     onTap: (count == 0 || _importing) ? null : _importSelected,
                     child: AnimatedOpacity(
                       duration: const Duration(milliseconds: 180),
@@ -345,7 +414,7 @@ Future<void> _importSelected() async {
                               : Text(
                                   count == 0
                                       ? 'Selecione o que importar'
-                                      : 'Import $count transaction${count == 1 ? '' : 's'}',
+                                      : 'Enviar $count para conferir',
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 15,
@@ -355,6 +424,8 @@ Future<void> _importSelected() async {
                         ),
                       ),
                     ),
+                  ),
+                    ],
                   ),
                 );
               }),
