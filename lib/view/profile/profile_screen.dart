@@ -8,6 +8,7 @@ import 'package:spendify/routes/app_pages.dart';
 import 'package:spendify/view/finance/accounts_screen.dart';
 import 'package:spendify/view/finance/cards_screen.dart';
 import 'package:spendify/view/finance/debts_screen.dart';
+import 'package:spendify/view/finance/pending_screen.dart';
 import 'package:spendify/view/finance/recurrences_screen.dart';
 import 'package:spendify/view/profile/edit_profile_screen.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
@@ -111,6 +112,42 @@ class ProfileScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
               child: Text('Minhas finanças', style: TextStyle(color: textMuted, fontSize: 12, fontWeight: FontWeight.w500)),
             ),
+
+            Obx(() {
+              final pend = pendingController();
+              final n = pend.quantidade;
+              return _SettingRow(
+                icon: PhosphorIconsLight.clockCountdown,
+                label: 'A confirmar',
+                subtitle: n == 0
+                    ? 'Nada esperando'
+                    : 'Não entrou no saldo ainda',
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (n > 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: AppColor.warning,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text('$n',
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700)),
+                      ),
+                    const SizedBox(width: 8),
+                    PhosphorIcon(PhosphorIconsLight.caretRight, size: 18, color: textMuted),
+                  ],
+                ),
+                textPrimary: textPrimary,
+                textMuted: textMuted,
+                divColor: divColor,
+                onTap: () => Get.to(() => const PendingScreen()),
+              );
+            }),
 
             _SettingRow(
               icon: PhosphorIconsLight.bank,

@@ -96,6 +96,36 @@ class TransactionRepository {
       .update({'confirmation_status': 'confirmed', 'updated_at': _now()})
       .eq('id', id);
 
+  /// Ajusta uma movimentação antes de confirmá-la. O PRD pede confirmação
+  /// **e ajuste** por ocorrência: a recorrência traz o valor do mês passado,
+  /// o áudio e o SMS trazem o que o parser entendeu, e nada disso é
+  /// necessariamente o que aconteceu.
+  Future<void> adjust({
+    required String id,
+    double? amount,
+    String? description,
+    String? category,
+    DateTime? date,
+    String? accountId,
+    String? cardId,
+  }) async {
+    final campos = <String, dynamic>{'updated_at': _now()};
+    if (amount != null) campos['amount'] = amount;
+    if (description != null) campos['description'] = description;
+    if (category != null) campos['category'] = category;
+    if (date != null) campos['date'] = _ymd(date);
+    if (accountId != null) {
+      campos['account_id'] = accountId;
+      // Conta e cartão são excludentes: quem paga é um ou outro.
+      campos['card_id'] = null;
+    }
+    if (cardId != null) {
+      campos['card_id'] = cardId;
+      campos['account_id'] = null;
+    }
+    await supabaseC.from('transactions').update(campos).eq('id', id);
+  }
+
   Future<void> delete(String id) =>
       supabaseC.from('transactions').delete().eq('id', id);
 
