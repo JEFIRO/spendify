@@ -1,0 +1,168 @@
+// Fonte única de verdade do mês selecionado.
+//
+// O cabeçalho só lê e escreve `mesSelecionado` aqui; o gráfico, o resumo e a
+// lista de transações leem o mesmo controlador. Trocar o mês num lugar só é
+// impossível por construção: quem muda o mês chama `irPara`, e todo mundo
+// reage ao mesmo `Rx`.
+//
+// GetX porque é o que o projeto inteiro já usa (controller por feature).
+
+import 'package:get/get.dart';
+import 'package:spendify/data/monthly_source.dart';
+import 'package:fl_chart/fl_chart.dart';
+import 'package:spendify/model/monthly/daily_spots.dart';
+import 'package:spendify/data/repositories/monthly_ledger_repository.dart';
+import 'package:spendify/model/monthly/monthly_transaction.dart';
+
+/// Um ponto da linha de saldo: a transação e o saldo logo depois dela.
+class SelectedMonthController extends GetxController {
+  /// Sem fonte explicita, usa o ledger real. A entrada de demonstracao
+  /// injeta o mock.
+  SelectedMonthController({MonthlySource? fonte})
+      : _fonte = fonte ?? MonthlyLedgerRepository();
+
+  final MonthlySource _fonte;
+
+  // ── Estado ───────────────────────────────────────────────────────────────
+
+  final Rx<DateTime> mesSelecionado = DateTime(
+    DateTime.now().year,
+    DateTime.now().month,
+  ).obs;
+
+  final RxBool carregando = false.obs;
+  final RxList<Transaction> transacoes = <Transaction>[].obs;
+  final RxList<PontoDoEixo> pontos = <PontoDoEixo>[].obs;
+
+  /// O trecho tracejado do futuro, quando há lançamento previsto. Vazio
+  /// quando não há nada prometido.
+  final RxList<FlSpot> pontosPrevistos = <FlSpot>[].obs;
+
+  final RxDouble saldoInicial = 0.0.obs;
+  final RxDouble saldoFinal = 0.0.obs;
+  final RxDouble previsto = 0.0.obs;
+
+  /// Totais do mês para o bloco de resumo da home.
+  final RxDouble receitasDoMes = 0.0.obs;
+  final RxDouble despesasDoMes = 0.0.obs;
+
+  /// Dia destacado por um toque no gráfico. A lista rola até ele e o
+  /// pinta por alguns instantes.
+  final RxnString destacada = RxnString();
+
+  /// Cresce a cada carga. O AnimatedSwitcher usa como chave para animar a
+  /// troca de mês mesmo quando os números coincidem.
+  final RxInt geracao = 0.obs;
+
+  // ── Limites de navegação ─────────────────────────────────────────────────
+
+  DateTime get primeiroMes => _fonte.primeiroMes;
+  DateTime get ultimoMes => _fonte.ultimoMes;
+
+  bool get podeVoltar => mesSelecionado.value.isAfter(primeiroMes);
+  bool get podeAvancar => mesSelecionado.value.isBefore(ultimoMes);
+
+  // ── Ciclo de vida ────────────────────────────────────────────────────────
+
+  @override
+  void onInit() {
+    super.onInit();
+    carregar();
+  }
+
+  // ── Ações ────────────────────────────────────────────────────────────────
+
+  void voltarUmMes() {
+    if (!podeVoltar) return;
+    irPara(DateTime(mesSelecionado.value.year, mesSelecionado.value.month - 1));
+  }
+
+  void avancarUmMes() {
+    if (!podeAvancar) return;
+    irPara(DateTime(mesSelecionado.value.year, mesSelecionado.value.month + 1));
+  }
+
+  /// Único caminho para trocar de mês. Normaliza para o primeiro dia e
+  /// respeita os limites.
+  void irPara(DateTime mes) {
+    var alvo = DateTime(mes.year, mes.month);
+    if (alvo.isBefore(primeiroMes)) alvo = primeiroMes;
+    if (alvo.isAfter(ultimoMes)) alvo = ultimoMes;
+    if (alvo == mesSelecionado.value) return;
+    mesSelecionado.value = alvo;
+    destacada.value = null;
+    carregar();
+  }
+
+  void destacar(String? id) => destacada.value = id;
+
+  // ── Carga e cálculo ──────────────────────────────────────────────────────
+
+  Future<void> carregar() async {
+    carregando.value = true;
+    final mes = mesSelecionado.value;
+
+    final carregado = await _fonte.carregar(mes);
+
+    // Guarda contra respostas fora de ordem: se o usuário trocou de mês
+    // enquanto esta carga estava no ar, o resultado é descartado.
+    if (mes != mesSelecionado.value) return;
+
+    final lista = carregado.transacoes.toList()
+      ..sort((a, b) => a.data.compareTo(b.data));
+    final inicial = carregado.saldoInicial;
+
+    // Linha do gráfico: um ponto por dia com movimentação, somando o dia.
+    // A regra mora numa função pura, testada em test/daily_spots_test.dart.
+    // A curva toca só nas datas marcadas no eixo. `hoje` entra explícito
+    // para a regra ficar testável.
+    final agora = DateTime.now();
+    final novosPontos = buildPoints(lista, inicial, mes, agora);
+    final novosPrevistos = buildPrevistoSpots(lista, inicial, mes, agora);
+
+    // Saldo final = saldo do último ponto desenhado. Mês sem movimentação
+    // nenhuma fecha com o que abriu.
+    final corrente =
+        novosPontos.isEmpty ? inicial : novosPontos.last.saldo;
+
+    // Previsto = saldo final + o que ainda vai mexer em conta neste mês.
+    final somaPendentes = lista
+        .where((t) => t.pendente && t.afetaSaldoDeConta)
+        .fold<double>(0, (acc, t) => acc + t.valor);
+
+    // Receitas e despesas do mês, para o bloco de resumo da home. Transferência
+    // fica de fora dos dois: ela só move dinheiro de lugar.
+    final entradas = lista
+        .where((t) => !t.pendente && t.valor > 0 && !t.ehTransferencia)
+        .fold<double>(0, (acc, t) => acc + t.valor);
+    final saidas = lista
+        .where((t) => !t.pendente && t.valor < 0 && !t.ehTransferencia)
+        .fold<double>(0, (acc, t) => acc + t.valor.abs());
+
+    transacoes.assignAll(lista);
+    pontos.assignAll(novosPontos);
+    pontosPrevistos.assignAll(novosPrevistos);
+    saldoInicial.value = inicial;
+    saldoFinal.value = corrente;
+    previsto.value = corrente + somaPendentes;
+    receitasDoMes.value = entradas;
+    despesasDoMes.value = saidas;
+    geracao.value++;
+    carregando.value = false;
+  }
+
+  /// Transações agrupadas por dia, do mais recente para o mais antigo, com as
+  /// de cada dia também em ordem decrescente de horário.
+  List<MapEntry<DateTime, List<Transaction>>> get porDia {
+    final mapa = <DateTime, List<Transaction>>{};
+    for (final t in transacoes) {
+      final dia = DateTime(t.data.year, t.data.month, t.data.day);
+      mapa.putIfAbsent(dia, () => []).add(t);
+    }
+    final chaves = mapa.keys.toList()..sort((a, b) => b.compareTo(a));
+    return [
+      for (final d in chaves)
+        MapEntry(d, mapa[d]!..sort((a, b) => b.data.compareTo(a.data))),
+    ];
+  }
+}

@@ -13,6 +13,7 @@ abstract class Routes {
   static const ONBOARDING = _Paths.ONBOARDING;
   static const DIAGNOSIS = _Paths.DIAGNOSIS;
   static const SUPPORT = _Paths.SUPPORT;
+  static const MONTHLY = _Paths.MONTHLY;
 }
 
 abstract class _Paths {
@@ -24,4 +25,5 @@ abstract class _Paths {
   static const ONBOARDING = '/onboarding';
   static const DIAGNOSIS = '/diagnosis';
   static const SUPPORT = '/support';
+  static const MONTHLY = '/monthly';
 }

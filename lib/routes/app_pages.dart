@@ -8,6 +8,7 @@ import 'package:spendify/view/diagnosis/diagnosis_screen.dart';
 import 'package:spendify/view/onboarding/onboarding_screen.dart';
 import 'package:spendify/view/profile/profile_screen.dart';
 import 'package:spendify/view/profile/support_screen.dart';
+import 'package:spendify/view/monthly/monthly_screen.dart';
 part 'app_routes.dart';
 
 class AppPages {
@@ -52,6 +53,11 @@ class AppPages {
     GetPage(
       name: _Paths.SUPPORT,
       page: () => const SupportScreen(),
+      transition: Transition.fadeIn,
+    ),
+    GetPage(
+      name: _Paths.MONTHLY,
+      page: () => const MonthlyScreen(),
       transition: Transition.fadeIn,
     ),
   ];

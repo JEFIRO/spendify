@@ -41,6 +41,7 @@ dependencies:
   google_sign_in: ^6.2.2
   http: ^1.2.1
   intl: ^0.20.2
+  fl_chart: ^0.69.2
   uuid: ^4.5.1
   flutter_localizations:
     sdk: flutter

@@ -4,30 +4,71 @@ import 'package:get/get.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:showcaseview/showcaseview.dart';
 import 'package:spendify/config/app_color.dart';
+import 'package:spendify/config/app_theme.dart';
 import 'package:spendify/controller/home_controller/home_controller.dart';
+import 'package:spendify/controller/monthly/selected_month_controller.dart';
+import 'package:spendify/view/monthly/monthly_summary_header.dart';
+import 'package:spendify/view/monthly/monthly_tokens.dart';
+import 'package:spendify/view/monthly/monthly_transaction_list.dart';
 import 'package:spendify/controller/goals_controller/goals_controller.dart';
 import 'package:spendify/controller/savings_controller/savings_controller.dart';
 import 'package:spendify/controller/wallet_controller/wallet_controller.dart';
 import 'package:spendify/controller/walkthrough_controller.dart';
 import 'package:spendify/model/savings_goal_model.dart';
 import 'package:spendify/services/insights_service.dart';
-import 'package:spendify/view/home/components/transaction_list.dart';
 import 'package:spendify/view/wallet/add_transaction_screen.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:spendify/view/wallet/sms_import_screen.dart';
 import 'package:spendify/config/formatters.dart';
 import 'package:spendify/config/feature_flags.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final ctrl = Get.isRegistered<HomeController>()
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  late final HomeController ctrl;
+  late final SelectedMonthController mes;
+
+  /// Uma chave por transação, para o toque num ponto do gráfico rolar até a
+  /// linha correspondente da lista.
+  final Map<String, GlobalKey> _chaves = {};
+
+  @override
+  void initState() {
+    super.initState();
+    ctrl = Get.isRegistered<HomeController>()
         ? Get.find<HomeController>()
         : Get.put(HomeController());
-    if (!Get.isRegistered<TransactionController>())
+    if (!Get.isRegistered<TransactionController>()) {
       Get.put(TransactionController());
+    }
+    // Registrado aqui, antes do primeiro build: o cabeçalho faz Get.find no
+    // próprio build dele.
+    mes = Get.isRegistered<SelectedMonthController>()
+        ? Get.find<SelectedMonthController>()
+        : Get.put(SelectedMonthController(), permanent: true);
+  }
+
+  GlobalKey _chaveDe(String id) => _chaves.putIfAbsent(id, () => GlobalKey());
+
+  Future<void> _irAte(String id) async {
+    await WidgetsBinding.instance.endOfFrame;
+    final ctx = _chaves[id]?.currentContext;
+    if (ctx == null || !ctx.mounted) return;
+    await Scrollable.ensureVisible(
+      ctx,
+      alignment: 0.25,
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
@@ -35,18 +76,168 @@ class HomeScreen extends StatelessWidget {
       statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
     ));
 
+    final fundo = isDark ? AppColor.darkBg : AppColor.lightBg;
+
     return Scaffold(
-      backgroundColor: isDark ? AppColor.darkBg : Colors.white,
+      backgroundColor: fundo,
       body: CustomScrollView(
-        physics: const BouncingScrollPhysics(),
-        slivers: [
-          SliverToBoxAdapter(child: _Header(isDark: isDark, ctrl: ctrl)),
-          SliverToBoxAdapter(child: _MonthSummary(isDark: isDark, ctrl: ctrl)),
-          SliverToBoxAdapter(child: _InsightsStrip(isDark: isDark, ctrl: ctrl)),
-          SliverToBoxAdapter(child: _BudgetAlertsBanner(isDark: isDark)),
-          SliverToBoxAdapter(child: _UrgentGoalsBanner(isDark: isDark)),
-          const SliverToBoxAdapter(child: TransactionsContent(0)),
-          const SliverToBoxAdapter(child: SizedBox(height: 120)),
+              physics: const BouncingScrollPhysics(),
+              slivers: [
+                // ── App bar do mês ─────────────────────────────────────────
+                // A barra com ‹ Dezembro › é a app bar desta tela: fica. O
+                // corpo (valores e gráfico) encolhe e desaparece conforme o
+                // usuário rola, devolvendo a altura para a lista.
+                _AppBarDoMes(
+                  ctrl: mes,
+                  fundo: fundo,
+                  onTocarPonto: _irAte,
+                  valoresVisiveis: ctrl.isAmountVisible,
+                ),
+
+                // Saudação, saldo consolidado e o botão de ocultar valores —
+                // tudo isto já existia e continua existindo.
+                SliverToBoxAdapter(child: _Header(isDark: isDark, ctrl: ctrl)),
+
+                // Do mês selecionado
+                SliverToBoxAdapter(
+                  child: _MonthSummary(isDark: isDark, ctrl: ctrl, mes: mes),
+                ),
+
+                // Do agora — não seguem o mês do cabeçalho
+                SliverToBoxAdapter(
+                  child: _SeparadorDoAgora(isDark: isDark),
+                ),
+                SliverToBoxAdapter(
+                  child: _InsightsStrip(isDark: isDark, ctrl: ctrl),
+                ),
+                SliverToBoxAdapter(child: _BudgetAlertsBanner(isDark: isDark)),
+                SliverToBoxAdapter(child: _UrgentGoalsBanner(isDark: isDark)),
+
+                // De volta ao mês selecionado: os lançamentos
+                Obx(() {
+                  if (mes.carregando.value && mes.transacoes.isEmpty) {
+                    return const SliverToBoxAdapter(child: ListaCarregando());
+                  }
+                  if (mes.transacoes.isEmpty) {
+                    return SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 48),
+                        child: ListaVazia(mes: mes.mesSelecionado.value),
+                      ),
+                    );
+                  }
+                  return SliverList.list(
+                    children:
+                        gruposDeTransacoes(ctrl: mes, chaveDe: _chaveDe),
+                  );
+                }),
+
+                const SliverToBoxAdapter(child: SizedBox(height: 120)),
+              ],
+      ),
+    );
+  }
+}
+
+/// App bar desta tela. A barra do mês fica fixa no topo; os valores e o
+/// gráfico encolhem e somem conforme a rolagem desce.
+///
+/// Não uso FlexibleSpaceBar: ela faz paralaxe com o fundo, e aqui o que se
+/// quer é o corpo perder altura ancorado no topo, sem escorregar. O
+/// LayoutBuilder entrega a altura corrente da app bar e o resto é regra de
+/// três entre a altura recolhida e a expandida.
+class _AppBarDoMes extends StatelessWidget {
+  final SelectedMonthController ctrl;
+  final Color fundo;
+  final ValueChanged<String>? onTocarPonto;
+  final RxBool? valoresVisiveis;
+
+  const _AppBarDoMes({
+    required this.ctrl,
+    required this.fundo,
+    this.onTocarPonto,
+    this.valoresVisiveis,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final recuoDoTopo = MediaQuery.of(context).padding.top;
+    final recolhida = recuoDoTopo + MonthlyTokens.alturaBarra;
+    final expandida = recolhida + MonthlySummaryBody.altura;
+
+    return SliverAppBar(
+      pinned: true,
+      automaticallyImplyLeading: false,
+      backgroundColor: fundo,
+      surfaceTintColor: Colors.transparent,
+      shadowColor: Colors.transparent,
+      elevation: 0,
+      toolbarHeight: MonthlyTokens.alturaBarra,
+      expandedHeight: expandida - recuoDoTopo,
+      flexibleSpace: LayoutBuilder(
+        builder: (context, limites) {
+          // 1 = totalmente aberta, 0 = recolhida na barra do mês.
+          final abertura = ((limites.maxHeight - recolhida) /
+                  (expandida - recolhida))
+              .clamp(0.0, 1.0);
+
+          return Container(
+            color: fundo,
+            child: Column(
+              children: [
+                SizedBox(height: recuoDoTopo),
+                MonthlyTopBar(ctrl: ctrl),
+                Expanded(
+                  // ClipRect + OverflowBox: o corpo mantém a altura natural e
+                  // fica ancorado no topo enquanto a janela diminui, em vez de
+                  // ser espremido e deformar o gráfico.
+                  child: ClipRect(
+                    child: OverflowBox(
+                      alignment: Alignment.topCenter,
+                      minHeight: 0,
+                      maxHeight: MonthlySummaryBody.altura,
+                      child: Opacity(
+                        // Some mais depressa do que encolhe, para não ficar
+                        // uma faixa de gráfico cortada pendurada na barra.
+                        opacity: (abertura * 1.6).clamp(0.0, 1.0),
+                        child: MonthlySummaryBody(
+                          ctrl: ctrl,
+                          onTocarPonto: onTocarPonto,
+                          valoresVisiveis: valoresVisiveis,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Divide o que é do mês escolhido do que é do agora. Sem esta linha, insights
+/// e alertas pareceriam filtrados pelo mês do cabeçalho — e não são: alerta de
+/// orçamento e prazo de meta falam do presente, não de dezembro passado.
+class _SeparadorDoAgora extends StatelessWidget {
+  final bool isDark;
+  const _SeparadorDoAgora({required this.isDark});
+
+  @override
+  Widget build(BuildContext context) {
+    final cor = isDark ? AppColor.textSecondary : AppColor.lightTextSecondary;
+    final linha = isDark ? AppColor.darkBorder : AppColor.lightBorder;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 28, 20, 4),
+      child: Row(
+        children: [
+          Text('AGORA',
+              style: AppTypography.label(cor)),
+          const SizedBox(width: 12),
+          Expanded(child: Container(height: 1, color: linha)),
         ],
       ),
     );
@@ -74,7 +265,11 @@ class _Header extends StatelessWidget {
             ? 'Boa tarde'
             : 'Boa noite';
 
+    // top: false — este bloco nao esta mais no topo da tela. O cabecalho do
+    // mes ja consumiu o recuo da barra de status; reaplicar aqui abria um vao
+    // morto entre o grafico e a saudacao.
     return SafeArea(
+      top: false,
       bottom: false,
       child: Obx(() {
         final name = ctrl.userName.value;
@@ -84,7 +279,28 @@ class _Header extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Padding(
+            Showcase(
+              key: Get.find<WalkthroughController>().balanceKey,
+              title: 'O mês manda na tela',
+              description:
+                  'Saldo, gráfico e lançamentos seguem o mês escolhido lá em '
+                  'cima. Toque no olho para ocultar os valores.',
+              tooltipBackgroundColor: AppColor.primary,
+              textColor: Colors.white,
+              titleTextStyle: const TextStyle(
+                color: Colors.white,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+              ),
+              descTextStyle: TextStyle(
+                color: Colors.white.withValues(alpha: 0.85),
+                fontSize: 13,
+                height: 1.5,
+              ),
+              targetShapeBorder: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
               child: Row(
                 children: [
@@ -157,174 +373,47 @@ class _Header extends StatelessWidget {
                 ],
               ),
             ),
-            Showcase(
-              key: Get.find<WalkthroughController>().balanceKey,
-              title: 'Visão geral das suas finanças',
-              description:
-                  'Veja saldo, receitas e despesas de uma vez. Toque no olho para ocultar os valores.',
-              tooltipBackgroundColor: AppColor.primary,
-              textColor: Colors.white,
-              titleTextStyle: const TextStyle(
-                color: Colors.white,
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-              ),
-              descTextStyle: TextStyle(
-                color: Colors.white.withValues(alpha: 0.85),
-                fontSize: 13,
-                height: 1.5,
-              ),
-              targetShapeBorder: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 28, 20, 0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Saldo total',
-                        style: TextStyle(color: textMuted, fontSize: 12)),
-                    const SizedBox(height: 6),
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 200),
-                      child: Text(
-                        key: ValueKey(visible),
-                        visible
-                            ? '${ctrl.currencySymbol.value}${Fmt.flexible(ctrl.totalBalance.value)}'
-                            : '${ctrl.currencySymbol.value}  ••••••',
-                        style: TextStyle(
-                          color: textPrimary,
-                          fontSize: 42,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -2.0,
-                          height: 1.0,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-              child: Row(
-                children: [
-                  _StatPill(
-                    label: 'Receitas',
-                    value: visible
-                        ? '${ctrl.currencySymbol.value}${_compact(ctrl.totalIncome.value)}'
-                        : '•••',
-                    color: AppColor.income,
-                    isDark: isDark,
-                  ),
-                  const SizedBox(width: 10),
-                  _StatPill(
-                    label: 'Despesas',
-                    value: visible
-                        ? '${ctrl.currencySymbol.value}${_compact(ctrl.totalExpense.value)}'
-                        : '•••',
-                    color: AppColor.expense,
-                    isDark: isDark,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
             Divider(height: 1, color: divColor),
           ],
         );
       }),
     );
   }
-
-  String _compact(double v) {
-    if (v >= 100000) return '${(v / 100000).toStringAsFixed(1)}L';
-    if (v >= 1000) return '${(v / 1000).toStringAsFixed(1)}K';
-    return Fmt.integer(v);
-  }
 }
-
-class _StatPill extends StatelessWidget {
-  final String label;
-  final String value;
-  final Color color;
-  final bool isDark;
-
-  const _StatPill({
-    required this.label,
-    required this.value,
-    required this.color,
-    required this.isDark,
-  });
-
-  @override
-  Widget build(BuildContext context) => Expanded(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.06),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label,
-                  style: TextStyle(
-                    color: color.withValues(alpha: 0.65),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                  )),
-              const SizedBox(height: 4),
-              Text(value,
-                  style: TextStyle(
-                    color: color,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.5,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  )),
-            ],
-          ),
-        ),
-      );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Month summary
-// ─────────────────────────────────────────────────────────────────────────────
 
 class _MonthSummary extends StatelessWidget {
   final bool isDark;
   final HomeController ctrl;
-  const _MonthSummary({required this.isDark, required this.ctrl});
+  final SelectedMonthController mes;
+  const _MonthSummary({
+    required this.isDark,
+    required this.ctrl,
+    required this.mes,
+  });
 
   @override
   Widget build(BuildContext context) {
     final textPrimary = isDark ? AppColor.textPrimary : const Color(0xFF09090B);
     final textMuted = isDark ? AppColor.textSecondary : const Color(0xFF71717A);
     final divColor = isDark ? AppColor.darkBorder : const Color(0xFFF4F4F5);
-    final monthName = Fmt.monthName(DateTime.now());
-
     return Obx(() {
-      if (ctrl.isOverviewLoading.value && ctrl.allTransactions.isEmpty) {
+      if (mes.carregando.value && mes.transacoes.isEmpty) {
         return _MonthSummaryShimmer(isDark: isDark);
       }
-      final now = DateTime.now();
-      final monthStart = DateTime(now.year, now.month, 1);
-      final thisMonthTx = ctrl.allTransactions.where((t) {
-        try {
-          return !DateTime.parse(t['date']).isBefore(monthStart);
-        } catch (_) {
-          return false;
-        }
-      }).toList();
 
-      final monthSpent = thisMonthTx
-          .where((t) => t['type'] == 'expense')
-          .fold(0.0, (s, t) => s + (t['amount'] as num).toDouble());
-      final monthIncome = thisMonthTx
-          .where((t) => t['type'] == 'income')
-          .fold(0.0, (s, t) => s + (t['amount'] as num).toDouble());
+      // Os numeros vem do mes selecionado no cabecalho, nao de DateTime.now().
+      // Era o unico jeito de a tela inteira falar do mesmo mes.
+      final visivel = ctrl.isAmountVisible.value;
+      String dinheiro(double v) => visivel
+          ? '${ctrl.currencySymbol.value}${Fmt.integer(v)}'
+          : '${ctrl.currencySymbol.value} •••';
+
+      final monthName = Fmt.monthName(mes.mesSelecionado.value);
+      final txCount = mes.transacoes.length;
+      final monthSpent = mes.despesasDoMes.value;
+      final monthIncome = mes.receitasDoMes.value;
       final saved = monthIncome - monthSpent;
       
       return Column(
@@ -334,7 +423,7 @@ class _MonthSummary extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
             child: Row(
               children: [
-                Text('$monthName overview',
+                Text('Resumo de $monthName',
                     style: TextStyle(
                         color: textPrimary,
                         fontSize: 14,
@@ -348,7 +437,7 @@ class _MonthSummary extends StatelessWidget {
                     borderRadius: BorderRadius.circular(100),
                   ),
                   child: Text(
-                    '${thisMonthTx.length} txns',
+                    txCount == 1 ? '1 lançamento' : '$txCount lançamentos',
                     style: TextStyle(color: textMuted, fontSize: 11),
                   ),
                 ),
@@ -363,24 +452,21 @@ class _MonthSummary extends StatelessWidget {
                 _MiniStat(
                   icon: PhosphorIconsLight.arrowUp,
                   label: 'Recebido',
-                  value:
-                      '${ctrl.currencySymbol.value}${Fmt.integer(monthIncome)}',
+                  value: dinheiro(monthIncome),
                   color: AppColor.income,
                   isDark: isDark,
                 ),
                 _MiniStat(
                   icon: PhosphorIconsLight.arrowDown,
                   label: 'Gasto',
-                  value:
-                      '${ctrl.currencySymbol.value}${Fmt.integer(monthSpent)}',
+                  value: dinheiro(monthSpent),
                   color: AppColor.expense,
                   isDark: isDark,
                 ),
                 _MiniStat(
                   icon: PhosphorIconsLight.piggyBank,
                   label: saved >= 0 ? 'Guardado' : 'Acima',
-                  value:
-                      '${ctrl.currencySymbol.value}${Fmt.integer(saved.abs())}',
+                  value: dinheiro(saved.abs()),
                   color: saved >= 0 ? AppColor.income : AppColor.expense,
                   isDark: isDark,
                 ),
@@ -397,6 +483,7 @@ class _MonthSummary extends StatelessWidget {
                 budget: ctrl.monthlyBudget.value,
                 sym: ctrl.currencySymbol.value,
                 isDark: isDark,
+                oculto: !visivel,
               ),
             ),
           ],
@@ -560,12 +647,14 @@ class _BudgetBar extends StatelessWidget {
   final double budget;
   final String sym;
   final bool isDark;
+  final bool oculto;
 
   const _BudgetBar({
     required this.spent,
     required this.budget,
     required this.sym,
     required this.isDark,
+    this.oculto = false,
   });
 
   @override
@@ -601,9 +690,11 @@ class _BudgetBar extends StatelessWidget {
                       fontWeight: FontWeight.w500)),
               const Spacer(),
               Text(
-                isOver
-                    ? '$sym${Fmt.integer(spent - budget)} over'
-                    : '$sym${Fmt.integer(budget - spent)} left',
+                oculto
+                    ? (isOver ? 'acima do limite' : 'dentro do limite')
+                    : isOver
+                        ? '$sym${Fmt.integer(spent - budget)} acima'
+                        : 'restam $sym${Fmt.integer(budget - spent)}',
                 style: TextStyle(
                     color: barColor, fontSize: 12, fontWeight: FontWeight.w600),
               ),
@@ -623,10 +714,10 @@ class _BudgetBar extends StatelessWidget {
           const SizedBox(height: 6),
           Row(
             children: [
-              Text('$sym${Fmt.integer(spent)} spent',
+              Text(oculto ? '$sym ••• gastos' : '$sym${Fmt.integer(spent)} gastos',
                   style: TextStyle(color: textMuted, fontSize: 11)),
               const Spacer(),
-              Text('de $sym${Fmt.integer(budget)}',
+              Text(oculto ? 'de $sym •••' : 'de $sym${Fmt.integer(budget)}',
                   style: TextStyle(
                       color: textPrimary,
                       fontSize: 11,
