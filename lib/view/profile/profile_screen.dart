@@ -8,6 +8,7 @@ import 'package:spendify/routes/app_pages.dart';
 import 'package:spendify/view/finance/accounts_screen.dart';
 import 'package:spendify/view/finance/cards_screen.dart';
 import 'package:spendify/view/finance/debts_screen.dart';
+import 'package:spendify/view/finance/csv_import_screen.dart';
 import 'package:spendify/view/finance/pending_screen.dart';
 import 'package:spendify/view/finance/recurrences_screen.dart';
 import 'package:spendify/view/profile/edit_profile_screen.dart';
@@ -148,6 +149,18 @@ class ProfileScreen extends StatelessWidget {
                 onTap: () => Get.to(() => const PendingScreen()),
               );
             }),
+
+            _SettingRow(
+              icon: PhosphorIconsLight.fileCsv,
+              label: 'Importar planilha',
+              subtitle: 'Extrato do banco em CSV',
+              trailing: PhosphorIcon(PhosphorIconsLight.caretRight,
+                  size: 18, color: textMuted),
+              textPrimary: textPrimary,
+              textMuted: textMuted,
+              divColor: divColor,
+              onTap: () => Get.to(() => const CsvImportScreen()),
+            ),
 
             _SettingRow(
               icon: PhosphorIconsLight.bank,

@@ -1,0 +1,213 @@
+import 'dart:convert';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
+import 'package:get/get.dart';
+import 'package:spendify/data/repositories/finance_repository.dart';
+import 'package:spendify/main.dart';
+import 'package:spendify/model/finance_models.dart';
+import 'package:spendify/services/csv_import_service.dart';
+import 'package:spendify/widgets/toast/custom_toast.dart';
+
+class CsvImportController extends GetxController {
+  final _fin = FinanceRepository();
+
+  final carregando = false.obs;
+  final importando = false.obs;
+
+  final nomeArquivo = RxnString();
+  final cabecalho = <String>[].obs;
+  final linhasBrutas = <List<String>>[].obs;
+  final mapa = const CsvMapa().obs;
+  final linhas = <CsvLinha>[].obs;
+
+  final contas = <AccountModel>[].obs;
+  final contaId = RxnString();
+
+  /// Quantas importações o cliente já fez neste mês.
+  final importacoesNoMes = 0.obs;
+
+  /// Hashes que já entraram antes, para não importar a mesma coisa duas vezes.
+  final _jaImportados = <String>{};
+
+  List<CsvLinha> get validas => linhas.where((l) => l.valida).toList();
+  List<CsvLinha> get invalidas => linhas.where((l) => !l.valida).toList();
+  List<CsvLinha> get novas =>
+      validas.where((l) => !_jaImportados.contains(l.hash)).toList();
+  int get repetidas => validas.length - novas.length;
+
+  /// No plano grátis é uma importação por mês (critério 5 do PRD).
+  bool get limiteAtingido => importacoesNoMes.value >= 1;
+
+  @override
+  void onInit() {
+    super.onInit();
+    carregar();
+  }
+
+  Future<void> carregar() async {
+    carregando.value = true;
+    try {
+      contas.value = await _fin.accountsWithBalance();
+      contaId.value = contas.isEmpty ? null : contas.first.id;
+
+      final uid = supabaseC.auth.currentUser?.id;
+      if (uid != null) {
+        final agora = DateTime.now();
+        final inicio = DateTime(agora.year, agora.month, 1);
+        final feitas = await supabaseC
+            .from('csv_imports')
+            .select('id')
+            .gte('imported_at', inicio.toIso8601String());
+        importacoesNoMes.value = feitas.length;
+
+        final hashes = await supabaseC
+            .from('sms_imported_hashes')
+            .select('sms_hash');
+        _jaImportados
+          ..clear()
+          ..addAll([
+            for (final h in hashes)
+              if (h['sms_hash'] != null) h['sms_hash'] as String,
+          ]);
+      }
+    } catch (e) {
+      debugPrint('CsvImportController.carregar: $e');
+    } finally {
+      carregando.value = false;
+    }
+  }
+
+  /// Escolhe a planilha e já interpreta o que der.
+  Future<void> escolherArquivo() async {
+    try {
+      final arquivo = await FilePicker.pickFile(
+        dialogTitle: 'Escolha o extrato',
+        type: FileType.custom,
+        allowedExtensions: ['csv', 'txt'],
+      );
+      if (arquivo == null) return;
+
+      final conteudo = _decodificar(await arquivo.readAsBytes());
+      nomeArquivo.value = arquivo.name;
+      final lidas = CsvImportService.ler(conteudo);
+      if (lidas.isEmpty) {
+        CustomToast.errorToast('Vazio', 'A planilha não tem linhas.');
+        return;
+      }
+
+      linhasBrutas.value = lidas;
+      cabecalho.value = lidas.first;
+      mapa.value = CsvImportService.sugerirColunas(lidas.first);
+      reinterpretar();
+
+      if (!mapa.value.completo) {
+        CustomToast.errorToast('Diga quais são as colunas',
+            'Não reconheci o cabeçalho desta planilha.');
+      }
+    } catch (e) {
+      debugPrint('CsvImportController.escolherArquivo: $e');
+      CustomToast.errorToast('Erro', 'Não consegui abrir a planilha.');
+    }
+  }
+
+  /// Extrato de banco brasileiro costuma vir em Latin-1, não em UTF-8.
+  /// Lido como UTF-8, "Alimentação" chega quebrado — ou não chega.
+  static String _decodificar(List<int> bytes) {
+    try {
+      return utf8.decode(bytes);
+    } on FormatException {
+      return latin1.decode(bytes);
+    }
+  }
+
+  void escolherColuna(String campo, int? indice) {
+    mapa.value = switch (campo) {
+      'data' => mapa.value.copyWith(data: indice),
+      'valor' => mapa.value.copyWith(valor: indice),
+      _ => mapa.value.copyWith(descricao: indice),
+    };
+    reinterpretar();
+  }
+
+  void reinterpretar() {
+    linhas.value =
+        CsvImportService.interpretar(linhasBrutas, mapa.value);
+  }
+
+  /// Grava tudo como **pendente**.
+  ///
+  /// A prévia editável que o PRD pede é a tela "A confirmar": lá cada linha
+  /// pode ser ajustada ou descartada antes de valer. Duplicar aquilo aqui
+  /// seria manter duas telas com a mesma regra, e a hora de errar é quando
+  /// as duas discordam.
+  Future<void> importar() async {
+    final uid = supabaseC.auth.currentUser?.id;
+    if (uid == null) return;
+
+    if (limiteAtingido) {
+      CustomToast.errorToast('Limite do plano grátis',
+          'Você já importou uma planilha este mês.');
+      return;
+    }
+
+    final aEnviar = novas;
+    if (aEnviar.isEmpty) {
+      CustomToast.errorToast('Nada novo', 'Tudo nesta planilha já entrou.');
+      return;
+    }
+
+    importando.value = true;
+    try {
+      final conta = contaId.value;
+      await supabaseC.from('transactions').insert([
+        for (final l in aEnviar)
+          {
+            'user_id': uid,
+            // O sinal do extrato diz o que é: negativo saiu, positivo entrou.
+            'amount': l.valor!.abs(),
+            'description': l.descricao,
+            'type': l.valor! < 0 ? 'expense' : 'income',
+            'category': 'Outros',
+            'date': l.data!.toIso8601String().split('T').first,
+            'account_id': conta,
+            'payment_method': conta == null ? null : 'debit',
+            'source': 'csv',
+            'confirmation_status': 'pending',
+          },
+      ]);
+
+      // Marca os hashes para a próxima importação não repetir.
+      await supabaseC.from('sms_imported_hashes').insert([
+        for (final l in aEnviar) {'user_id': uid, 'sms_hash': l.hash},
+      ]);
+
+      await supabaseC.from('csv_imports').insert({
+        'user_id': uid,
+        'file_name': nomeArquivo.value,
+        'row_count': aEnviar.length,
+      });
+
+      _jaImportados.addAll(aEnviar.map((l) => l.hash));
+      importacoesNoMes.value += 1;
+
+      CustomToast.successToast('Esperando você',
+          '${aEnviar.length} foram para "A confirmar". '
+          'Nada entrou no saldo ainda.');
+      limpar();
+    } catch (e) {
+      debugPrint('CsvImportController.importar: $e');
+      CustomToast.errorToast('Erro ao importar', e.toString());
+    } finally {
+      importando.value = false;
+    }
+  }
+
+  void limpar() {
+    nomeArquivo.value = null;
+    cabecalho.clear();
+    linhasBrutas.clear();
+    linhas.clear();
+    mapa.value = const CsvMapa();
+  }
+}
