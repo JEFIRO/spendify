@@ -105,7 +105,25 @@ class MonthlyTopBar extends StatelessWidget {
   final SelectedMonthController ctrl;
   final VoidCallback? onAbrirMenu;
 
-  const MonthlyTopBar({super.key, required this.ctrl, this.onAbrirMenu});
+  /// Envolve o botão de menu. A home usa para pendurar o Showcase do tour
+  /// nele; a tela de demonstração não passa nada e o botão fica cru.
+  final Widget Function(Widget botao)? decorarMenu;
+
+  const MonthlyTopBar({
+    super.key,
+    required this.ctrl,
+    this.onAbrirMenu,
+    this.decorarMenu,
+  });
+
+  Widget _menu() {
+    final botao = _BotaoDeIcone(
+      icone: Icons.menu,
+      rotulo: 'Abrir menu',
+      onTap: onAbrirMenu ?? () {},
+    );
+    return decorarMenu?.call(botao) ?? botao;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -113,11 +131,7 @@ class MonthlyTopBar extends StatelessWidget {
       height: MonthlyTokens.alturaBarra,
       child: Row(
         children: [
-          _BotaoDeIcone(
-            icone: Icons.menu,
-            rotulo: 'Abrir menu',
-            onTap: onAbrirMenu ?? () {},
-          ),
+          _menu(),
           Expanded(
             child: Obx(() {
               final mes = ctrl.mesSelecionado.value;
@@ -350,8 +364,7 @@ class _ColunaComPilula extends StatelessWidget {
       children: [
         Icon(icone, size: 16, color: pal.iconeApagado),
         const SizedBox(height: 4),
-        Text(rotulo,
-            style: MonthlyTokens.rotuloPequeno(pal.textoSecundario)),
+        Text(rotulo, style: MonthlyTokens.rotuloPequeno(pal.textoSecundario)),
         const SizedBox(height: 6),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -389,8 +402,7 @@ class _ColunaSaldoFinal extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pal = MonthlyPalette.of(context);
-    final cor =
-        valor < 0 ? pal.negativo : pal.textoPrimario;
+    final cor = valor < 0 ? pal.negativo : pal.textoPrimario;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -401,26 +413,27 @@ class _ColunaSaldoFinal extends StatelessWidget {
             style: MonthlyTokens.rotuloDestaque(pal.textoSecundario)),
         const SizedBox(height: 2),
         if (ocultar)
-          Text('R\$ ••••••', style: MonthlyTokens.valorGrande(pal.textoSecundario))
+          Text('R\$ ••••••',
+              style: MonthlyTokens.valorGrande(pal.textoSecundario))
         else
-        _ValorAnimado(
-          valor: valor,
-          construtor: (v) => FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 4, right: 2),
-                  child: Text('R\$', style: MonthlyTokens.simboloMoeda(cor)),
-                ),
-                Text(MonthlyFmt.semSimbolo(v),
-                    style: MonthlyTokens.valorGrande(cor)),
-              ],
+          _ValorAnimado(
+            valor: valor,
+            construtor: (v) => FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4, right: 2),
+                    child: Text('R\$', style: MonthlyTokens.simboloMoeda(cor)),
+                  ),
+                  Text(MonthlyFmt.semSimbolo(v),
+                      style: MonthlyTokens.valorGrande(cor)),
+                ],
+              ),
             ),
           ),
-        ),
       ],
     );
   }

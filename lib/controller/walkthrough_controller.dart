@@ -7,17 +7,24 @@ class WalkthroughController extends GetxController {
   final GlobalKey balanceKey = GlobalKey();
   final GlobalKey quickActionsKey = GlobalKey();
   final GlobalKey addBtnKey = GlobalKey();
+
+  /// O hambúrguer da home. Entrou no tour quando a barra inferior virou
+  /// gaveta: sem isto, ninguém descobre para onde foram Relatórios e Metas.
+  final GlobalKey menuKey = GlobalKey();
+
+  /// Ficaram sem alvo montado quando a barra inferior saiu. Continuam aqui
+  /// para não quebrar quem as referencia, mas fora da ordem do tour.
   final GlobalKey statsNavKey = GlobalKey();
   final GlobalKey goalsNavKey = GlobalKey();
 
   static const _prefKey = 'walkthrough_shown_v1';
 
+  /// Só alvos que estão de fato montados na tela inicial. Um alvo ausente
+  /// trava o showcase no meio, e `balanceKey` perdeu o card de saldo antigo.
   List<GlobalKey> get orderedKeys => [
-        balanceKey,
+        menuKey,
         quickActionsKey,
         addBtnKey,
-        statsNavKey,
-        goalsNavKey,
       ];
 
   Future<bool> shouldShow() async {

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -14,6 +15,7 @@ import 'package:spendify/controller/goals_controller/goals_controller.dart';
 import 'package:spendify/controller/savings_controller/savings_controller.dart';
 import 'package:spendify/controller/wallet_controller/wallet_controller.dart';
 import 'package:spendify/controller/walkthrough_controller.dart';
+import 'package:spendify/model/monthly/month_totals.dart';
 import 'package:spendify/model/savings_goal_model.dart';
 import 'package:spendify/services/insights_service.dart';
 import 'package:spendify/view/wallet/add_transaction_screen.dart';
@@ -21,6 +23,8 @@ import 'package:shimmer/shimmer.dart';
 import 'package:spendify/view/wallet/sms_import_screen.dart';
 import 'package:spendify/config/formatters.dart';
 import 'package:spendify/config/feature_flags.dart';
+import 'package:spendify/widgets/app_shell_keys.dart';
+import 'package:spendify/widgets/estica_no_overscroll.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -37,6 +41,14 @@ class _HomeScreenState extends State<HomeScreen> {
   /// linha correspondente da lista.
   final Map<String, GlobalKey> _chaves = {};
 
+  /// O cabeçalho saiu de dentro da rolagem: ele encolhe por este valor, que
+  /// as notificações de rolagem alimentam.
+  ///
+  /// Um ScrollController serviria, mas ele quebra (`_positions.length == 1`)
+  /// no instante em que a gaveta reconstrói o corpo e duas posições existem
+  /// ao mesmo tempo. A notificação não tem esse problema.
+  final ValueNotifier<double> _deslocamento = ValueNotifier(0);
+
   @override
   void initState() {
     super.initState();
@@ -51,6 +63,36 @@ class _HomeScreenState extends State<HomeScreen> {
     mes = Get.isRegistered<SelectedMonthController>()
         ? Get.find<SelectedMonthController>()
         : Get.put(SelectedMonthController(), permanent: true);
+  }
+
+  @override
+  void dispose() {
+    _deslocamento.dispose();
+    super.dispose();
+  }
+
+  /// O cabeçalho encolhe exatamente o quanto a lista rolou. O `min` com o
+  /// `maxScrollExtent` guarda esse acordo quando o conteúdo é curto demais
+  /// para rolar o cabeçalho inteiro: sem ele, o cabeçalho encolheria além do
+  /// que a lista consegue subir e abriria um vão entre a barra e a Visão
+  /// geral.
+  void _anotar(ScrollMetrics m) {
+    final pixels = m.pixels < 0 ? 0.0 : m.pixels;
+    _deslocamento.value =
+        pixels < m.maxScrollExtent ? pixels : m.maxScrollExtent;
+  }
+
+  bool _anotarRolagem(ScrollNotification n) {
+    if (n.depth == 0) _anotar(n.metrics);
+    return false;
+  }
+
+  /// A rolagem volta ao topo sem gesto quando o mês recarrega e os slivers são
+  /// reconstruídos. Isso não emite ScrollUpdateNotification, só esta — e sem
+  /// ela o cabeçalho ficava colapsado sobre uma lista que já estava no topo.
+  bool _anotarMetricas(ScrollMetricsNotification n) {
+    if (n.depth == 0) _anotar(n.metrics);
+    return false;
   }
 
   GlobalKey _chaveDe(String id) => _chaves.putIfAbsent(id, () => GlobalKey());
@@ -78,81 +120,119 @@ class _HomeScreenState extends State<HomeScreen> {
 
     final fundo = isDark ? AppColor.darkBg : AppColor.lightBg;
 
+    final recuoDoTopo = MediaQuery.of(context).padding.top;
+    final alturaDoCabecalho =
+        recuoDoTopo + MonthlyTokens.alturaBarra + MonthlySummaryBody.altura;
+
     return Scaffold(
       backgroundColor: fundo,
-      body: CustomScrollView(
-              physics: const BouncingScrollPhysics(),
-              slivers: [
-                // ── App bar do mês ─────────────────────────────────────────
-                // A barra com ‹ Dezembro › é a app bar desta tela: fica. O
-                // corpo (valores e gráfico) encolhe e desaparece conforme o
-                // usuário rola, devolvendo a altura para a lista.
-                _AppBarDoMes(
-                  ctrl: mes,
-                  fundo: fundo,
-                  onTocarPonto: _irAte,
-                  valoresVisiveis: ctrl.isAmountVisible,
-                ),
-
-                // Saudação, saldo consolidado e o botão de ocultar valores —
-                // tudo isto já existia e continua existindo.
-                SliverToBoxAdapter(child: _Header(isDark: isDark, ctrl: ctrl)),
-
-                // Do mês selecionado
-                SliverToBoxAdapter(
-                  child: _MonthSummary(isDark: isDark, ctrl: ctrl, mes: mes),
-                ),
-
-                // Do agora — não seguem o mês do cabeçalho
-                SliverToBoxAdapter(
-                  child: _SeparadorDoAgora(isDark: isDark),
-                ),
-                SliverToBoxAdapter(
-                  child: _InsightsStrip(isDark: isDark, ctrl: ctrl),
-                ),
-                SliverToBoxAdapter(child: _BudgetAlertsBanner(isDark: isDark)),
-                SliverToBoxAdapter(child: _UrgentGoalsBanner(isDark: isDark)),
-
-                // De volta ao mês selecionado: os lançamentos
-                Obx(() {
-                  if (mes.carregando.value && mes.transacoes.isEmpty) {
-                    return const SliverToBoxAdapter(child: ListaCarregando());
-                  }
-                  if (mes.transacoes.isEmpty) {
-                    return SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 48),
-                        child: ListaVazia(mes: mes.mesSelecionado.value),
+      body: Stack(
+        children: [
+          // O conteúdo rola por baixo do cabeçalho; o vão do começo tem a
+          // altura dele, para a Visão geral começar logo abaixo do gráfico.
+          Positioned.fill(
+            child: NotificationListener<ScrollMetricsNotification>(
+              onNotification: _anotarMetricas,
+              child: NotificationListener<ScrollNotification>(
+                onNotification: _anotarRolagem,
+                child: EsticaNoOverscroll(
+                  ancoraDoTopo: alturaDoCabecalho,
+                  child: CustomScrollView(
+                    // Travada: nada de translação no topo. O excesso do gesto
+                    // vira o esticão de EsticaNoOverscroll.
+                    physics: const ClampingScrollPhysics(),
+                    slivers: [
+                      SliverToBoxAdapter(
+                        child: SizedBox(height: alturaDoCabecalho),
                       ),
-                    );
-                  }
-                  return SliverList.list(
-                    children:
-                        gruposDeTransacoes(ctrl: mes, chaveDe: _chaveDe),
-                  );
-                }),
 
-                const SliverToBoxAdapter(child: SizedBox(height: 120)),
-              ],
+                      // Do mês selecionado
+                      SliverToBoxAdapter(
+                        child:
+                            _MonthSummary(isDark: isDark, ctrl: ctrl, mes: mes),
+                      ),
+
+                      // Do agora — não seguem o mês do cabeçalho
+                      SliverToBoxAdapter(
+                        child: _SeparadorDoAgora(isDark: isDark),
+                      ),
+                      SliverToBoxAdapter(
+                          child: _BudgetAlertsBanner(isDark: isDark)),
+                      SliverToBoxAdapter(
+                          child: _UrgentGoalsBanner(isDark: isDark)),
+
+                      // De volta ao mês selecionado: os lançamentos
+                      Obx(() {
+                        if (mes.carregando.value && mes.transacoes.isEmpty) {
+                          return const SliverToBoxAdapter(
+                              child: ListaCarregando());
+                        }
+                        if (mes.transacoes.isEmpty) {
+                          return SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 48),
+                              child: ListaVazia(mes: mes.mesSelecionado.value),
+                            ),
+                          );
+                        }
+                        return SliverList.list(
+                          children:
+                              gruposDeTransacoes(ctrl: mes, chaveDe: _chaveDe),
+                        );
+                      }),
+
+                      // Folga para o botão flutuante nunca cobrir o último card.
+                      SliverToBoxAdapter(
+                        child: SizedBox(
+                          height: 80 + MediaQuery.of(context).padding.bottom,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+
+          // ── Cabeçalho fixo ───────────────────────────────────────────────
+          // A barra com ‹ Dezembro › é a app bar desta tela: fica. O corpo
+          // (valores e gráfico) encolhe e some conforme a rolagem desce.
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: _CabecalhoFixo(
+              deslocamento: _deslocamento,
+              ctrl: mes,
+              fundo: fundo,
+              onTocarPonto: _irAte,
+              valoresVisiveis: ctrl.isAmountVisible,
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// App bar desta tela. A barra do mês fica fixa no topo; os valores e o
-/// gráfico encolhem e somem conforme a rolagem desce.
+/// Cabeçalho desta tela, fora da rolagem.
+///
+/// Ele saiu de dentro do CustomScrollView por um motivo: o efeito de esticar
+/// só pode pegar o conteúdo, e um SliverAppBar seria esticado junto. Aqui a
+/// barra do mês fica fixa e o corpo (valores e gráfico) encolhe pelo
+/// deslocamento da lista, exatamente como a app bar fazia.
 ///
 /// Não uso FlexibleSpaceBar: ela faz paralaxe com o fundo, e aqui o que se
-/// quer é o corpo perder altura ancorado no topo, sem escorregar. O
-/// LayoutBuilder entrega a altura corrente da app bar e o resto é regra de
-/// três entre a altura recolhida e a expandida.
-class _AppBarDoMes extends StatelessWidget {
+/// quer é o corpo perder altura ancorado no topo, sem escorregar.
+class _CabecalhoFixo extends StatelessWidget {
+  final ValueListenable<double> deslocamento;
   final SelectedMonthController ctrl;
   final Color fundo;
   final ValueChanged<String>? onTocarPonto;
   final RxBool? valoresVisiveis;
 
-  const _AppBarDoMes({
+  const _CabecalhoFixo({
+    required this.deslocamento,
     required this.ctrl,
     required this.fundo,
     this.onTocarPonto,
@@ -162,58 +242,81 @@ class _AppBarDoMes extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final recuoDoTopo = MediaQuery.of(context).padding.top;
-    final recolhida = recuoDoTopo + MonthlyTokens.alturaBarra;
-    final expandida = recolhida + MonthlySummaryBody.altura;
+    const corpo = MonthlySummaryBody.altura;
 
-    return SliverAppBar(
-      pinned: true,
-      automaticallyImplyLeading: false,
-      backgroundColor: fundo,
-      surfaceTintColor: Colors.transparent,
-      shadowColor: Colors.transparent,
-      elevation: 0,
-      toolbarHeight: MonthlyTokens.alturaBarra,
-      expandedHeight: expandida - recuoDoTopo,
-      flexibleSpace: LayoutBuilder(
-        builder: (context, limites) {
-          // 1 = totalmente aberta, 0 = recolhida na barra do mês.
-          final abertura = ((limites.maxHeight - recolhida) /
-                  (expandida - recolhida))
-              .clamp(0.0, 1.0);
+    // Barra e corpo nascem FORA do builder: são sempre a mesma instância, e
+    // o Flutter pula a subárvore inteira quando o widget não mudou. Sem isso,
+    // o gráfico era reconstruído a cada pixel de rolagem.
+    final barra = MonthlyTopBar(
+      ctrl: ctrl,
+      onAbrirMenu: abrirGaveta,
+      decorarMenu: (botao) => Showcase(
+        key: Get.find<WalkthroughController>().menuKey,
+        title: 'O menu mudou de lugar',
+        description:
+            'Relatórios, Metas e Perfil agora ficam aqui. Arrastar da borda esquerda também abre.',
+        tooltipBackgroundColor: AppColor.primary,
+        textColor: Colors.white,
+        titleTextStyle: const TextStyle(
+          color: Colors.white,
+          fontSize: 15,
+          fontWeight: FontWeight.w700,
+        ),
+        descTextStyle: TextStyle(
+          color: Colors.white.withValues(alpha: 0.85),
+          fontSize: 13,
+          height: 1.5,
+        ),
+        targetShapeBorder: const CircleBorder(),
+        child: botao,
+      ),
+    );
 
-          return Container(
-            color: fundo,
-            child: Column(
-              children: [
-                SizedBox(height: recuoDoTopo),
-                MonthlyTopBar(ctrl: ctrl),
-                Expanded(
-                  // ClipRect + OverflowBox: o corpo mantém a altura natural e
-                  // fica ancorado no topo enquanto a janela diminui, em vez de
-                  // ser espremido e deformar o gráfico.
-                  child: ClipRect(
-                    child: OverflowBox(
-                      alignment: Alignment.topCenter,
-                      minHeight: 0,
-                      maxHeight: MonthlySummaryBody.altura,
-                      child: Opacity(
-                        // Some mais depressa do que encolhe, para não ficar
-                        // uma faixa de gráfico cortada pendurada na barra.
-                        opacity: (abertura * 1.6).clamp(0.0, 1.0),
-                        child: MonthlySummaryBody(
-                          ctrl: ctrl,
-                          onTocarPonto: onTocarPonto,
-                          valoresVisiveis: valoresVisiveis,
-                        ),
-                      ),
+    // RepaintBoundary: o gráfico tem a própria camada e não repinta junto com
+    // a rolagem.
+    final corpoDoMes = RepaintBoundary(
+      child: MonthlySummaryBody(
+        ctrl: ctrl,
+        onTocarPonto: onTocarPonto,
+        valoresVisiveis: valoresVisiveis,
+      ),
+    );
+
+    return ValueListenableBuilder<double>(
+      valueListenable: deslocamento,
+      builder: (context, pixels, _) {
+        // 1 = totalmente aberta, 0 = recolhida na barra do mês.
+        final abertura = 1 - pixels.clamp(0.0, corpo) / corpo;
+
+        return Container(
+          color: fundo,
+          child: Column(
+            children: [
+              SizedBox(height: recuoDoTopo),
+              barra,
+              SizedBox(
+                height: corpo * abertura,
+                // ClipRect + OverflowBox: o corpo mantém a altura natural e
+                // fica ancorado no topo enquanto a janela diminui, em vez de
+                // ser espremido e deformar o gráfico.
+                child: ClipRect(
+                  child: OverflowBox(
+                    alignment: Alignment.topCenter,
+                    minHeight: 0,
+                    maxHeight: corpo,
+                    child: Opacity(
+                      // Some mais depressa do que encolhe, para não ficar uma
+                      // faixa de gráfico cortada pendurada na barra.
+                      opacity: (abertura * 1.6).clamp(0.0, 1.0),
+                      child: corpoDoMes,
                     ),
                   ),
                 ),
-              ],
-            ),
-          );
-        },
-      ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -234,8 +337,7 @@ class _SeparadorDoAgora extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 28, 20, 4),
       child: Row(
         children: [
-          Text('AGORA',
-              style: AppTypography.label(cor)),
+          Text('AGORA', style: AppTypography.label(cor)),
           const SizedBox(width: 12),
           Expanded(child: Container(height: 1, color: linha)),
         ],
@@ -245,143 +347,24 @@ class _SeparadorDoAgora extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Header — greeting, balance, visibility toggle
+// Visão geral — os números do mês selecionado, em cards
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _Header extends StatelessWidget {
-  final bool isDark;
-  final HomeController ctrl;
-  const _Header({required this.isDark, required this.ctrl});
+/// Cores dos selos. Cada papel tem a sua, e ela não muda de tema: o disco é
+/// sempre claro com o ícone escuro dentro, em qualquer fundo.
+const Color _corContas = Color(0xFF8AB4F8);
+const Color _corBalanco = Color(0xFFFDD663);
+const Color _corReceitas = Color(0xFF81C995);
+const Color _corDespesas = Color(0xFFE57373);
+const Color _corEconomia = Color(0xFF5F7F8F);
 
-  @override
-  Widget build(BuildContext context) {
-    final textPrimary = isDark ? AppColor.textPrimary : const Color(0xFF09090B);
-    final textMuted = isDark ? AppColor.textSecondary : const Color(0xFF71717A);
-    final divColor = isDark ? AppColor.darkBorder : const Color(0xFFF4F4F5);
-        final now = DateTime.now();
-    final greeting = now.hour < 12
-        ? 'Bom dia'
-        : now.hour < 17
-            ? 'Boa tarde'
-            : 'Boa noite';
+const Color _cardEscuro = Color(0xFF161616);
+const Color _rotuloEscuro = Color(0xFF9AA0A6);
 
-    // top: false — este bloco nao esta mais no topo da tela. O cabecalho do
-    // mes ja consumiu o recuo da barra de status; reaplicar aqui abria um vao
-    // morto entre o grafico e a saudacao.
-    return SafeArea(
-      top: false,
-      bottom: false,
-      child: Obx(() {
-        final name = ctrl.userName.value;
-        final first = name.split(' ').first;
-        final visible = ctrl.isAmountVisible.value;
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Showcase(
-              key: Get.find<WalkthroughController>().balanceKey,
-              title: 'O mês manda na tela',
-              description:
-                  'Saldo, gráfico e lançamentos seguem o mês escolhido lá em '
-                  'cima. Toque no olho para ocultar os valores.',
-              tooltipBackgroundColor: AppColor.primary,
-              textColor: Colors.white,
-              titleTextStyle: const TextStyle(
-                color: Colors.white,
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-              ),
-              descTextStyle: TextStyle(
-                color: Colors.white.withValues(alpha: 0.85),
-                fontSize: 13,
-                height: 1.5,
-              ),
-              targetShapeBorder: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-              child: Row(
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        first.isEmpty ? greeting : '$greeting, $first',
-                        style: TextStyle(color: textMuted, fontSize: 13),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Suas finanças',
-                        style: TextStyle(
-                          color: textPrimary,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.3,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const Spacer(),
-                  // Importação por SMS — FeatureFlags.smsImport
-                  if (FeatureFlags.smsImport)
-                  GestureDetector(
-                    onTap: () => Get.to(() => const SmsImportScreen(),
-                        transition: Transition.fadeIn),
-                    child: Container(
-                      width: 36,
-                      height: 36,
-                      margin: const EdgeInsets.only(right: 8),
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? AppColor.darkCard
-                            : const Color(0xFFF4F4F5),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Center(
-                        child: PhosphorIcon(
-                          PhosphorIconsLight.chatCircleText,
-                          color: textMuted,
-                          size: 16,
-                        ),
-                      ),
-                    ),
-                  ),
-                  GestureDetector(
-                    onTap: ctrl.toggleVisibility,
-                    child: Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? AppColor.darkCard
-                            : const Color(0xFFF4F4F5),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Center(
-                        child: PhosphorIcon(
-                          visible
-                              ? PhosphorIconsLight.eye
-                              : PhosphorIconsLight.eyeSlash,
-                          color: textMuted,
-                          size: 16,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            ),
-            const SizedBox(height: 20),
-            Divider(height: 1, color: divColor),
-          ],
-        );
-      }),
-    );
-  }
-}
+const double _raioCard = 24;
+const double _padCard = 16;
+const double _vaoCard = 10;
+const double _selo = 44;
 
 class _MonthSummary extends StatelessWidget {
   final bool isDark;
@@ -396,86 +379,180 @@ class _MonthSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textPrimary = isDark ? AppColor.textPrimary : const Color(0xFF09090B);
-    final textMuted = isDark ? AppColor.textSecondary : const Color(0xFF71717A);
+    final textMuted = isDark ? _rotuloEscuro : const Color(0xFF71717A);
     final divColor = isDark ? AppColor.darkBorder : const Color(0xFFF4F4F5);
+    final card = isDark ? _cardEscuro : const Color(0xFFF7F7F8);
+
     return Obx(() {
       if (mes.carregando.value && mes.transacoes.isEmpty) {
         return _MonthSummaryShimmer(isDark: isDark);
       }
 
-      // Os numeros vem do mes selecionado no cabecalho, nao de DateTime.now().
-      // Era o unico jeito de a tela inteira falar do mesmo mes.
-      final visivel = ctrl.isAmountVisible.value;
-      String dinheiro(double v) => visivel
-          ? '${ctrl.currencySymbol.value}${Fmt.integer(v)}'
-          : '${ctrl.currencySymbol.value} •••';
+      // Tudo vem do mês do cabeçalho, nunca de DateTime.now(): trocar o mês lá
+      // em cima recalcula estes cinco cards. O cálculo mora numa função pura,
+      // testada em test/month_totals_test.dart.
+      final t = computeTotals(
+        mes.transacoes,
+        mes.mesSelecionado.value,
+        saldoDasContas: mes.saldoFinal.value,
+        saldoPrevistoDasContas: mes.previsto.value,
+      );
 
-      final monthName = Fmt.monthName(mes.mesSelecionado.value);
-      final txCount = mes.transacoes.length;
-      final monthSpent = mes.despesasDoMes.value;
-      final monthIncome = mes.receitasDoMes.value;
-      final saved = monthIncome - monthSpent;
-      
+      final visivel = ctrl.isAmountVisible.value;
+      final geracao = mes.geracao.value;
+      String dinheiro(double v) => visivel ? Fmt.money(v) : 'R\$ •••';
+
+      final monthSpent = t.despesas;
+
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // ── Cabeçalho da seção ───────────────────────────────────────────
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+            padding: const EdgeInsets.fromLTRB(20, 20, 12, 12),
             child: Row(
               children: [
-                Text('Resumo de $monthName',
-                    style: TextStyle(
-                        color: textPrimary,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600)),
+                Text(
+                  'Visão geral',
+                  style: TextStyle(
+                    color: textPrimary,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w500,
+                    letterSpacing: -0.2,
+                  ),
+                ),
                 const Spacer(),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: isDark ? AppColor.darkCard : const Color(0xFFF4F4F5),
-                    borderRadius: BorderRadius.circular(100),
+                // O olho que esconde valores perdeu o botão quando o card de
+                // saldo antigo saiu. Ele volta aqui: é a única ação que esta
+                // seção tem para oferecer.
+                PopupMenuButton<String>(
+                  tooltip: 'Mais opções',
+                  icon: Icon(Icons.more_horiz, color: textPrimary, size: 22),
+                  color: isDark ? _cardEscuro : Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
                   ),
-                  child: Text(
-                    txCount == 1 ? '1 lançamento' : '$txCount lançamentos',
-                    style: TextStyle(color: textMuted, fontSize: 11),
-                  ),
+                  onSelected: (_) => ctrl.toggleVisibility(),
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      value: 'visibilidade',
+                      child: Row(
+                        children: [
+                          Icon(
+                            visivel
+                                ? PhosphorIconsLight.eyeSlash
+                                : PhosphorIconsLight.eye,
+                            size: 18,
+                            color: textPrimary,
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            visivel ? 'Ocultar valores' : 'Mostrar valores',
+                            style: TextStyle(color: textPrimary, fontSize: 14),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 14),
+
+          // ── O grid ───────────────────────────────────────────────────────
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Row(
+            child: Column(
               children: [
-                _MiniStat(
-                  icon: PhosphorIconsLight.arrowUp,
-                  label: 'Recebido',
-                  value: dinheiro(monthIncome),
-                  color: AppColor.income,
-                  isDark: isDark,
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: _OverviewCard(
+                          icone: PhosphorIconsBold.bank,
+                          cor: _corContas,
+                          rotulo: 'Contas',
+                          valor: dinheiro(t.saldoContas),
+                          previsto: dinheiro(t.saldoContasPrevisto),
+                          geracao: geracao,
+                          fundo: card,
+                          textoPrimario: textPrimary,
+                          textoApagado: textMuted,
+                        ),
+                      ),
+                      const SizedBox(width: _vaoCard),
+                      Expanded(
+                        child: _OverviewCard(
+                          icone: PhosphorIconsBold.arrowsDownUp,
+                          cor: _corBalanco,
+                          rotulo: 'Balanço',
+                          valor: dinheiro(t.balanco),
+                          previsto: dinheiro(t.balancoPrevisto),
+                          geracao: geracao,
+                          fundo: card,
+                          textoPrimario: textPrimary,
+                          textoApagado: textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                _MiniStat(
-                  icon: PhosphorIconsLight.arrowDown,
-                  label: 'Gasto',
-                  value: dinheiro(monthSpent),
-                  color: AppColor.expense,
-                  isDark: isDark,
+                const SizedBox(height: _vaoCard),
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: _OverviewCard(
+                          icone: PhosphorIconsBold.plus,
+                          cor: _corReceitas,
+                          rotulo: 'Receitas',
+                          valor: dinheiro(t.receitas),
+                          previsto: dinheiro(t.receitasPrevistas),
+                          geracao: geracao,
+                          fundo: card,
+                          textoPrimario: textPrimary,
+                          textoApagado: textMuted,
+                        ),
+                      ),
+                      const SizedBox(width: _vaoCard),
+                      Expanded(
+                        child: _OverviewCard(
+                          icone: PhosphorIconsBold.minus,
+                          cor: _corDespesas,
+                          rotulo: 'Despesas',
+                          valor: dinheiro(t.despesas),
+                          previsto: dinheiro(t.despesasPrevistas),
+                          geracao: geracao,
+                          fundo: card,
+                          textoPrimario: textPrimary,
+                          textoApagado: textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                _MiniStat(
-                  icon: PhosphorIconsLight.piggyBank,
-                  label: saved >= 0 ? 'Guardado' : 'Acima',
-                  value: dinheiro(saved.abs()),
-                  color: saved >= 0 ? AppColor.income : AppColor.expense,
-                  isDark: isDark,
+                const SizedBox(height: _vaoCard),
+                _OverviewCard(
+                  icone: PhosphorIconsBold.piggyBank,
+                  cor: _corEconomia,
+                  rotulo: 'Economia mensal',
+                  valor: dinheiro(t.balanco),
+                  previsto: dinheiro(t.balancoPrevisto),
+                  geracao: geracao,
+                  fundo: card,
+                  textoPrimario: textPrimary,
+                  textoApagado: textMuted,
+                  larga: true,
                 ),
               ],
             ),
           ),
-          // ── Monthly budget bar ──────────────────────────────
+
+          // ── Orçamento do mês ─────────────────────────────────────────────
           if (ctrl.monthlyBudget.value > 0) ...[
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: _BudgetBar(
@@ -541,6 +618,177 @@ class _MonthSummary extends StatelessWidget {
   }
 }
 
+/// Um card da Visão geral. Os cinco usam este mesmo widget: o largo só muda
+/// onde o previsto fica.
+class _OverviewCard extends StatelessWidget {
+  final IconData icone;
+  final Color cor;
+  final String rotulo;
+  final String valor;
+  final String previsto;
+
+  /// Sobe a cada carga do mês. Serve de chave ao AnimatedSwitcher: sem ela, a
+  /// troca de mês para um valor igual passaria sem animação nenhuma.
+  final int geracao;
+
+  final Color fundo;
+  final Color textoPrimario;
+  final Color textoApagado;
+  final bool larga;
+
+  const _OverviewCard({
+    required this.icone,
+    required this.cor,
+    required this.rotulo,
+    required this.valor,
+    required this.previsto,
+    required this.geracao,
+    required this.fundo,
+    required this.textoPrimario,
+    required this.textoApagado,
+    this.larga = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final selo = Container(
+      width: _selo,
+      height: _selo,
+      decoration: BoxDecoration(color: cor, shape: BoxShape.circle),
+      // O ícone é escuro sobre o disco claro: contraste alto sem pedir uma
+      // segunda cor de texto.
+      child: Icon(icone, size: 21, color: const Color(0xFF0A0A0A)),
+    );
+
+    final titulo = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _ValorAnimado(
+          texto: valor,
+          geracao: geracao,
+          style: TextStyle(
+            color: textoPrimario,
+            fontSize: 19,
+            fontWeight: FontWeight.w500,
+            letterSpacing: -0.2,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          rotulo,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: textoApagado, fontSize: 14),
+        ),
+      ],
+    );
+
+    return Container(
+      padding: const EdgeInsets.all(_padCard),
+      decoration: BoxDecoration(
+        color: fundo,
+        borderRadius: BorderRadius.circular(_raioCard),
+      ),
+      child: larga
+          ? Row(
+              children: [
+                selo,
+                const SizedBox(width: 12),
+                Expanded(child: titulo),
+                const SizedBox(width: 12),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _ValorAnimado(
+                      texto: previsto,
+                      geracao: geracao,
+                      alinhamento: Alignment.centerRight,
+                      style: TextStyle(
+                        color: textoApagado,
+                        fontSize: 18,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Previsto',
+                      style: TextStyle(color: textoApagado, fontSize: 13),
+                    ),
+                  ],
+                ),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    selo,
+                    const SizedBox(width: 10),
+                    Expanded(child: titulo),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Previsto',
+                  style: TextStyle(color: textoApagado, fontSize: 13),
+                ),
+                const SizedBox(height: 1),
+                _ValorAnimado(
+                  texto: previsto,
+                  geracao: geracao,
+                  style: TextStyle(
+                    color: textoApagado,
+                    fontSize: 16,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+/// Valor que troca com um fade curto quando o mês muda. `FittedBox` no lugar
+/// de um tamanho fixo: "-R$ 128.499,20" cabe no mesmo card que "R$ 0,00",
+/// inclusive numa tela estreita.
+class _ValorAnimado extends StatelessWidget {
+  final String texto;
+  final int geracao;
+  final TextStyle style;
+  final Alignment alinhamento;
+
+  const _ValorAnimado({
+    required this.texto,
+    required this.geracao,
+    required this.style,
+    this.alinhamento = Alignment.centerLeft,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 300),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeOutCubic,
+      layoutBuilder: (atual, anteriores) => Stack(
+        alignment: alinhamento,
+        children: [...anteriores, if (atual != null) atual],
+      ),
+      child: FittedBox(
+        key: ValueKey('$geracao|$texto'),
+        fit: BoxFit.scaleDown,
+        alignment: alinhamento,
+        child: Text(texto, maxLines: 1, style: style),
+      ),
+    );
+  }
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Month summary shimmer skeleton
 // ─────────────────────────────────────────────────────────────────────────────
@@ -549,72 +797,60 @@ class _MonthSummaryShimmer extends StatelessWidget {
   final bool isDark;
   const _MonthSummaryShimmer({required this.isDark});
 
+  /// Um card em branco, na mesma altura e no mesmo raio dos de verdade: a
+  /// seção não muda de tamanho quando os números chegam.
+  Widget _vazio({double altura = 116}) => Container(
+        height: altura,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(_raioCard),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
-    final base = isDark ? const Color(0xFF1E1E2E) : const Color(0xFFF4F4F5);
+    final base = isDark ? const Color(0xFF161616) : const Color(0xFFF4F4F5);
     final highlight =
-        isDark ? const Color(0xFF2A2A3E) : const Color(0xFFE4E4E7);
+        isDark ? const Color(0xFF232323) : const Color(0xFFE4E4E7);
     return Shimmer.fromColors(
       baseColor: base,
       highlightColor: highlight,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Title row
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-            child: Row(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+            child: Container(
+              height: 20,
+              width: 140,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Column(
               children: [
-                Container(
-                    height: 14,
-                    width: 120,
-                    decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(6))),
-                const Spacer(),
-                Container(
-                    height: 20,
-                    width: 52,
-                    decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(100))),
+                Row(children: [
+                  Expanded(child: _vazio()),
+                  const SizedBox(width: _vaoCard),
+                  Expanded(child: _vazio()),
+                ]),
+                const SizedBox(height: _vaoCard),
+                Row(children: [
+                  Expanded(child: _vazio()),
+                  const SizedBox(width: _vaoCard),
+                  Expanded(child: _vazio()),
+                ]),
+                const SizedBox(height: _vaoCard),
+                _vazio(altura: 76),
               ],
             ),
           ),
-          const SizedBox(height: 14),
-          // 3 mini-stat boxes
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Row(
-              children: List.generate(
-                  3,
-                  (i) => Expanded(
-                        child: Padding(
-                          padding: EdgeInsets.only(right: i < 2 ? 12 : 0),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Container(
-                                  height: 11,
-                                  width: 50,
-                                  decoration: BoxDecoration(
-                                      color: Colors.white,
-                                      borderRadius: BorderRadius.circular(5))),
-                              const SizedBox(height: 5),
-                              Container(
-                                  height: 13,
-                                  width: 64,
-                                  decoration: BoxDecoration(
-                                      color: Colors.white,
-                                      borderRadius: BorderRadius.circular(5))),
-                            ],
-                          ),
-                        ),
-                      )),
-            ),
-          ),
           const SizedBox(height: 20),
-          // Quick action buttons
+          // Os botões de lançar continuam desenhados: eles não dependem do mês.
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Row(
@@ -671,7 +907,7 @@ class _BudgetBar extends StatelessWidget {
     final textMuted =
         isDark ? AppColor.textSecondary : AppColor.lightTextSecondary;
     final trackColor = isDark ? AppColor.darkCard : const Color(0xFFF4F4F5);
-    
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
@@ -714,7 +950,10 @@ class _BudgetBar extends StatelessWidget {
           const SizedBox(height: 6),
           Row(
             children: [
-              Text(oculto ? '$sym ••• gastos' : '$sym${Fmt.integer(spent)} gastos',
+              Text(
+                  oculto
+                      ? '$sym ••• gastos'
+                      : '$sym${Fmt.integer(spent)} gastos',
                   style: TextStyle(color: textMuted, fontSize: 11)),
               const Spacer(),
               Text(oculto ? 'de $sym •••' : 'de $sym${Fmt.integer(budget)}',
@@ -723,55 +962,6 @@ class _BudgetBar extends StatelessWidget {
                       fontSize: 11,
                       fontWeight: FontWeight.w500)),
             ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MiniStat extends StatelessWidget {
-  final PhosphorIconData icon;
-  final String label;
-  final String value;
-  final Color color;
-  final bool isDark;
-
-  const _MiniStat({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.color,
-    required this.isDark,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final textMuted = isDark ? AppColor.textSecondary : const Color(0xFF71717A);
-    final textPrimary = isDark ? AppColor.textPrimary : const Color(0xFF09090B);
-    return Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              PhosphorIcon(icon, size: 11, color: color),
-              const SizedBox(width: 4),
-              Text(label, style: TextStyle(color: textMuted, fontSize: 11)),
-            ],
-          ),
-          const SizedBox(height: 3),
-          Text(
-            value,
-            style: TextStyle(
-              color: textPrimary,
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              letterSpacing: -0.3,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
           ),
         ],
       ),
@@ -867,273 +1057,6 @@ class _InsightsShimmer extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Insights strip — horizontally scrollable insight cards
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _InsightsStrip extends StatelessWidget {
-  final bool isDark;
-  final HomeController ctrl;
-  const _InsightsStrip({required this.isDark, required this.ctrl});
-
-  void _showInsightSheet(BuildContext context, Insight insight, bool isDark) {
-    final bg = isDark ? AppColor.darkSurface : Colors.white;
-    final textPrimary = isDark ? AppColor.textPrimary : const Color(0xFF09090B);
-    final textMuted = isDark ? AppColor.textSecondary : const Color(0xFF71717A);
-    final accent = insight.accentColor;
-
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (_) => Container(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // drag handle
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: isDark ? AppColor.darkBorder : const Color(0xFFE0E0E0),
-                  borderRadius: BorderRadius.circular(100),
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            // emoji + badge row
-            Row(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Center(
-                    child: Text(insight.emoji,
-                        style: const TextStyle(fontSize: 22)),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    insight.title,
-                    style: TextStyle(
-                      color: textPrimary,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            // full body text — no maxLines limit
-            Text(
-              insight.body,
-              style: TextStyle(
-                color: textMuted,
-                fontSize: 14,
-                height: 1.6,
-              ),
-            ),
-            const SizedBox(height: 24),
-            // close button
-            SizedBox(
-              width: double.infinity,
-              child: TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text('Entendi',
-                    style: TextStyle(
-                      color: accent,
-                      fontWeight: FontWeight.w600,
-                    )),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    SavingsController? savingsCtrl;
-    try {
-      savingsCtrl = Get.find<SavingsController>();
-    } catch (_) {}
-
-    final textPrimary =
-        isDark ? AppColor.textPrimary : AppColor.lightTextPrimary;
-    final divColor = isDark ? AppColor.darkBorder : const Color(0xFFF4F4F5);
-
-    return Obx(() {
-      if (ctrl.isOverviewLoading.value && ctrl.allTransactions.isEmpty) {
-        return _InsightsShimmer(isDark: isDark);
-      }
-
-      if (!FeatureFlags.autoInsights) return const SizedBox.shrink();
-
-      final insights = InsightsService.compute(
-        allTransactions: ctrl.allTransactions.toList(),
-        monthlyBudget: ctrl.monthlyBudget.value,
-        sym: ctrl.currencySymbol.value,
-        savingsGoals: savingsCtrl?.goals.toList() ?? [],
-      );
-
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-            child: Text('Análises',
-                style: TextStyle(
-                    color: textPrimary,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600)),
-          ),
-          SizedBox(
-            height: 148,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              itemCount: insights.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 10),
-              itemBuilder: (_, i) => GestureDetector(
-                onTap: () => _showInsightSheet(context, insights[i], isDark),
-                child: _InsightCard(insight: insights[i], isDark: isDark),
-              ),
-            ),
-          ),
-          const SizedBox(height: 20),
-          Divider(height: 1, color: divColor),
-        ],
-      );
-    });
-  }
-}
-
-class _InsightCard extends StatelessWidget {
-  final Insight insight;
-  final bool isDark;
-  const _InsightCard({required this.insight, required this.isDark});
-
-  @override
-  Widget build(BuildContext context) {
-    final accent = insight.accentColor;
-    final cardBg = isDark ? AppColor.darkCard : const Color(0xFFF4F4F5);
-    final textPrimary =
-        isDark ? AppColor.textPrimary : AppColor.lightTextPrimary;
-    final textMuted =
-        isDark ? AppColor.textSecondary : AppColor.lightTextSecondary;
-
-    final typeLabel = switch (insight.type) {
-      InsightType.warning => 'Atenção',
-      InsightType.positive => 'Tranquilo',
-      InsightType.info => 'Aviso',
-    };
-
-    return Container(
-      width: 240,
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: accent.withValues(alpha: 0.3), width: 1.5),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child: Center(
-                  child: Text(insight.emoji, style: const TextStyle(fontSize: 15)),
-                ),
-              ),
-              const Spacer(),
-              if (insight.stat != null)
-                Text(
-                  insight.stat!,
-                  style: TextStyle(
-                    color: accent,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.3,
-                  ),
-                )
-              else
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(100),
-                  ),
-                  child: Text(
-                    typeLabel,
-                    style: TextStyle(
-                        color: accent, fontSize: 10, fontWeight: FontWeight.w600),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 9),
-          Text(
-            insight.title,
-            style: TextStyle(
-              color: textPrimary,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.2,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 4),
-          Expanded(
-            child: Text(
-              insight.body,
-              style: TextStyle(
-                color: textMuted,
-                fontSize: 11,
-                height: 1.45,
-              ),
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          if (insight.progress != null) ...[
-            const SizedBox(height: 8),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(100),
-              child: LinearProgressIndicator(
-                value: insight.progress,
-                minHeight: 4,
-                backgroundColor: accent.withValues(alpha: 0.1),
-                valueColor: AlwaysStoppedAnimation<Color>(accent),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
 // Budget limits banner — shows at-risk category limits (≥75% spent)
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -1209,7 +1132,7 @@ class _BudgetAlertsBanner extends StatelessWidget {
     final trackColor = isDark ? AppColor.darkBorder : const Color(0xFFE4E4E7);
     final divColor = isDark ? AppColor.darkBorder : const Color(0xFFF4F4F5);
     final sym = Get.find<HomeController>().currencySymbol.value;
-    
+
     return Obx(() {
       final atRisk = goalsCtrl.goals.where((g) {
         final spent = goalsCtrl.currentSpending(g);
@@ -1419,7 +1342,7 @@ class _UrgentGoalTile extends StatelessWidget {
     final cardBg = isDark ? AppColor.darkCard : const Color(0xFFF4F4F5);
     final trackColor = isDark ? AppColor.darkBorder : const Color(0xFFE4E4E7);
     final sym = Get.find<HomeController>().currencySymbol.value;
-    
+
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final deadline = DateTime(

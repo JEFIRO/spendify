@@ -1,5 +1,4 @@
 import 'dart:ui' show ImageFilter;
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,7 +6,6 @@ import 'package:get/get.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:showcaseview/showcaseview.dart';
 import 'package:spendify/config/app_color.dart';
-import 'package:spendify/config/app_theme.dart';
 import 'package:spendify/controller/goals_controller/goals_controller.dart';
 import 'package:spendify/controller/groups_controller/groups_controller.dart';
 import 'package:spendify/controller/savings_controller/savings_controller.dart';
@@ -20,6 +18,8 @@ import 'package:spendify/view/wallet/statistics_screen.dart';
 import 'package:spendify/view/wallet/add_transaction_screen.dart';
 import 'package:spendify/config/feature_flags.dart';
 import 'package:spendify/view/finance/accounts_screen.dart';
+import 'package:spendify/widgets/app_drawer.dart';
+import 'package:spendify/widgets/app_shell_keys.dart';
 
 class BottomNav extends StatefulWidget {
   const BottomNav({super.key});
@@ -46,7 +46,8 @@ class _BottomNavState extends State<BottomNav> {
     super.initState();
     if (!Get.isRegistered<GoalsController>()) Get.put(GoalsController());
     if (!Get.isRegistered<SavingsController>()) Get.put(SavingsController());
-    if (!Get.isRegistered<GroupsController>()) Get.put(GroupsController(), permanent: true);
+    if (!Get.isRegistered<GroupsController>())
+      Get.put(GroupsController(), permanent: true);
     if (!Get.isRegistered<WalkthroughController>()) {
       Get.put(WalkthroughController());
     }
@@ -123,7 +124,23 @@ class _BottomNavState extends State<BottomNav> {
       builder: (showcaseCtx) {
         _maybeStartShowcase(showcaseCtx);
         return Scaffold(
+          key: appScaffoldKey,
           extendBody: true,
+          // A gaveta recebeu os destinos da barra inferior. Ela mora aqui, e
+          // não na home, porque é daqui que se troca de tela.
+          drawer: AppDrawer(
+            atual: _current,
+            aoEscolher: (i) {
+              _closeDial();
+              if (i == _current) return;
+              setState(() => _current = i);
+            },
+          ),
+          floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+          floatingActionButton: _BotaoDeLancar(
+            aberto: _dialOpen,
+            onTap: _toggleDial,
+          ),
           body: Stack(
             children: [
               GestureDetector(
@@ -145,232 +162,52 @@ class _BottomNavState extends State<BottomNav> {
                 ),
             ],
           ),
-          bottomNavigationBar: _NavBar(
-            current: _current,
-            isDark: isDark,
-            onTap: (i) {
-              _closeDial();
-              setState(() => _current = i);
-            },
-            onAdd: _toggleDial,
-            dialOpen: _dialOpen,
-          ),
         );
       },
     );
   }
 }
+// ── Botão de lançar ───────────────────────────────────────────────────────────
 
-// ── Nav bar ───────────────────────────────────────────────────────────────────
-
-class _NavBar extends StatelessWidget {
-  final int current;
-  final bool isDark;
-  final ValueChanged<int> onTap;
-  final VoidCallback onAdd;
-  final bool dialOpen;
-
-  const _NavBar({
-    required this.current,
-    required this.isDark,
-    required this.onTap,
-    required this.onAdd,
-    required this.dialOpen,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final bg = isDark ? AppColor.darkSurface : AppColor.lightSurface;
-    final border = isDark ? AppColor.darkBorder : AppColor.lightBorder;
-    final wCtrl = Get.find<WalkthroughController>();
-
-    return Container(
-      decoration: BoxDecoration(
-        color: bg,
-        border: Border(top: BorderSide(color: border, width: 1)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: AppDimens.navBarHeight,
-          child: Row(
-            children: [
-              // Home
-              Expanded(
-                child: _NavItem(
-                  icon: PhosphorIconsLight.house,
-                  label: 'Início',
-                  isActive: current == 0,
-                  onTap: () => onTap(0),
-                ),
-              ),
-              // Stats — showcased
-              Expanded(
-                child: Showcase(
-                  key: wCtrl.statsNavKey,
-                  title: 'Análises',
-                  description:
-                      'Gráficos e detalhamento de gastos para entender para onde vai seu dinheiro.',
-                  targetShapeBorder: const CircleBorder(),
-                  tooltipBackgroundColor: AppColor.primary,
-                  textColor: Colors.white,
-                  titleTextStyle: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
-                  descTextStyle: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.85),
-                    fontSize: 13,
-                    height: 1.5,
-                  ),
-                  child: _NavItem(
-                    icon: PhosphorIconsLight.chartBar,
-                    label: 'Relatórios',
-                    isActive: current == 1,
-                    onTap: () => onTap(1),
-                  ),
-                ),
-              ),
-              // ── Centre + button — showcased ──
-              Showcase(
-                key: wCtrl.addBtnKey,
-                title: 'Lançar um movimento',
-                description:
-                    'Toque no + a qualquer momento para registrar uma despesa ou receita.',
-                targetShapeBorder: const CircleBorder(),
-                tooltipBackgroundColor: AppColor.primary,
-                textColor: Colors.white,
-                titleTextStyle: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                ),
-                descTextStyle: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.85),
-                  fontSize: 13,
-                  height: 1.5,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: AppDimens.spaceLG,
-                      vertical: AppDimens.spaceSM),
-                  child: GestureDetector(
-                    onTap: onAdd,
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 220),
-                      curve: Curves.easeOutCubic,
-                      width: 50,
-                      height: 50,
-                      decoration: BoxDecoration(
-                        color: AppColor.primary,
-                        shape: BoxShape.circle,
-                        boxShadow: dialOpen
-                            ? [
-                                BoxShadow(
-                                  color: AppColor.primary.withValues(alpha: 0.55),
-                                  blurRadius: 20,
-                                  spreadRadius: 3,
-                                ),
-                              ]
-                            : [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.18),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 3),
-                                ),
-                              ],
-                      ),
-                      child: AnimatedRotation(
-                        duration: const Duration(milliseconds: 220),
-                        turns: dialOpen ? 0.125 : 0.0, // 45°
-                        child: const PhosphorIcon(
-                          PhosphorIconsLight.plus,
-                          color: Colors.white,
-                          size: 22,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              // Goals — showcased
-              Expanded(
-                child: Showcase(
-                  key: wCtrl.goalsNavKey,
-                  title: 'Orçamento e metas',
-                  description:
-                      'Defina limites por categoria e acompanhe suas metas de poupança.',
-                  targetShapeBorder: const CircleBorder(),
-                  tooltipBackgroundColor: AppColor.primary,
-                  textColor: Colors.white,
-                  titleTextStyle: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
-                  descTextStyle: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.85),
-                    fontSize: 13,
-                    height: 1.5,
-                  ),
-                  child: _NavItem(
-                    icon: PhosphorIconsLight.wallet,
-                    label: 'Metas',
-                    isActive: current == 2,
-                    onTap: () => onTap(2),
-                  ),
-                ),
-              ),
-              // Profile
-              Expanded(
-                child: _NavItem(
-                  icon: PhosphorIconsLight.user,
-                  label: 'Perfil',
-                  isActive: current == 3,
-                  onTap: () => onTap(3),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ── Nav item ──────────────────────────────────────────────────────────────────
-
-class _NavItem extends StatelessWidget {
-  final PhosphorIconData icon;
-  final String label;
-  final bool isActive;
+/// O "+" que era o miolo da barra inferior, agora flutuando no canto. Mesma
+/// cor, mesmo gesto: abre o leque de lançamentos.
+class _BotaoDeLancar extends StatelessWidget {
+  final bool aberto;
   final VoidCallback onTap;
 
-  const _NavItem({
-    required this.icon,
-    required this.label,
-    required this.isActive,
-    required this.onTap,
-  });
+  const _BotaoDeLancar({required this.aberto, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final color = isActive ? AppColor.primary : AppColor.textTertiary;
-
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        onTap();
-      },
-      behavior: HitTestBehavior.opaque,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          PhosphorIcon(icon, color: color, size: AppDimens.iconLG),
-          const SizedBox(height: AppDimens.spaceXXS),
-          Text(label, style: AppTypography.label(color)),
-        ],
+    return Showcase(
+      key: Get.find<WalkthroughController>().addBtnKey,
+      title: 'Lançar um movimento',
+      description:
+          'Toque no + a qualquer momento para registrar uma despesa ou receita.',
+      targetShapeBorder: const CircleBorder(),
+      tooltipBackgroundColor: AppColor.primary,
+      textColor: Colors.white,
+      titleTextStyle: const TextStyle(
+        color: Colors.white,
+        fontSize: 15,
+        fontWeight: FontWeight.w700,
+      ),
+      descTextStyle: TextStyle(
+        color: Colors.white.withValues(alpha: 0.85),
+        fontSize: 13,
+        height: 1.5,
+      ),
+      child: FloatingActionButton(
+        onPressed: onTap,
+        backgroundColor: AppColor.primary,
+        foregroundColor: Colors.white,
+        elevation: 6,
+        shape: const CircleBorder(),
+        child: AnimatedRotation(
+          duration: const Duration(milliseconds: 220),
+          turns: aberto ? 0.125 : 0.0, // 45°
+          child: const Icon(Icons.add, color: Colors.white, size: 26),
+        ),
       ),
     );
   }
@@ -402,8 +239,8 @@ class _AddSpeedDial extends StatelessWidget {
     final bottomPad = MediaQuery.of(context).padding.bottom;
     final scrim = Colors.black.withValues(alpha: isDark ? 0.60 : 0.40);
 
-    // Anchor close to the centre + button (which sits inside the nav bar)
-    final baseBottom = bottomPad + 18;
+    // O leque sai de onde o botão está: canto inferior direito.
+    final baseBottom = bottomPad + 16 + 56;
 
     return Stack(
       children: [
@@ -421,15 +258,15 @@ class _AddSpeedDial extends StatelessWidget {
           ),
         ),
 
-        // Actions (radial arc)
+        // Ações, empilhadas acima do botão
         Positioned(
           left: 0,
-          right: 0,
+          right: 20,
           bottom: baseBottom,
           child: SizedBox(
-            height: AppDimens.navBarHeight + 170,
+            height: 300,
             child: Stack(
-              alignment: Alignment.bottomCenter,
+              alignment: Alignment.bottomRight,
               clipBehavior: Clip.none,
               children: [
                 ..._montarSlots(open),
@@ -473,21 +310,16 @@ class _AddSpeedDial extends StatelessWidget {
       ),
     ];
 
-    const raio = 124.0;
+    // Em coluna acima do botão, não mais em arco: no canto da tela o arco
+    // encavalava os rótulos uns nos outros.
+    const passo = 68.0;
     final n = acoes.length;
-    // Abre o leque de 160° a 20° (da esquerda para a direita, por cima).
-    const inicio = 160.0;
-    const fim = 20.0;
-    final passo = n == 1 ? 0.0 : (inicio - fim) / (n - 1);
-
     return List<Widget>.generate(n, (i) {
-      final graus = inicio - passo * i;
-      final rad = graus * math.pi / 180.0;
       return _RadialSlot(
         open: open,
         delayMs: 40 * i,
-        dx: raio * math.cos(rad),
-        dy: -raio * math.sin(rad),
+        dx: 0,
+        dy: -passo * (i + 1),
         child: acoes[i],
       );
     });
@@ -598,12 +430,29 @@ class _DialAction extends StatelessWidget {
         HapticFeedback.selectionClick();
         onTap();
       },
-      child: Column(
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 56,
-            height: 56,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.55),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              label,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.2,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Container(
+            width: 52,
+            height: 52,
             decoration: BoxDecoration(
               color: color,
               shape: BoxShape.circle,
@@ -617,24 +466,7 @@ class _DialAction extends StatelessWidget {
               ],
             ),
             child: Center(
-              child: PhosphorIcon(icon, color: Colors.white, size: 24),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.55),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Text(
-              label,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.2,
-              ),
+              child: PhosphorIcon(icon, color: Colors.white, size: 23),
             ),
           ),
         ],
