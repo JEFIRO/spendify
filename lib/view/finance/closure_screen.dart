@@ -1,0 +1,365 @@
+// Fechamento do mês.
+
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:spendify/config/app_color.dart';
+import 'package:spendify/config/formatters.dart';
+import 'package:spendify/controller/finance/closure_controller.dart';
+import 'package:spendify/model/month_closure_model.dart';
+import 'package:spendify/view/finance/finance_widgets.dart';
+import 'package:spendify/view/finance/pending_screen.dart';
+
+class ClosureScreen extends StatelessWidget {
+  const ClosureScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final ctrl = Get.put(ClosureController());
+    final cores = FinCores(Theme.of(context).brightness == Brightness.dark);
+
+    return Scaffold(
+      backgroundColor: cores.fundo,
+      appBar: AppBar(
+        backgroundColor: cores.fundo,
+        elevation: 0,
+        title: Text('Fechamento do mês',
+            style: TextStyle(
+                color: cores.texto, fontSize: 17, fontWeight: FontWeight.w600)),
+      ),
+      body: Obx(() {
+        if (ctrl.carregando.value && ctrl.fechamento.value == null) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        return RefreshIndicator(
+          onRefresh: ctrl.carregar,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+            children: [
+              _Navegador(ctrl: ctrl, cores: cores),
+              const SizedBox(height: 18),
+              _Estado(ctrl: ctrl, cores: cores),
+              const SizedBox(height: 16),
+              if (ctrl.editavel) ...[
+                _Pendentes(ctrl: ctrl, cores: cores),
+                const SizedBox(height: 16),
+                _BotaoEncerrar(ctrl: ctrl, cores: cores),
+              ],
+              if (ctrl.historico.isNotEmpty) ...[
+                const SizedBox(height: 26),
+                Text('Meses anteriores',
+                    style: TextStyle(
+                        color: cores.texto,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600)),
+                const SizedBox(height: 10),
+                ...ctrl.historico.map((f) => Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: _LinhaHistorico(f: f, ctrl: ctrl, cores: cores),
+                    )),
+              ],
+            ],
+          ),
+        );
+      }),
+    );
+  }
+}
+
+class _Navegador extends StatelessWidget {
+  final ClosureController ctrl;
+  final FinCores cores;
+  const _Navegador({required this.ctrl, required this.cores});
+
+  @override
+  Widget build(BuildContext context) => Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          IconButton(
+            onPressed: ctrl.mesAnterior,
+            icon: Icon(Icons.chevron_left, color: cores.texto),
+          ),
+          Text(
+            Fmt.monthYear(ctrl.mes.value),
+            style: TextStyle(
+                color: cores.texto, fontSize: 17, fontWeight: FontWeight.w700),
+          ),
+          IconButton(
+            onPressed: ctrl.eMesCorrente ? null : ctrl.proximoMes,
+            icon: Icon(Icons.chevron_right,
+                color: ctrl.eMesCorrente ? cores.borda : cores.texto),
+          ),
+        ],
+      );
+}
+
+class _Estado extends StatelessWidget {
+  final ClosureController ctrl;
+  final FinCores cores;
+  const _Estado({required this.ctrl, required this.cores});
+
+  @override
+  Widget build(BuildContext context) {
+    final f = ctrl.fechamento.value;
+    final status = ctrl.status;
+
+    final (cor, texto) = switch (status) {
+      ClosureStatus.open => (
+          AppColor.primary,
+          ctrl.eMesCorrente
+              ? 'O mês ainda está correndo. Quando terminar de lançar tudo, '
+                  'encerre para o seu profissional revisar.'
+              : 'Este mês nunca foi encerrado. Confira os lançamentos e '
+                  'encerre quando estiver completo.',
+        ),
+      ClosureStatus.submitted => (
+          AppColor.warning,
+          'Enviado para revisão. Até o seu profissional responder, este mês '
+              'não aceita mudanças — nem suas, nem de importação, nem das '
+              'contas fixas.',
+        ),
+      ClosureStatus.changesRequested => (
+          AppColor.expense,
+          'Seu profissional pediu complementação. O mês voltou a aceitar '
+              'mudanças: ajuste o que ele pediu e encerre de novo.',
+        ),
+      ClosureStatus.approved => (
+          AppColor.income,
+          'Aprovado pelo seu profissional. O mês está fechado e o relatório '
+              'liberado.',
+        ),
+    };
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: cor.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: cor.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(status.rotulo,
+              style: TextStyle(
+                  color: cores.texto,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          Text(texto,
+              style:
+                  TextStyle(color: cores.apagado, fontSize: 13, height: 1.5)),
+          if (status == ClosureStatus.changesRequested &&
+              (f?.reviewNote ?? '').isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: cores.card,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('O que ele pediu',
+                      style: TextStyle(color: cores.apagado, fontSize: 11)),
+                  const SizedBox(height: 4),
+                  Text(f!.reviewNote!,
+                      style: TextStyle(
+                          color: cores.texto, fontSize: 14, height: 1.45)),
+                ],
+              ),
+            ),
+          ],
+          if (status == ClosureStatus.approved && f?.approvedAt != null) ...[
+            const SizedBox(height: 8),
+            Text('Aprovado em ${Fmt.dayMonthYear(f!.approvedAt!)}',
+                style: TextStyle(color: cores.apagado, fontSize: 12)),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Pendentes extends StatelessWidget {
+  final ClosureController ctrl;
+  final FinCores cores;
+  const _Pendentes({required this.ctrl, required this.cores});
+
+  @override
+  Widget build(BuildContext context) {
+    final n = ctrl.pendentesDoMes.length;
+    if (n == 0) {
+      return Row(
+        children: [
+          const Text('✅', style: TextStyle(fontSize: 15)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text('Nada esperando confirmação neste mês.',
+                style: TextStyle(color: cores.apagado, fontSize: 13)),
+          ),
+        ],
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: cores.card,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColor.warning.withValues(alpha: 0.4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            n == 1
+                ? '1 movimentação ainda esperando você'
+                : '$n movimentações ainda esperando você',
+            style: TextStyle(
+                color: cores.texto, fontSize: 15, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Elas não entraram em nada. Encerrando assim, seu profissional '
+            'revisa um mês incompleto sem saber disso.',
+            style: TextStyle(color: cores.apagado, fontSize: 13, height: 1.45),
+          ),
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: () => Get.to(() => const PendingScreen()),
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: const Text('Conferir agora',
+                style: TextStyle(color: AppColor.primary, fontSize: 13)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BotaoEncerrar extends StatelessWidget {
+  final ClosureController ctrl;
+  final FinCores cores;
+  const _BotaoEncerrar({required this.ctrl, required this.cores});
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: 54,
+        child: ElevatedButton(
+          onPressed: ctrl.podeEncerrar ? () => _confirmar(context) : null,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColor.primary,
+            disabledBackgroundColor: cores.borda,
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(15)),
+          ),
+          child: ctrl.enviando.value
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                      color: Colors.white, strokeWidth: 2))
+              : const Text('Encerrar e mandar revisar',
+                  style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600)),
+        ),
+      );
+
+  void _confirmar(BuildContext context) {
+    final n = ctrl.pendentesDoMes.length;
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: cores.elevado,
+        title: Text('Encerrar ${Fmt.monthYear(ctrl.mes.value)}?',
+            style: TextStyle(color: cores.texto, fontSize: 18)),
+        content: Text(
+          n == 0
+              ? 'Depois disso o mês para de aceitar mudanças, até seu '
+                  'profissional revisar. Importação e contas fixas também '
+                  'ficam bloqueadas neste mês.'
+              : 'Você ainda tem $n esperando confirmação. Elas não entraram '
+                  'em nada, e encerrar agora manda o mês incompleto para '
+                  'revisão.',
+          style: TextStyle(color: cores.apagado, fontSize: 14, height: 1.5),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text('Cancelar', style: TextStyle(color: cores.apagado)),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.of(ctx).pop();
+              ctrl.encerrar();
+            },
+            child: Text(n == 0 ? 'Encerrar' : 'Encerrar assim mesmo',
+                style: const TextStyle(
+                    color: AppColor.primary, fontWeight: FontWeight.w600)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LinhaHistorico extends StatelessWidget {
+  final MonthClosure f;
+  final ClosureController ctrl;
+  final FinCores cores;
+  const _LinhaHistorico(
+      {required this.f, required this.ctrl, required this.cores});
+
+  @override
+  Widget build(BuildContext context) {
+    final cor = switch (f.status) {
+      ClosureStatus.approved => AppColor.income,
+      ClosureStatus.submitted => AppColor.warning,
+      ClosureStatus.changesRequested => AppColor.expense,
+      ClosureStatus.open => cores.apagado,
+    };
+
+    return InkWell(
+      onTap: () => ctrl.irPara(f.month),
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: cores.card,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: cores.borda),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(Fmt.monthYear(f.month),
+                  style: TextStyle(color: cores.texto, fontSize: 14)),
+            ),
+            Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: cor.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(f.status.rotulo,
+                  style: TextStyle(
+                      color: cor, fontSize: 12, fontWeight: FontWeight.w600)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
