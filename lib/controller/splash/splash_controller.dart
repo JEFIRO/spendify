@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:get/get.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/routes/app_pages.dart';
+import 'package:spendify/services/recurrence_runner.dart';
 import 'package:spendify/widgets/bottom_navigation.dart';
 
 class SplashController extends GetxController {
@@ -40,6 +41,9 @@ class SplashController extends GetxController {
         } else if (!fezDiagnostico) {
           Get.offAllNamed(Routes.DIAGNOSIS);
         } else {
+          // Gera as contas fixas do mês antes de abrir a casa, para o
+          // contador de "A confirmar" já aparecer certo.
+          await RecurrenceRunner.gerarDoMes();
           Get.offAll(const BottomNav());
         }
       } catch (_) {
