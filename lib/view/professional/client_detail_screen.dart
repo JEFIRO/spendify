@@ -8,6 +8,7 @@ import 'package:spendify/controller/professional/professional_controller.dart';
 import 'package:spendify/model/month_closure_model.dart';
 import 'package:spendify/model/professional_models.dart';
 import 'package:spendify/view/finance/finance_widgets.dart';
+import 'package:spendify/view/professional/advice_screen.dart';
 
 class ClientDetailScreen extends StatelessWidget {
   final String clientId;
@@ -53,6 +54,8 @@ class ClientDetailScreen extends StatelessWidget {
             children: [
               if (c.esperaRevisao) _Revisar(c: c, painel: painel, cores: cores),
               _Resumo(c: c, cores: cores),
+              const SizedBox(height: 14),
+              _AtalhoPlano(c: c, cores: cores),
               const SizedBox(height: 22),
               if (ctrl.categorias.isNotEmpty) ...[
                 _Titulo('Para onde foi o dinheiro este mês', cores),
@@ -90,6 +93,56 @@ class ClientDetailScreen extends StatelessWidget {
       }),
     );
   }
+}
+
+/// Leva ao plano de ações: recomendações e reuniões deste cliente.
+class _AtalhoPlano extends StatelessWidget {
+  final ClientOverview c;
+  final FinCores cores;
+  const _AtalhoPlano({required this.c, required this.cores});
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: () => Get.to(
+            () => AdviceScreen(clientId: c.clientId, clientName: c.name)),
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: cores.card,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: cores.borda),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Plano de ações',
+                        style: TextStyle(
+                            color: cores.texto,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 3),
+                    Text(
+                      c.nextMeetingAt != null
+                          ? 'Conversa ${Fmt.dayMonthHour(c.nextMeetingAt!)}'
+                          : (c.pendingRecommendations > 0
+                              ? (c.pendingRecommendations == 1
+                                  ? '1 recomendação sem resposta'
+                                  : '${c.pendingRecommendations} recomendações sem resposta')
+                              : 'Recomendar e marcar conversa'),
+                      style: TextStyle(color: cores.apagado, fontSize: 12.5),
+                    ),
+                  ],
+                ),
+              ),
+              Text('→', style: TextStyle(color: cores.apagado, fontSize: 18)),
+            ],
+          ),
+        ),
+      );
 }
 
 class _Titulo extends StatelessWidget {

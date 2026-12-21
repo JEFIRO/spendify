@@ -155,7 +155,16 @@ class _Cartao extends StatelessWidget {
                     cores: cores),
               ],
             ),
-            if (c.totalDebt > 0 || c.openInvoices > 0 || c.pendingCount > 0) ...[
+            if (c.nextMeetingAt != null) ...[
+              const SizedBox(height: 10),
+              Text('Conversa ${Fmt.dayMonthHour(c.nextMeetingAt!)}',
+                  style: const TextStyle(
+                      color: AppColor.primary, fontSize: 12.5)),
+            ],
+            if (c.totalDebt > 0 ||
+                c.openInvoices > 0 ||
+                c.pendingCount > 0 ||
+                c.pendingRecommendations > 0) ...[
               const SizedBox(height: 10),
               Wrap(
                 spacing: 8,
@@ -177,6 +186,13 @@ class _Cartao extends StatelessWidget {
                             ? '1 a confirmar'
                             : '${c.pendingCount} a confirmar',
                         cor: AppColor.warning,
+                        cores: cores),
+                  if (c.pendingRecommendations > 0)
+                    _Pastilha(
+                        texto: c.pendingRecommendations == 1
+                            ? '1 sem resposta'
+                            : '${c.pendingRecommendations} sem resposta',
+                        cor: AppColor.primary,
                         cores: cores),
                 ],
               ),

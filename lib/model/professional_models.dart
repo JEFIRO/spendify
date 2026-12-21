@@ -18,6 +18,8 @@ class ClientOverview {
   final double totalDebt;
   final double openInvoices;
   final int pendingCount;
+  final DateTime? nextMeetingAt;
+  final int pendingRecommendations;
 
   const ClientOverview({
     required this.clientId,
@@ -33,6 +35,8 @@ class ClientOverview {
     required this.totalDebt,
     required this.openInvoices,
     required this.pendingCount,
+    this.nextMeetingAt,
+    required this.pendingRecommendations,
   });
 
   factory ClientOverview.fromJson(Map<String, dynamic> j) => ClientOverview(
@@ -51,6 +55,11 @@ class ClientOverview {
         totalDebt: _num(j['total_debt']),
         openInvoices: _num(j['open_invoices']),
         pendingCount: (j['pending_count'] as num?)?.toInt() ?? 0,
+        nextMeetingAt: j['next_meeting_at'] == null
+            ? null
+            : DateTime.parse(j['next_meeting_at'] as String).toLocal(),
+        pendingRecommendations:
+            (j['pending_recommendations'] as num?)?.toInt() ?? 0,
       );
 
   static double _num(dynamic v) => (v as num?)?.toDouble() ?? 0;

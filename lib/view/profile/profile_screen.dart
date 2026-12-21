@@ -8,7 +8,9 @@ import 'package:spendify/routes/app_pages.dart';
 import 'package:spendify/view/finance/accounts_screen.dart';
 import 'package:spendify/view/finance/cards_screen.dart';
 import 'package:spendify/view/finance/debts_screen.dart';
+import 'package:spendify/controller/professional/advice_controller.dart';
 import 'package:spendify/view/finance/closure_screen.dart';
+import 'package:spendify/view/finance/my_advice_screen.dart';
 import 'package:spendify/view/finance/csv_import_screen.dart';
 import 'package:spendify/view/finance/pending_screen.dart';
 import 'package:spendify/view/finance/recurrences_screen.dart';
@@ -148,6 +150,50 @@ class ProfileScreen extends StatelessWidget {
                 textMuted: textMuted,
                 divColor: divColor,
                 onTap: () => Get.to(() => const PendingScreen()),
+              );
+            }),
+
+            // "Meu plano" vem logo depois de "A confirmar" porque as duas são
+            // coisas que esperam o cliente. Enterrá-lo no fim da lista faria
+            // uma recomendação ficar sem resposta por não ter sido vista.
+            Obx(() {
+              final plano = myAdviceController();
+              final n = plano.aDecidir;
+              final proxima = plano.proxima;
+              return _SettingRow(
+                icon: PhosphorIconsLight.handshake,
+                label: 'Meu plano',
+                subtitle: proxima != null
+                    ? 'Conversa ${Fmt.dayMonthHour(proxima.scheduledAt)}'
+                    : (n == 0
+                        ? 'Recomendações e conversas'
+                        : 'Esperando sua resposta'),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (n > 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 9, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: AppColor.warning,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text('$n',
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700)),
+                      ),
+                    const SizedBox(width: 8),
+                    PhosphorIcon(PhosphorIconsLight.caretRight,
+                        size: 18, color: textMuted),
+                  ],
+                ),
+                textPrimary: textPrimary,
+                textMuted: textMuted,
+                divColor: divColor,
+                onTap: () => Get.to(() => const MyAdviceScreen()),
               );
             }),
 

@@ -61,6 +61,11 @@ class Fmt {
   /// 19 dez 2026
   static String dayMonthYear(DateTime d) => DateFormat('d MMM y', locale).format(d);
 
+  /// seg, 19 dez · 19:00 — para reunião, onde a hora é o essencial e o dia
+  /// da semana é como as pessoas de fato combinam.
+  static String dayMonthHour(DateTime d) =>
+      DateFormat("EEE, d MMM '·' HH:mm", locale).format(d);
+
   /// dezembro 2026 — dois tokens de propósito: `filterTransactionsByMonth`
   /// quebra essa string no espaço e lê o ano em `parts[1]`. Pôr "de" no meio
   /// quebraria o filtro de mês da home.
