@@ -69,6 +69,18 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
         ..sort();
     }
     _preSelecionarConta();
+    _carregarTags();
+  }
+
+  /// As tags do cliente, não uma lista inventada. Se a consulta falhar, a
+  /// tela segue: o seletor ainda deixa criar as tags na hora.
+  Future<void> _carregarTags() async {
+    try {
+      final tags = await _repo.tagsUsadas();
+      if (mounted) setState(() => _tagsConhecidas = tags);
+    } catch (e) {
+      debugPrint('NewEntryScreen: não deu para ler as tags — $e');
+    }
   }
 
   /// A última conta usada vem marcada; na falta dela, a primeira da lista.

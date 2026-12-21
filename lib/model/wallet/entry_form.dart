@@ -34,7 +34,15 @@ extension TransactionTypeX on TransactionType {
 }
 
 /// De quanto em quanto tempo o lançamento se repete.
-enum Repeticao { naoRecorrente, diaria, semanal, quinzenal, mensal, anual, parcelada }
+enum Repeticao {
+  naoRecorrente,
+  diaria,
+  semanal,
+  quinzenal,
+  mensal,
+  anual,
+  parcelada
+}
 
 extension RepeticaoX on Repeticao {
   String get rotulo {
@@ -119,8 +127,7 @@ const List<CategoriaDeLancamento> categoriasDeReceita = [
   CategoriaDeLancamento(
       'Investimentos', PhosphorIconsLight.trendUp, Color(0xFF64B5F6),
       subcategorias: ['Rendimento', 'Dividendos', 'Resgate', 'Outros']),
-  CategoriaDeLancamento(
-      'Aluguéis', PhosphorIconsLight.house, Color(0xFFBA9BE8),
+  CategoriaDeLancamento('Aluguéis', PhosphorIconsLight.house, Color(0xFFBA9BE8),
       subcategorias: ['Imóvel', 'Equipamento', 'Outros']),
   CategoriaDeLancamento(
       'Reembolsos', PhosphorIconsLight.arrowUDownLeft, Color(0xFFFFB74D),
@@ -129,7 +136,8 @@ const List<CategoriaDeLancamento> categoriasDeReceita = [
       subcategorias: ['Outros']),
   CategoriaDeLancamento('Vendas', PhosphorIconsLight.tag, Color(0xFF9FA8DA),
       subcategorias: ['Produto', 'Usado', 'Outros']),
-  CategoriaDeLancamento('Outros', PhosphorIconsLight.dotsThree, Color(0xFF90A4AE)),
+  CategoriaDeLancamento(
+      'Outros', PhosphorIconsLight.dotsThree, Color(0xFF90A4AE)),
 ];
 
 /// Estado do formulário. GetX, como o resto do app.
@@ -172,15 +180,15 @@ class EntryFormController extends GetxController {
   double get valor => centavos.value / 100;
 
   /// Em parcelada, o valor digitado é o total.
-  double get valorDaOcorrencia =>
-      repeticao.value.ehParcelada && vezes.value > 1
-          ? valor / vezes.value
-          : valor;
+  double get valorDaOcorrencia => repeticao.value.ehParcelada && vezes.value > 1
+      ? valor / vezes.value
+      : valor;
 
   int get ocorrencias => repeticao.value.repete ? vezes.value : 1;
 
   /// A data que manda: é ela que decide em que mês o lançamento aparece.
-  DateTime get dataDoMes => efetivada.value ? efetivacao.value : vencimento.value;
+  DateTime get dataDoMes =>
+      efetivada.value ? efetivacao.value : vencimento.value;
 
   bool get podeSalvar => centavos.value > 0;
 
@@ -191,7 +199,11 @@ class EntryFormController extends GetxController {
       observacoes.text.trim().isNotEmpty ||
       tags.isNotEmpty ||
       repeticao.value.repete ||
-      categoria.value != null ||
+      // A categoria já nasce escolhida; só conta como alteração quando o
+      // usuário troca. Sem isso, fechar a tela recém-aberta, sem ter tocado
+      // em nada, pedia confirmação para descartar.
+      categoria.value != categoriasDisponiveis.first ||
+      subcategoria.value != 'Outros' ||
       vencimento.value != _hoje();
 
   List<CategoriaDeLancamento> get categoriasDisponiveis =>
@@ -206,27 +218,62 @@ class EntryFormController extends GetxController {
   /// Espelha `categoryList` de utils.dart, com as subcategorias que a tela
   /// precisa. Quando as categorias virarem tabela, as duas somem juntas.
   static const List<(String, PhosphorIconData, List<String>)> _despesaBase = [
-    ('Alimentação', PhosphorIconsLight.forkKnife,
-        ['Restaurante', 'Delivery', 'Lanche', 'Outros']),
-    ('Mercado', PhosphorIconsLight.shoppingCart,
-        ['Supermercado', 'Feira', 'Açougue', 'Outros']),
-    ('Transporte', PhosphorIconsLight.bus,
-        ['Aplicativo', 'Ônibus', 'Combustível', 'Outros']),
-    ('Carro', PhosphorIconsLight.car,
-        ['Combustível', 'Manutenção', 'Seguro', 'IPVA', 'Outros']),
-    ('Compras', PhosphorIconsLight.bag, ['Roupas', 'Casa', 'Eletrônicos', 'Outros']),
-    ('Contas', PhosphorIconsLight.lightning,
-        ['Luz', 'Água', 'Internet', 'Telefone', 'Aluguel', 'Outros']),
-    ('Saúde', PhosphorIconsLight.pill,
-        ['Farmácia', 'Consulta', 'Plano', 'Exames', 'Outros']),
-    ('Lazer', PhosphorIconsLight.filmSlate,
-        ['Cinema', 'Bar', 'Streaming', 'Outros']),
-    ('Viagem', PhosphorIconsLight.airplane,
-        ['Passagem', 'Hospedagem', 'Passeio', 'Outros']),
+    (
+      'Alimentação',
+      PhosphorIconsLight.forkKnife,
+      ['Restaurante', 'Delivery', 'Lanche', 'Outros']
+    ),
+    (
+      'Mercado',
+      PhosphorIconsLight.shoppingCart,
+      ['Supermercado', 'Feira', 'Açougue', 'Outros']
+    ),
+    (
+      'Transporte',
+      PhosphorIconsLight.bus,
+      ['Aplicativo', 'Ônibus', 'Combustível', 'Outros']
+    ),
+    (
+      'Carro',
+      PhosphorIconsLight.car,
+      ['Combustível', 'Manutenção', 'Seguro', 'IPVA', 'Outros']
+    ),
+    (
+      'Compras',
+      PhosphorIconsLight.bag,
+      ['Roupas', 'Casa', 'Eletrônicos', 'Outros']
+    ),
+    (
+      'Contas',
+      PhosphorIconsLight.lightning,
+      ['Luz', 'Água', 'Internet', 'Telefone', 'Aluguel', 'Outros']
+    ),
+    (
+      'Saúde',
+      PhosphorIconsLight.pill,
+      ['Farmácia', 'Consulta', 'Plano', 'Exames', 'Outros']
+    ),
+    (
+      'Lazer',
+      PhosphorIconsLight.filmSlate,
+      ['Cinema', 'Bar', 'Streaming', 'Outros']
+    ),
+    (
+      'Viagem',
+      PhosphorIconsLight.airplane,
+      ['Passagem', 'Hospedagem', 'Passeio', 'Outros']
+    ),
     ('Investimentos', PhosphorIconsLight.trendUp, ['Aporte', 'Outros']),
-    ('Educação', PhosphorIconsLight.graduationCap,
-        ['Curso', 'Material', 'Mensalidade', 'Outros']),
-    ('Assinaturas', PhosphorIconsLight.receipt, ['Streaming', 'Software', 'Outros']),
+    (
+      'Educação',
+      PhosphorIconsLight.graduationCap,
+      ['Curso', 'Material', 'Mensalidade', 'Outros']
+    ),
+    (
+      'Assinaturas',
+      PhosphorIconsLight.receipt,
+      ['Streaming', 'Software', 'Outros']
+    ),
     ('Presentes', PhosphorIconsLight.gift, ['Outros']),
     ('Outros', PhosphorIconsLight.tag, ['Outros']),
   ];

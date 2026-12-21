@@ -50,6 +50,24 @@ class TransactionRepository {
         .toList();
   }
 
+  /// As tags que o cliente já usou, para a tela de lançamento oferecer as
+  /// dele em vez de uma lista inventada. Sem tabela própria: elas vivem na
+  /// coluna `tags` das próprias movimentações (0021_entry_details.sql).
+  Future<List<String>> tagsUsadas({int limite = 400}) async {
+    final rows = await supabaseC
+        .from('transactions')
+        .select('tags')
+        .eq('user_id', _uid)
+        .order('date', ascending: false)
+        .limit(limite);
+    final todas = <String>{};
+    for (final r in rows) {
+      final t = r['tags'];
+      if (t is List) todas.addAll(t.cast<String>());
+    }
+    return todas.toList()..sort();
+  }
+
   /// Movimentações esperando confirmação do cliente — vindas de recorrência,
   /// importação ou áudio. O PRD exige confirmação antes de valer.
   Future<List<TransactionModel>> pending() async {
@@ -91,10 +109,8 @@ class TransactionRepository {
     return TransactionModel.fromJson(row);
   }
 
-  Future<void> confirm(String id) => supabaseC
-      .from('transactions')
-      .update({'confirmation_status': 'confirmed', 'updated_at': _now()})
-      .eq('id', id);
+  Future<void> confirm(String id) => supabaseC.from('transactions').update(
+      {'confirmation_status': 'confirmed', 'updated_at': _now()}).eq('id', id);
 
   /// Ajusta uma movimentação antes de confirmá-la. O PRD pede confirmação
   /// **e ajuste** por ocorrência: a recorrência traz o valor do mês passado,
@@ -249,8 +265,7 @@ class TransactionRepository {
       // como aberta do que ficar quitada sem o dinheiro ter saído.
       await supabaseC
           .from('card_invoices')
-          .update({'status': 'closed', 'paid_at': null})
-          .eq('id', invoice.id!);
+          .update({'status': 'closed', 'paid_at': null}).eq('id', invoice.id!);
       rethrow;
     }
   }

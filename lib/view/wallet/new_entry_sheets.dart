@@ -634,6 +634,15 @@ class _SeletorDeTagsState extends State<_SeletorDeTags> {
                     if (!_marcadas.remove(t)) _marcadas.add(t);
                   }),
                 ),
+              // Sem tags e sem busca, o sheet ficaria um vazio sem explicação.
+              if (visiveis.isEmpty && !podeCriar)
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(24, 20, 24, 20),
+                  child: Text(
+                    'Nenhuma tag ainda. Escreva acima para criar a primeira.',
+                    style: TextStyle(color: cinzaTexto, fontSize: 14),
+                  ),
+                ),
             ],
           ),
         ),
@@ -650,8 +659,10 @@ class _SeletorDeTagsState extends State<_SeletorDeTags> {
               ),
             ),
             child: Text(
+              // Vazio, o botão apenas fecha: 'Sem tags' soava como uma
+              // escolha a tomar, e não como o fim da conversa.
               _marcadas.isEmpty
-                  ? 'Sem tags'
+                  ? 'Pronto'
                   : 'Usar ${_marcadas.length} tag${_marcadas.length > 1 ? 's' : ''}',
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
