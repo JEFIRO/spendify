@@ -16,9 +16,10 @@ import 'package:spendify/controller/savings_controller/savings_controller.dart';
 import 'package:spendify/controller/wallet_controller/wallet_controller.dart';
 import 'package:spendify/controller/walkthrough_controller.dart';
 import 'package:spendify/model/monthly/month_totals.dart';
+import 'package:spendify/model/wallet/entry_form.dart';
+import 'package:spendify/view/wallet/new_entry_screen.dart';
 import 'package:spendify/model/savings_goal_model.dart';
 import 'package:spendify/services/insights_service.dart';
-import 'package:spendify/view/wallet/add_transaction_screen.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:spendify/view/wallet/sms_import_screen.dart';
 import 'package:spendify/config/formatters.dart';
@@ -593,8 +594,8 @@ class _MonthSummary extends StatelessWidget {
                     child: _QuickAction(
                       label: 'Despesa',
                       color: AppColor.expense,
-                      onTap: () => Get.to(() =>
-                          const AddTransactionScreen(initialType: 'expense')),
+                      onTap: () => Get.to(() => const NewEntryScreen(
+                          tipo: TransactionType.expense)),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -602,8 +603,8 @@ class _MonthSummary extends StatelessWidget {
                     child: _QuickAction(
                       label: 'Receita',
                       color: AppColor.income,
-                      onTap: () => Get.to(() =>
-                          const AddTransactionScreen(initialType: 'income')),
+                      onTap: () => Get.to(() => const NewEntryScreen(
+                          tipo: TransactionType.income)),
                     ),
                   ),
                 ],

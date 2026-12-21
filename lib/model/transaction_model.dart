@@ -43,6 +43,16 @@ class TransactionModel {
   /// 'in' ou 'out'; só em transferências.
   final String? flow;
 
+  /// Detalhes que a tela de lançamento coleta (0021_entry_details.sql).
+  ///
+  /// `date` continua sendo a data que manda no mês. Estas duas ficam ao lado
+  /// como registro do combinado e do que de fato aconteceu.
+  final String? subcategory;
+  final String? notes;
+  final List<String> tags;
+  final DateTime? dueDate;
+  final DateTime? settledDate;
+
   const TransactionModel({
     this.id,
     required this.userId,
@@ -64,6 +74,11 @@ class TransactionModel {
     this.installmentsTotal,
     this.transferGroupId,
     this.flow,
+    this.subcategory,
+    this.notes,
+    this.tags = const [],
+    this.dueDate,
+    this.settledDate,
   });
 
   bool get isTransfer => type == 'transfer';
@@ -106,6 +121,11 @@ class TransactionModel {
       installmentsTotal: (json['installments_total'] as num?)?.toInt(),
       transferGroupId: json['transfer_group_id'] as String?,
       flow: json['flow'] as String?,
+      subcategory: json['subcategory'] as String?,
+      notes: json['notes'] as String?,
+      tags: (json['tags'] as List?)?.cast<String>() ?? const [],
+      dueDate: _data(json['due_date']),
+      settledDate: _data(json['settled_date']),
     );
   }
 
@@ -137,8 +157,19 @@ class TransactionModel {
     put('installments_total', installmentsTotal);
     put('transfer_group_id', transferGroupId);
     put('flow', flow);
+    put('subcategory', subcategory);
+    put('notes', notes);
+    if (tags.isNotEmpty) m['tags'] = tags;
+    put('due_date', _texto(dueDate));
+    put('settled_date', _texto(settledDate));
     return m;
   }
+
+  /// Colunas `date` do Postgres chegam como 'aaaa-mm-dd'.
+  static DateTime? _data(dynamic v) =>
+      v == null ? null : DateTime.parse(v as String);
+
+  static String? _texto(DateTime? d) => d?.toIso8601String().split('T').first;
 
   TransactionModel copyWith({
     String? id,
@@ -179,5 +210,10 @@ class TransactionModel {
         installmentsTotal: installmentsTotal ?? this.installmentsTotal,
         transferGroupId: transferGroupId ?? this.transferGroupId,
         flow: flow ?? this.flow,
+        subcategory: subcategory,
+        notes: notes,
+        tags: tags,
+        dueDate: dueDate,
+        settledDate: settledDate,
       );
 }

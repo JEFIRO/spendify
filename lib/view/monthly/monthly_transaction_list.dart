@@ -258,6 +258,9 @@ class ListaCarregando extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.only(top: 24),
       physics: const NeverScrollableScrollPhysics(),
+      // Vive dentro de um sliver, que não limita a altura: sem isto a lista
+      // pede espaço infinito e o render quebra.
+      shrinkWrap: true,
       children: [
         for (var i = 0; i < 3; i++)
           Padding(

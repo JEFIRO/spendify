@@ -15,7 +15,8 @@ import 'package:spendify/view/home/home_screen.dart';
 import 'package:spendify/view/profile/profile_screen.dart';
 import 'package:spendify/view/splits/splits_screen.dart';
 import 'package:spendify/view/wallet/statistics_screen.dart';
-import 'package:spendify/view/wallet/add_transaction_screen.dart';
+import 'package:spendify/model/wallet/entry_form.dart';
+import 'package:spendify/view/wallet/new_entry_screen.dart';
 import 'package:spendify/config/feature_flags.dart';
 import 'package:spendify/view/finance/accounts_screen.dart';
 import 'package:spendify/widgets/app_drawer.dart';
@@ -77,12 +78,12 @@ class _BottomNavState extends State<BottomNav> {
 
   void _addExpense() {
     _closeDial();
-    Get.to(() => const AddTransactionScreen(initialType: 'expense'));
+    Get.to(() => const NewEntryScreen(tipo: TransactionType.expense));
   }
 
   void _addIncome() {
     _closeDial();
-    Get.to(() => const AddTransactionScreen(initialType: 'income'));
+    Get.to(() => const NewEntryScreen(tipo: TransactionType.income));
   }
 
   void _addTransfer() {

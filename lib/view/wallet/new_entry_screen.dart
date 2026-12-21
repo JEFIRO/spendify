@@ -1,0 +1,1264 @@
+// Tela de lançamento: "Nova Receita" e "Nova Despesa" são a mesma tela.
+//
+// O `TransactionType` troca título, cor de destaque e a lista de categorias.
+// Nada mais muda — as regras do razão valem igual para os dois lados.
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:get/get.dart';
+import 'package:intl/intl.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:spendify/controller/finance/accounts_controller.dart';
+import 'package:spendify/controller/monthly/selected_month_controller.dart';
+import 'package:spendify/data/repositories/transaction_repository.dart';
+import 'package:spendify/main.dart';
+import 'package:spendify/model/finance_models.dart';
+import 'package:spendify/model/transaction_model.dart';
+import 'package:spendify/model/wallet/entry_form.dart';
+import 'package:spendify/view/wallet/new_entry_sheets.dart';
+
+const Color _fundo = Color(0xFF0A0A0A);
+const Color _divisor = Color(0x14FFFFFF);
+const Color _iconeCinza = Color(0xFFB0B0B0);
+const Color _rotuloCinza = Color(0xFF9AA0A6);
+const double _colunaDoIcone = 64;
+
+final NumberFormat _real =
+    NumberFormat.currency(locale: 'pt_BR', symbol: r'R$');
+final DateFormat _dia = DateFormat('dd/MM/yyyy', 'pt_BR');
+final DateFormat _hora = DateFormat('HH:mm');
+final DateFormat _mesPorExtenso = DateFormat('MMMM', 'pt_BR');
+
+class NewEntryScreen extends StatefulWidget {
+  final TransactionType tipo;
+  const NewEntryScreen({super.key, this.tipo = TransactionType.income});
+
+  @override
+  State<NewEntryScreen> createState() => _NewEntryScreenState();
+}
+
+class _NewEntryScreenState extends State<NewEntryScreen> {
+  late final EntryFormController f =
+      Get.put(EntryFormController(widget.tipo), tag: widget.tipo.name);
+
+  final _repo = TransactionRepository();
+  final _descricaoFocus = FocusNode();
+
+  AccountsController? _contasCtrl;
+  SelectedMonthController? _mesCtrl;
+
+  /// Descrições já usadas, para o autocompletar. Vêm do que o mês carregado
+  /// já tem em mãos — nenhuma consulta nova só para sugerir texto.
+  List<String> _descricoesConhecidas = const [];
+  List<String> _tagsConhecidas = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _contasCtrl = Get.isRegistered<AccountsController>()
+        ? Get.find<AccountsController>()
+        : Get.put(AccountsController());
+    if (Get.isRegistered<SelectedMonthController>()) {
+      _mesCtrl = Get.find<SelectedMonthController>();
+      _descricoesConhecidas = _mesCtrl!.transacoes
+          .map((t) => t.descricao.trim())
+          .where((d) => d.isNotEmpty)
+          .toSet()
+          .toList()
+        ..sort();
+    }
+    _preSelecionarConta();
+  }
+
+  /// A última conta usada vem marcada; na falta dela, a primeira da lista.
+  ///
+  /// Quem guarda essa escolha é o aparelho: o mês carregado traz as
+  /// movimentações, mas não de qual conta cada uma saiu.
+  static const _chaveDaUltimaConta = 'ultima_conta_do_lancamento';
+
+  Future<void> _preSelecionarConta() async {
+    final prefs = await SharedPreferences.getInstance();
+    final ultima = prefs.getString(_chaveDaUltimaConta);
+    final contas = _contasCtrl?.contas;
+    if (contas == null) return;
+
+    void escolher() {
+      if (f.contaId.value != null || contas.isEmpty) return;
+      f.contaId.value =
+          contas.any((c) => c.id == ultima) ? ultima : contas.first.id;
+    }
+
+    escolher();
+    ever<List<AccountModel>>(contas, (_) => escolher());
+  }
+
+  Future<void> _lembrarConta(String id) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_chaveDaUltimaConta, id);
+  }
+
+  @override
+  void dispose() {
+    _descricaoFocus.dispose();
+    Get.delete<EntryFormController>(tag: widget.tipo.name);
+    super.dispose();
+  }
+
+  // ───────────────────────────────────────────────────────── ações
+
+  Future<void> _fechar() async {
+    if (!f.temAlteracoes) {
+      if (mounted) Navigator.of(context).pop();
+      return;
+    }
+    final descartar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: fundoDoSheet,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: const Text('Descartar alterações?',
+            style: TextStyle(color: Colors.white, fontSize: 18)),
+        content: const Text(
+          'O que você preencheu não será salvo.',
+          style: TextStyle(color: _rotuloCinza, fontSize: 15, height: 1.4),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child:
+                const Text('Cancelar', style: TextStyle(color: _rotuloCinza)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text('Descartar',
+                style: TextStyle(color: widget.tipo.destaque)),
+          ),
+        ],
+      ),
+    );
+    if (descartar == true && mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _salvar() async {
+    final falta = f.faltando;
+    if (falta.isNotEmpty) {
+      f.errosVisiveis.addAll(falta);
+      _avisar(_textoDoQueFalta(falta));
+      return;
+    }
+
+    final userId = supabaseC.auth.currentUser?.id;
+    if (userId == null) {
+      _avisar('Sua sessão expirou. Entre de novo para salvar.');
+      return;
+    }
+
+    f.salvando.value = true;
+    try {
+      final base = f.dataDoMes;
+      final rep = f.repeticao.value;
+      final total = f.ocorrencias;
+      final valor = f.valorDaOcorrencia;
+      final descricao = f.descricao.text.trim().isEmpty
+          ? (f.categoria.value?.nome ?? widget.tipo.substantivo)
+          : f.descricao.text.trim();
+      final observacoes = f.observacoes.text.trim();
+      final marcadores = f.tagsComHashtags;
+      // Quantos dias o vencimento está à frente da data que vai para `date`:
+      // a mesma distância vale para cada ocorrência da recorrência.
+      final adianto = f.vencimento.value.difference(base).inDays;
+
+      for (var i = 0; i < total; i++) {
+        await _repo.add(TransactionModel(
+          userId: userId,
+          amount: valor,
+          description: descricao,
+          type: widget.tipo.valorNoBanco,
+          category: f.categoria.value?.nome ?? 'Outros',
+          date: rep.proxima(base, i),
+          accountId: f.contaId.value,
+          // Só a primeira ocorrência nasce efetivada: as seguintes ainda não
+          // aconteceram, e entrar como realizadas inflaria o saldo.
+          confirmationStatus:
+              f.efetivada.value && i == 0 ? 'confirmed' : 'pending',
+          source: 'manual',
+          installmentNumber: rep.ehParcelada ? i + 1 : null,
+          installmentsTotal: rep.ehParcelada ? total : null,
+          subcategory: f.subcategoria.value,
+          notes: observacoes.isEmpty ? null : observacoes,
+          tags: marcadores,
+          dueDate: rep.proxima(base, i).add(Duration(days: adianto)),
+          // Só a ocorrência que nasce efetivada tem data de efetivação; as
+          // outras recebem a sua quando forem confirmadas.
+          settledDate: f.efetivada.value && i == 0 ? f.efetivacao.value : null,
+        ));
+      }
+
+      await _lembrarConta(f.contaId.value!);
+
+      if (!mounted) return;
+      await _atualizarHome(base);
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      debugPrint('NewEntryScreen: falha ao salvar — $e');
+      _avisar('Não deu para salvar. Confira a conexão e tente de novo.');
+    } finally {
+      f.salvando.value = false;
+    }
+  }
+
+  String _textoDoQueFalta(List<String> falta) {
+    if (falta.contains('valor')) return 'Informe um valor maior que zero.';
+    if (falta.contains('conta')) return 'Escolha a conta.';
+    return 'Escolha a categoria.';
+  }
+
+  /// Recarrega o mês que está no topo da home. Se o lançamento caiu em outro
+  /// mês, o aviso oferece ir até lá — senão ele some da vista sem explicação.
+  Future<void> _atualizarHome(DateTime data) async {
+    final ctrl = _mesCtrl;
+    if (ctrl == null) return;
+
+    final atual = ctrl.mesSelecionado.value;
+    final outroMes = data.year != atual.year || data.month != atual.month;
+
+    await ctrl.carregar();
+
+    if (!mounted || !outroMes) return;
+    final nome = _mesPorExtenso.format(data);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      backgroundColor: fundoDoSheet,
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      content: Text(
+        '${widget.tipo.substantivo} salva em ${nome[0].toUpperCase()}${nome.substring(1)}',
+        style: const TextStyle(color: Colors.white),
+      ),
+      action: SnackBarAction(
+        label: 'Ver',
+        textColor: widget.tipo.destaque,
+        onPressed: () => ctrl.irPara(DateTime(data.year, data.month)),
+      ),
+    ));
+  }
+
+  void _avisar(String texto) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      backgroundColor: fundoDoSheet,
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      content: Text(texto, style: const TextStyle(color: Colors.white)),
+    ));
+  }
+
+  // ───────────────────────────────────────────────────────── build
+
+  @override
+  Widget build(BuildContext context) {
+    final destaque = widget.tipo.destaque;
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (jaSaiu, _) {
+        if (!jaSaiu) _fechar();
+      },
+      child: Scaffold(
+        backgroundColor: _fundo,
+        resizeToAvoidBottomInset: true,
+        appBar: _barra(destaque),
+        body: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.only(bottom: 32),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _linhaDescricao(),
+                const _Divisor(),
+                _linhaValor(destaque),
+                const _Divisor(),
+                _linhaRepeticao(),
+                _linhaDeVezes(destaque),
+                const _Divisor(),
+                _linhaVencimento(),
+                const _Divisor(),
+                _linhaEfetivada(destaque),
+                const _Divisor(),
+                _linhaCategoria(destaque),
+                const _Divisor(),
+                _linhaSubcategoria(destaque),
+                const _Divisor(),
+                _linhaConta(destaque),
+                const _Divisor(),
+                _linhaTags(destaque),
+                const _Divisor(),
+                _linhaLancamento(),
+                _linhaEfetivacao(),
+                const _Divisor(),
+                _linhaObservacoes(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  PreferredSizeWidget _barra(Color destaque) {
+    return AppBar(
+      backgroundColor: _fundo,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      leading: IconButton(
+        onPressed: _fechar,
+        tooltip: 'Fechar',
+        icon: const Icon(Icons.close, color: Colors.white),
+      ),
+      title: Text(
+        widget.tipo.titulo,
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 22,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+      titleSpacing: 0,
+      actions: [
+        Obx(() {
+          final pode = f.podeSalvar && !f.salvando.value;
+          return Opacity(
+            opacity: pode ? 1 : 0.4,
+            child: Semantics(
+              button: true,
+              enabled: pode,
+              label: 'Salvar ${widget.tipo.substantivo.toLowerCase()}',
+              child: FilledButton(
+                onPressed: pode ? _salvar : null,
+                style: FilledButton.styleFrom(
+                  backgroundColor: destaque,
+                  disabledBackgroundColor: destaque,
+                  foregroundColor: const Color(0xFF0A0A0A),
+                  disabledForegroundColor: const Color(0xFF0A0A0A),
+                  minimumSize: const Size(84, 40),
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                ),
+                child: f.salvando.value
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Color(0xFF0A0A0A),
+                        ),
+                      )
+                    : const Text('Salvar',
+                        style: TextStyle(fontWeight: FontWeight.w600)),
+              ),
+            ),
+          );
+        }),
+        PopupMenuButton<String>(
+          icon: const Icon(Icons.more_vert, color: Colors.white),
+          tooltip: 'Mais opções',
+          color: fundoDoSheet,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          onSelected: (v) {
+            if (v == 'limpar') {
+              f.limpar();
+            } else {
+              _duplicarUltima();
+            }
+          },
+          itemBuilder: (_) => [
+            const PopupMenuItem(
+              value: 'limpar',
+              child:
+                  Text('Limpar campos', style: TextStyle(color: Colors.white)),
+            ),
+            PopupMenuItem(
+              value: 'duplicar',
+              child: Text(widget.tipo.duplicarUltima,
+                  style: const TextStyle(color: Colors.white)),
+            ),
+          ],
+        ),
+        const SizedBox(width: 4),
+      ],
+    );
+  }
+
+  /// Copia o último lançamento do mesmo tipo: valor, descrição e categoria.
+  /// A data não vem junto — duplicar é repetir o gasto, não a data dele.
+  void _duplicarUltima() {
+    final ultima = _mesCtrl?.transacoes.firstWhereOrNull(
+        (t) => widget.tipo.ehReceita ? t.valor > 0 : t.valor < 0);
+    if (ultima == null) {
+      _avisar('Não há ${widget.tipo.substantivo.toLowerCase()} anterior '
+          'neste mês para duplicar.');
+      return;
+    }
+    f.definirValor(ultima.valor.abs());
+    f.descricao.text = ultima.descricao;
+    final cat = f.categoriasDisponiveis
+        .firstWhereOrNull((c) => c.nome == ultima.categoria);
+    if (cat != null) f.escolherCategoria(cat);
+    setState(() {});
+  }
+
+  // ───────────────────────────────────────────────────────── linhas
+
+  Widget _linhaDescricao() {
+    return _Linha(
+      icone: PhosphorIconsLight.textAlignLeft,
+      rotuloSemantico: 'Descrição',
+      conteudo: Autocomplete<String>(
+        optionsBuilder: (valor) {
+          final t = valor.text.trim().toLowerCase();
+          if (t.isEmpty) return const Iterable<String>.empty();
+          return _descricoesConhecidas
+              .where((d) => d.toLowerCase().contains(t))
+              .take(5);
+        },
+        onSelected: (v) => f.descricao.text = v,
+        optionsViewBuilder: (ctx, aoEscolher, opcoes) => Align(
+          alignment: Alignment.topLeft,
+          child: Material(
+            color: fundoDoSheet,
+            borderRadius: BorderRadius.circular(16),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 200, maxWidth: 280),
+              child: ListView(
+                shrinkWrap: true,
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                children: [
+                  for (final o in opcoes)
+                    InkWell(
+                      onTap: () => aoEscolher(o),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 12),
+                        child: Text(o,
+                            style: const TextStyle(
+                                color: Colors.white, fontSize: 15)),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        fieldViewBuilder: (ctx, texto, foco, aoEnviar) {
+          // O Autocomplete tem controlador próprio; espelhamos no do
+          // formulário para o resto da tela continuar lendo um lugar só.
+          texto.addListener(() => f.descricao.text = texto.text);
+          return TextField(
+            controller: texto,
+            focusNode: foco,
+            textCapitalization: TextCapitalization.sentences,
+            textInputAction: TextInputAction.next,
+            style: const TextStyle(color: Colors.white, fontSize: 20),
+            decoration: const InputDecoration(
+              hintText: 'Descrição',
+              hintStyle: TextStyle(color: _rotuloCinza, fontSize: 20),
+              // O tema do app pinta e emoldura todo TextField. Nesta tela
+              // quem separa os campos é o divisor, não uma caixa.
+              filled: false,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              isDense: true,
+              contentPadding: EdgeInsets.zero,
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _linhaValor(Color destaque) {
+    return Obx(() {
+      final erro = f.errosVisiveis.contains('valor');
+      return _Linha(
+        icone: PhosphorIconsLight.currencyCircleDollar,
+        rotuloSemantico: 'Valor',
+        conteudo: _CampoDeValor(
+          centavos: f.centavos.value,
+          erro: erro,
+          aoDigitar: f.digitar,
+        ),
+        fim: IconButton(
+          tooltip: 'Calculadora',
+          onPressed: () async {
+            final r = await abrirCalculadora(
+              context,
+              inicial: f.valor,
+              destaque: destaque,
+            );
+            if (r != null) f.definirValor(r);
+          },
+          icon: const Icon(PhosphorIconsLight.calculator,
+              color: _iconeCinza, size: 24),
+        ),
+      );
+    });
+  }
+
+  Widget _linhaRepeticao() {
+    return Obx(() => _LinhaRotulada(
+          icone: PhosphorIconsLight.repeat,
+          rotulo: 'Repetição',
+          valor: f.repeticao.value.rotulo,
+          aoTocar: () => escolherRepeticao(context, f),
+          fim: const Icon(Icons.keyboard_arrow_down,
+              color: _iconeCinza, size: 24),
+        ));
+  }
+
+  Widget _linhaDeVezes(Color destaque) {
+    return Obx(() {
+      final rep = f.repeticao.value;
+      return AnimatedSize(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.topCenter,
+        child: !rep.repete
+            ? const SizedBox(width: double.infinity)
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const _Divisor(),
+                  _Linha(
+                    icone: PhosphorIconsLight.listNumbers,
+                    rotuloSemantico: rep.rotuloDaContagem,
+                    conteudo: Row(
+                      children: [
+                        Text(rep.rotuloDaContagem,
+                            style: const TextStyle(
+                                color: Colors.white, fontSize: 17)),
+                        const Spacer(),
+                        _Contador(
+                          valor: f.vezes.value,
+                          destaque: destaque,
+                          aoMudar: (v) => f.vezes.value = v,
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (rep.ehParcelada && f.centavos.value > 0)
+                    Padding(
+                      padding:
+                          const EdgeInsets.fromLTRB(_colunaDoIcone, 0, 24, 12),
+                      child: Text(
+                        '${f.vezes.value}x de ${_real.format(f.valorDaOcorrencia)}',
+                        style:
+                            const TextStyle(color: _rotuloCinza, fontSize: 14),
+                      ),
+                    ),
+                ],
+              ),
+      );
+    });
+  }
+
+  Widget _linhaVencimento() {
+    return Obx(() => _LinhaSimples(
+          icone: PhosphorIconsLight.calendarBlank,
+          texto: 'Data vencimento',
+          valor: _apelidoDaData(f.vencimento.value),
+          aoTocar: () async {
+            final d = await _escolherData(f.vencimento.value);
+            if (d != null) f.vencimento.value = d;
+          },
+        ));
+  }
+
+  Widget _linhaEfetivada(Color destaque) {
+    return Obx(() => _Linha(
+          icone: PhosphorIconsLight.checkCircle,
+          rotuloSemantico: 'Efetivada',
+          aoTocar: () => f.efetivada.toggle(),
+          conteudo: Row(
+            children: [
+              const Expanded(
+                child: Text('Efetivada',
+                    style: TextStyle(color: Colors.white, fontSize: 17)),
+              ),
+              Switch(
+                value: f.efetivada.value,
+                onChanged: (v) => f.efetivada.value = v,
+                activeTrackColor: destaque,
+                activeThumbColor: const Color(0xFF0A0A0A),
+              ),
+            ],
+          ),
+        ));
+  }
+
+  Widget _linhaCategoria(Color destaque) {
+    return Obx(() {
+      final c = f.categoria.value;
+      return _LinhaRotulada(
+        rotulo: 'Categoria',
+        valor: c?.nome ?? 'Escolher',
+        erro: f.errosVisiveis.contains('categoria'),
+        inicio: c == null ? null : DiscoDeCategoria(cor: c.cor, icone: c.icone),
+        aoTocar: () => escolherCategoria(context, f),
+        fim: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.keyboard_arrow_down, color: _iconeCinza, size: 24),
+            IconButton(
+              tooltip: 'Criar categoria',
+              onPressed: () async {
+                final nome = await criarCategoria(
+                  context,
+                  titulo: 'Nova categoria',
+                  destaque: destaque,
+                );
+                if (nome != null) {
+                  f.escolherCategoria(CategoriaDeLancamento(
+                    nome,
+                    PhosphorIconsLight.tag,
+                    destaque,
+                  ));
+                }
+              },
+              icon: const Icon(Icons.add, color: _iconeCinza, size: 22),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+
+  Widget _linhaSubcategoria(Color destaque) {
+    return Obx(() => _LinhaRotulada(
+          rotulo: 'Subcategoria',
+          valor: f.subcategoria.value,
+          inicio: const DiscoDeCategoria(
+            cor: Color(0xFFB39DDB),
+            icone: PhosphorIconsLight.shapes,
+          ),
+          aoTocar: () => escolherSubcategoria(context, f),
+          fim: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.keyboard_arrow_down,
+                  color: _iconeCinza, size: 24),
+              IconButton(
+                tooltip: 'Criar subcategoria',
+                onPressed: () async {
+                  final nome = await criarCategoria(
+                    context,
+                    titulo: 'Nova subcategoria',
+                    destaque: destaque,
+                  );
+                  if (nome != null) f.subcategoria.value = nome;
+                },
+                icon: const Icon(Icons.add, color: _iconeCinza, size: 22),
+              ),
+            ],
+          ),
+        ));
+  }
+
+  Widget _linhaConta(Color destaque) {
+    return Obx(() {
+      final contas = _contasCtrl?.contas ?? <AccountModel>[];
+      final conta = contas.firstWhereOrNull((c) => c.id == f.contaId.value);
+      return _LinhaRotulada(
+        rotulo: 'Conta',
+        valor: conta?.name ?? 'Escolher',
+        erro: f.errosVisiveis.contains('conta'),
+        inicio: conta == null ? null : SeloDeConta(nome: conta.name),
+        aoTocar: () => escolherConta(context, f, contas.toList()),
+        fim: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.keyboard_arrow_down, color: _iconeCinza, size: 24),
+            IconButton(
+              tooltip: 'Anexar comprovante',
+              onPressed: () => _avisar(
+                  'Anexar comprovante ainda não está ligado nesta versão.'),
+              icon: const Icon(PhosphorIconsLight.receipt,
+                  color: _iconeCinza, size: 22),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+
+  Widget _linhaTags(Color destaque) {
+    return Obx(() {
+      final escolhidas = f.tags.toList();
+      return _Linha(
+        icone: PhosphorIconsLight.tag,
+        rotuloSemantico: 'Tags',
+        aoTocar: () async {
+          final r = await escolherTags(
+            context,
+            escolhidas: escolhidas,
+            conhecidas: _tagsConhecidas,
+            destaque: destaque,
+          );
+          if (r != null) {
+            f.tags.value = r;
+            _tagsConhecidas = {..._tagsConhecidas, ...r}.toList()..sort();
+          }
+        },
+        conteudo: Row(
+          children: [
+            const Text('Tags',
+                style: TextStyle(color: Colors.white, fontSize: 17)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: escolhidas.isEmpty
+                  ? const SizedBox.shrink()
+                  : Wrap(
+                      alignment: WrapAlignment.end,
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final t in escolhidas.take(3))
+                          _Chip(texto: t, cor: destaque),
+                        if (escolhidas.length > 3)
+                          _Chip(
+                              texto: '+${escolhidas.length - 3}',
+                              cor: destaque),
+                      ],
+                    ),
+            ),
+          ],
+        ),
+        fim: const Icon(Icons.keyboard_arrow_right,
+            color: _iconeCinza, size: 24),
+      );
+    });
+  }
+
+  Widget _linhaLancamento() {
+    return Obx(() => _Linha(
+          icone: PhosphorIconsLight.calendarPlus,
+          rotuloSemantico: 'Data de lançamento',
+          conteudo: Row(
+            children: [
+              const Expanded(
+                child: Text('Data lançamento',
+                    style: TextStyle(color: Colors.white, fontSize: 17)),
+              ),
+              _BotaoDeTexto(
+                texto: _apelidoDaData(f.lancamento.value),
+                aoTocar: () async {
+                  final d = await _escolherData(f.lancamento.value);
+                  if (d == null) return;
+                  final h = f.lancamento.value;
+                  f.lancamento.value =
+                      DateTime(d.year, d.month, d.day, h.hour, h.minute);
+                },
+              ),
+              const SizedBox(width: 8),
+              _BotaoDeTexto(
+                texto: _hora.format(f.lancamento.value),
+                aoTocar: _escolherHora,
+              ),
+            ],
+          ),
+        ));
+  }
+
+  Widget _linhaEfetivacao() {
+    return Obx(() => AnimatedSize(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: !f.efetivada.value
+              ? const SizedBox(width: double.infinity)
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const _Divisor(),
+                    _LinhaSimples(
+                      icone: PhosphorIconsLight.calendarCheck,
+                      texto: 'Data efetivação',
+                      valor: _apelidoDaData(f.efetivacao.value),
+                      aoTocar: () async {
+                        final d = await _escolherData(f.efetivacao.value);
+                        if (d != null) f.definirEfetivacao(d);
+                      },
+                    ),
+                  ],
+                ),
+        ));
+  }
+
+  Widget _linhaObservacoes() {
+    return _Linha(
+      icone: PhosphorIconsLight.note,
+      rotuloSemantico: 'Observações e hashtags',
+      conteudo: TextField(
+        controller: f.observacoes,
+        maxLines: null,
+        minLines: 1,
+        textCapitalization: TextCapitalization.sentences,
+        style: const TextStyle(color: Colors.white, fontSize: 17),
+        decoration: const InputDecoration(
+          hintText: 'Observações e hashtags',
+          hintStyle: TextStyle(color: _rotuloCinza, fontSize: 17),
+          filled: false,
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          isDense: true,
+          contentPadding: EdgeInsets.zero,
+        ),
+      ),
+      fim: IconButton(
+        tooltip: 'O que são hashtags',
+        onPressed: _explicarHashtags,
+        icon: const Icon(PhosphorIconsLight.question,
+            color: _iconeCinza, size: 22),
+      ),
+    );
+  }
+
+  void _explicarHashtags() {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: fundoDoSheet,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: const Text('Hashtags',
+            style: TextStyle(color: Colors.white, fontSize: 18)),
+        content: const Text(
+          'Escreva #viagem no texto e "viagem" entra como tag do lançamento, '
+          'sem você precisar escolher na lista.',
+          style: TextStyle(color: _rotuloCinza, fontSize: 15, height: 1.45),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child:
+                Text('Entendi', style: TextStyle(color: widget.tipo.destaque)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ───────────────────────────────────────────────────────── datas
+
+  Future<DateTime?> _escolherData(DateTime atual) {
+    return showDatePicker(
+      context: context,
+      initialDate: atual,
+      firstDate: DateTime(atual.year - 5),
+      lastDate: DateTime(atual.year + 5),
+      builder: (ctx, filho) => Theme(
+        data: ThemeData.dark().copyWith(
+          colorScheme: ColorScheme.dark(
+            primary: widget.tipo.destaque,
+            onPrimary: const Color(0xFF0A0A0A),
+            surface: fundoDoSheet,
+            onSurface: Colors.white,
+          ),
+          dialogTheme: const DialogThemeData(backgroundColor: fundoDoSheet),
+        ),
+        child: filho!,
+      ),
+    );
+  }
+
+  Future<void> _escolherHora() async {
+    final atual = f.lancamento.value;
+    final h = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: atual.hour, minute: atual.minute),
+      builder: (ctx, filho) => Theme(
+        data: ThemeData.dark().copyWith(
+          colorScheme: ColorScheme.dark(
+            primary: widget.tipo.destaque,
+            onPrimary: const Color(0xFF0A0A0A),
+            surface: fundoDoSheet,
+            onSurface: Colors.white,
+          ),
+        ),
+        child: filho!,
+      ),
+    );
+    if (h == null) return;
+    f.lancamento.value =
+        DateTime(atual.year, atual.month, atual.day, h.hour, h.minute);
+  }
+
+  /// "Hoje", "Ontem", "Amanhã" ou a data cheia.
+  static String _apelidoDaData(DateTime d) {
+    final hoje = DateTime.now();
+    final so = DateTime(d.year, d.month, d.day);
+    final base = DateTime(hoje.year, hoje.month, hoje.day);
+    final dias = so.difference(base).inDays;
+    switch (dias) {
+      case 0:
+        return 'Hoje';
+      case -1:
+        return 'Ontem';
+      case 1:
+        return 'Amanhã';
+      default:
+        return _dia.format(d);
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════ peças
+
+/// A linha padrão: coluna fixa do ícone à esquerda, conteúdo no meio, algo
+/// opcional à direita. Altura mínima de 64 para o toque nunca ficar apertado.
+class _Linha extends StatelessWidget {
+  final IconData? icone;
+  final Widget conteudo;
+  final Widget? fim;
+  final VoidCallback? aoTocar;
+  final String rotuloSemantico;
+  final double alturaMinima;
+
+  const _Linha({
+    required this.conteudo,
+    required this.rotuloSemantico,
+    this.icone,
+    this.fim,
+    this.aoTocar,
+    this.alturaMinima = 64,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final linha = Container(
+      constraints: BoxConstraints(minHeight: alturaMinima),
+      padding: const EdgeInsets.only(right: 16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          SizedBox(
+            width: _colunaDoIcone,
+            child: icone == null
+                ? null
+                : ExcludeSemantics(
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 24),
+                      child: Icon(icone, color: _iconeCinza, size: 24),
+                    ),
+                  ),
+          ),
+          Expanded(child: conteudo),
+          if (fim != null) fim!,
+        ],
+      ),
+    );
+
+    return Semantics(
+      label: rotuloSemantico,
+      button: aoTocar != null,
+      child: aoTocar == null ? linha : InkWell(onTap: aoTocar, child: linha),
+    );
+  }
+}
+
+/// Linha de rótulo pequeno em cima e valor embaixo.
+class _LinhaRotulada extends StatelessWidget {
+  final IconData? icone;
+  final String rotulo;
+  final String valor;
+  final Widget? inicio;
+  final Widget? fim;
+  final VoidCallback aoTocar;
+  final bool erro;
+
+  const _LinhaRotulada({
+    required this.rotulo,
+    required this.valor,
+    required this.aoTocar,
+    this.icone,
+    this.inicio,
+    this.fim,
+    this.erro = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return _Linha(
+      icone: icone,
+      rotuloSemantico: '$rotulo: $valor',
+      aoTocar: aoTocar,
+      alturaMinima: 72,
+      fim: fim,
+      conteudo: Padding(
+        padding: EdgeInsets.only(left: icone == null ? 0 : 0, right: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(rotulo,
+                style: const TextStyle(color: _rotuloCinza, fontSize: 13)),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                if (inicio != null) ...[inicio!, const SizedBox(width: 10)],
+                Expanded(
+                  child: Text(
+                    valor,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: erro ? const Color(0xFFE57373) : Colors.white,
+                      fontSize: 17,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Texto à esquerda, valor à direita.
+class _LinhaSimples extends StatelessWidget {
+  final IconData icone;
+  final String texto;
+  final String valor;
+  final VoidCallback aoTocar;
+
+  const _LinhaSimples({
+    required this.icone,
+    required this.texto,
+    required this.valor,
+    required this.aoTocar,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return _Linha(
+      icone: icone,
+      rotuloSemantico: '$texto: $valor',
+      aoTocar: aoTocar,
+      conteudo: Row(
+        children: [
+          Expanded(
+            child: Text(texto,
+                style: const TextStyle(color: Colors.white, fontSize: 17)),
+          ),
+          Text(valor,
+              style: const TextStyle(color: _rotuloCinza, fontSize: 16)),
+          const SizedBox(width: 8),
+        ],
+      ),
+    );
+  }
+}
+
+class _Divisor extends StatelessWidget {
+  const _Divisor();
+
+  @override
+  Widget build(BuildContext context) =>
+      const Divider(height: 1, thickness: 1, color: _divisor);
+}
+
+/// O campo do valor. Não é um TextField: os centavos entram pela direita,
+/// como em caixa de banco, e a máscara nunca briga com o cursor.
+class _CampoDeValor extends StatefulWidget {
+  final int centavos;
+  final bool erro;
+  final void Function(String) aoDigitar;
+
+  const _CampoDeValor({
+    required this.centavos,
+    required this.erro,
+    required this.aoDigitar,
+  });
+
+  @override
+  State<_CampoDeValor> createState() => _CampoDeValorState();
+}
+
+class _CampoDeValorState extends State<_CampoDeValor> {
+  final _foco = FocusNode();
+
+  @override
+  void dispose() {
+    _foco.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final texto = _real.format(widget.centavos / 100);
+    return Semantics(
+      label: 'Valor',
+      value: texto,
+      textField: true,
+      child: Stack(
+        children: [
+          // O campo de verdade fica invisível: ele só serve para abrir o
+          // teclado numérico e receber as teclas.
+          SizedBox(
+            height: 1,
+            width: 1,
+            child: Opacity(
+              opacity: 0,
+              child: TextField(
+                focusNode: _foco,
+                keyboardType: TextInputType.number,
+                showCursor: false,
+                style: const TextStyle(color: Colors.transparent, fontSize: 1),
+                decoration: const InputDecoration(
+                  filled: false,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  contentPadding: EdgeInsets.zero,
+                ),
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                onChanged: (v) {
+                  if (v.isEmpty) return;
+                  widget.aoDigitar(v.characters.last);
+                },
+                onTapOutside: (_) => _foco.unfocus(),
+              ),
+            ),
+          ),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _foco.requestFocus(),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 48),
+              alignment: Alignment.centerLeft,
+              decoration: widget.erro
+                  ? const BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(color: Color(0xFFE57373)),
+                      ),
+                    )
+                  : null,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  texto,
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: widget.erro
+                        ? const Color(0xFFE57373)
+                        : widget.centavos == 0
+                            ? _rotuloCinza
+                            : Colors.white,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w500,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// − n + para repetições e parcelas. Mínimo de 2.
+class _Contador extends StatelessWidget {
+  final int valor;
+  final Color destaque;
+  final ValueChanged<int> aoMudar;
+
+  const _Contador({
+    required this.valor,
+    required this.destaque,
+    required this.aoMudar,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          tooltip: 'Menos uma',
+          onPressed: valor > 2 ? () => aoMudar(valor - 1) : null,
+          icon: Icon(Icons.remove,
+              color: valor > 2 ? _iconeCinza : Colors.white24, size: 22),
+        ),
+        SizedBox(
+          width: 32,
+          child: Text(
+            '$valor',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+        IconButton(
+          tooltip: 'Mais uma',
+          onPressed: valor < 120 ? () => aoMudar(valor + 1) : null,
+          icon: Icon(Icons.add, color: destaque, size: 22),
+        ),
+      ],
+    );
+  }
+}
+
+class _BotaoDeTexto extends StatelessWidget {
+  final String texto;
+  final VoidCallback aoTocar;
+  const _BotaoDeTexto({required this.texto, required this.aoTocar});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: aoTocar,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+        child: Text(texto,
+            style: const TextStyle(color: _rotuloCinza, fontSize: 16)),
+      ),
+    );
+  }
+}
+
+class _Chip extends StatelessWidget {
+  final String texto;
+  final Color cor;
+  const _Chip({required this.texto, required this.cor});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: cor.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        texto,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(color: cor, fontSize: 13),
+      ),
+    );
+  }
+}
