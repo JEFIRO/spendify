@@ -30,6 +30,9 @@ class TransactionController extends GetxController {
 
   /// null = conta (débito/dinheiro). Preenchido = compra no crédito.
   final Rxn<String> cartaoEscolhido = Rxn<String>();
+  /// Em quantas vezes. 1 = à vista. Só vale no crédito: parcelar no débito
+  /// não existe — o dinheiro sai todo de uma vez.
+  final RxInt parcelas = 1.obs;
   final Rxn<String> contaEscolhida = Rxn<String>();
 
   bool get noCredito => cartaoEscolhido.value != null;
@@ -55,6 +58,7 @@ class TransactionController extends GetxController {
   void escolherConta(String? id) {
     contaEscolhida.value = id;
     cartaoEscolhido.value = null;
+    parcelas.value = 1;
   }
 
   void escolherCartao(String id) {
@@ -120,13 +124,29 @@ class TransactionController extends GetxController {
           isSubmitted.value = false;
           return;
         }
-        await _txRepo.addCardExpense(
-          card: cartao,
-          amount: amount,
-          description: titleController.text,
-          category: selectedCategory.value,
-          date: DateTime.parse(selectedDate.value),
-        );
+        final vezes = parcelas.value;
+        if (vezes > 1) {
+          // Parcelado: cada parcela cai na fatura do seu próprio mês, e o
+          // rateio dos centavos é do modelo — a primeira absorve a sobra,
+          // para a soma das parcelas fechar com o total.
+          await _txRepo.createInstallmentPurchase(
+            description: titleController.text,
+            totalAmount: amount,
+            installments: vezes,
+            firstDueDate: DateTime.parse(selectedDate.value),
+            category: selectedCategory.value,
+            card: cartao,
+            purchasedOn: DateTime.parse(selectedDate.value),
+          );
+        } else {
+          await _txRepo.addCardExpense(
+            card: cartao,
+            amount: amount,
+            description: titleController.text,
+            category: selectedCategory.value,
+            date: DateTime.parse(selectedDate.value),
+          );
+        }
       } else {
         await supabaseC.from('transactions').insert({
           'user_id': currentUser.id,

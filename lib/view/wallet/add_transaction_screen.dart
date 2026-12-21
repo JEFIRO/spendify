@@ -120,7 +120,29 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       setState(() => _noteVisible = true);
     }
     _setType(result.type == 'expense');
+
+    // Guarda o que foi dito e o que o app entendeu, para a tela mostrar.
+    //
+    // O PRD pede confirmação com todos os campos editáveis, e isto é o
+    // formulário — o cliente revisa tudo antes de salvar. Faltava a outra
+    // metade: dizer de onde vieram os valores já preenchidos. Sem isso ele
+    // confirma sem saber o que conferir, e a confirmação vira carimbo.
+    setState(() {
+      _fraseDitada = text;
+      _veioDoDitado = {
+        if (result.amount != null) 'valor',
+        if (result.category != null) 'categoria',
+        if (result.description != null && result.description!.isNotEmpty)
+          'descrição',
+      };
+    });
   }
+
+  /// A frase que o cliente ditou, e quais campos o parser preencheu.
+  /// Nenhum áudio é guardado: o speech_to_text transcreve em streaming e só
+  /// este texto sobrevive, na memória da tela.
+  String? _fraseDitada;
+  Set<String> _veioDoDitado = const {};
 
   bool get _isEditMode => widget.transaction != null;
   String get _transactionId => widget.transaction!['id'].toString();
@@ -446,6 +468,73 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             ),
                             Divider(height: 1, color: divColor),
 
+                            // O que o app entendeu do ditado.
+                            if (_fraseDitada != null) ...[
+                              Container(
+                                margin: const EdgeInsets.fromLTRB(0, 4, 0, 10),
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: AppColor.primary
+                                      .withValues(alpha: 0.08),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                      color: AppColor.primary
+                                          .withValues(alpha: 0.25)),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        const PhosphorIcon(
+                                            PhosphorIconsLight.microphone,
+                                            color: AppColor.primary,
+                                            size: 16),
+                                        const SizedBox(width: 6),
+                                        Text('Você disse',
+                                            style: TextStyle(
+                                                color: textMuted,
+                                                fontSize: 12)),
+                                        const Spacer(),
+                                        GestureDetector(
+                                          onTap: () => setState(() {
+                                            _fraseDitada = null;
+                                            _veioDoDitado = const {};
+                                          }),
+                                          child: PhosphorIcon(
+                                              PhosphorIconsLight.x,
+                                              color: textMuted,
+                                              size: 14),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      '"$_fraseDitada"',
+                                      style: TextStyle(
+                                          color: textPrimary,
+                                          fontSize: 14,
+                                          height: 1.4,
+                                          fontStyle: FontStyle.italic),
+                                    ),
+                                    if (_veioDoDitado.isNotEmpty) ...[
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        'Preenchi ${_veioDoDitado.join(', ')} '
+                                        'a partir disso. Confira antes de '
+                                        'salvar — o áudio não foi guardado.',
+                                        style: TextStyle(
+                                            color: textMuted,
+                                            fontSize: 12,
+                                            height: 1.4),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ],
+
                             // Forma de pagamento — conta ou cartão.
                             // Sem ela a movimentação não entra em saldo
                             // nenhum e não cai em fatura.
@@ -490,6 +579,53 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                               );
                             }),
                             Divider(height: 1, color: divColor),
+
+                            // Parcelamento — só no crédito.
+                            //
+                            // No débito não existe: o dinheiro sai todo de
+                            // uma vez. Por isso a linha só aparece quando há
+                            // cartão escolhido.
+                            Obx(() {
+                              if (!controller.noCredito ||
+                                  controller.selectedType.value != 'expense') {
+                                return const SizedBox.shrink();
+                              }
+                              final vezes = controller.parcelas.value;
+                              final total = double.tryParse(
+                                      controller.amountController.text
+                                          .replaceAll(',', '.')) ??
+                                  0;
+                              return Column(
+                                children: [
+                                  _buildInfoRow(
+                                    isDark: isDark,
+                                    textPrimary: textPrimary,
+                                    textMuted: textMuted,
+                                    divColor: divColor,
+                                    icon: PhosphorIconsLight.squaresFour,
+                                    label: Text(
+                                      vezes == 1
+                                          ? 'À vista'
+                                          : '$vezes parcelas',
+                                      style: TextStyle(
+                                          color: textPrimary, fontSize: 14),
+                                    ),
+                                    trailing: Text(
+                                      vezes == 1 && total > 0
+                                          ? Fmt.money(total)
+                                          : vezes > 1 && total > 0
+                                              ? '${vezes}× ${Fmt.money(total / vezes)}'
+                                              : 'Escolher',
+                                      style: TextStyle(
+                                          color: textMuted, fontSize: 14),
+                                    ),
+                                    onTap: () => _escolherParcelas(
+                                        isDark, textPrimary, textMuted),
+                                  ),
+                                  Divider(height: 1, color: divColor),
+                                ],
+                              );
+                            }),
 
                             // Note toggle / field
                             if (!_noteVisible)
@@ -678,6 +814,78 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           },
         );
       }),
+    );
+  }
+
+  // ── Parcelamento ──────────────────────────────────────────────────────────
+
+  void _escolherParcelas(bool isDark, Color textPrimary, Color textMuted) {
+    final fundo = isDark ? AppColor.darkElevated : Colors.white;
+    final total = double.tryParse(
+            controller.amountController.text.replaceAll(',', '.')) ??
+        0;
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: fundo,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Obx(() => ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(0, 18, 0, 8),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 0, 22, 6),
+                  child: Text('Em quantas vezes',
+                      style: TextStyle(
+                          color: textPrimary,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700)),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 0, 22, 12),
+                  child: Text(
+                    'Cada parcela cai na fatura do mês dela. A despesa toda '
+                    'conta no mês da compra.',
+                    style: TextStyle(
+                        color: textMuted, fontSize: 13, height: 1.4),
+                  ),
+                ),
+                // Até 24×: acima disso é financiamento, não parcelamento, e
+                // vira dívida no diagnóstico.
+                ...List.generate(24, (i) {
+                  final n = i + 1;
+                  final escolhida = controller.parcelas.value == n;
+                  // A primeira parcela absorve a sobra dos centavos, igual
+                  // ao que o banco vai gravar.
+                  final porParcela = total <= 0 ? 0.0 : total / n;
+                  return ListTile(
+                    dense: true,
+                    title: Text(n == 1 ? 'À vista' : '${n}×',
+                        style: TextStyle(color: textPrimary, fontSize: 15)),
+                    subtitle: total <= 0
+                        ? null
+                        : Text(
+                            n == 1
+                                ? Fmt.money(total)
+                                : '${Fmt.money(porParcela)} por mês',
+                            style:
+                                TextStyle(color: textMuted, fontSize: 13)),
+                    trailing: escolhida
+                        ? const PhosphorIcon(PhosphorIconsLight.check,
+                            color: AppColor.primary, size: 18)
+                        : null,
+                    onTap: () {
+                      controller.parcelas.value = n;
+                      Navigator.of(ctx).pop();
+                    },
+                  );
+                }),
+              ],
+            )),
+      ),
     );
   }
 
