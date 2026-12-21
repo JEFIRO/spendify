@@ -1,0 +1,597 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-20T18:28:15Z",
+  "title": "Design System: Gestão Financeira Pessoal",
+  "extensions": {
+    "colorMeta": {
+      "violet-signal": {
+        "role": "primary",
+        "displayName": "Violeta Sinal",
+        "canonical": "#8552FF",
+        "purpose": "Ação e seleção: botão primário, navegação ativa, foco, chip selecionado, FAB.",
+        "tonalRamp": [
+          "#150A2B",
+          "#231247",
+          "#351C6B",
+          "#4A2796",
+          "#6137C7",
+          "#8552FF",
+          "#AA88FF",
+          "#EDE4FF"
+        ]
+      },
+      "violet-soft": {
+        "role": "primary",
+        "displayName": "Violeta Brando",
+        "canonical": "#AA88FF",
+        "purpose": "Secundária do ColorScheme; realce de apoio onde o violeta cheio pesaria.",
+        "tonalRamp": [
+          "#1A1033",
+          "#281A52",
+          "#3B2878",
+          "#5339A4",
+          "#7057CE",
+          "#8E6FF0",
+          "#AA88FF",
+          "#F0E8FF"
+        ]
+      },
+      "mint-income": {
+        "role": "secondary",
+        "displayName": "Mint Entrada",
+        "canonical": "#00C896",
+        "purpose": "Receita, saldo positivo, seta de entrada, meta atingida. Nunca 'sucesso' genérico.",
+        "tonalRamp": [
+          "#04231C",
+          "#06392E",
+          "#085444",
+          "#0A7059",
+          "#008F6E",
+          "#00C896",
+          "#4FE0BA",
+          "#DFF8F1"
+        ]
+      },
+      "coral-expense": {
+        "role": "secondary",
+        "displayName": "Coral Saída",
+        "canonical": "#FF5370",
+        "purpose": "Despesa, seta de saída, erro de validação e borda de erro.",
+        "tonalRamp": [
+          "#2B0C13",
+          "#46141F",
+          "#681C2C",
+          "#8F2439",
+          "#BE3049",
+          "#FF5370",
+          "#FF8EA0",
+          "#FFE4E8"
+        ]
+      },
+      "amber-warning": {
+        "role": "tertiary",
+        "displayName": "Âmbar Atenção",
+        "canonical": "#FFB300",
+        "purpose": "Limite se aproximando, vencimento próximo, pendência. Avisa, não condena.",
+        "tonalRamp": [
+          "#2A1D00",
+          "#422E00",
+          "#614300",
+          "#855C00",
+          "#B07900",
+          "#FFB300",
+          "#FFD166",
+          "#FFF3D6"
+        ]
+      },
+      "charcoal-bg": {
+        "role": "neutral",
+        "displayName": "Charcoal Fundo",
+        "canonical": "#111110",
+        "purpose": "Fundo do app no tema escuro. Quase preto, quente, sem traço de azul.",
+        "tonalRamp": [
+          "#111110",
+          "#1C1B1A",
+          "#242320",
+          "#2E2D2A",
+          "#383633",
+          "#525048",
+          "#908E88",
+          "#F5F4F2"
+        ]
+      },
+      "charcoal-surface": {
+        "role": "neutral",
+        "displayName": "Charcoal Superfície",
+        "canonical": "#1C1B1A",
+        "purpose": "Barra de navegação e campo de entrada no escuro.",
+        "tonalRamp": [
+          "#111110",
+          "#1C1B1A",
+          "#242320",
+          "#2E2D2A",
+          "#383633",
+          "#525048",
+          "#908E88",
+          "#F5F4F2"
+        ]
+      },
+      "charcoal-card": {
+        "role": "neutral",
+        "displayName": "Charcoal Card",
+        "canonical": "#242320",
+        "purpose": "Cartão, chip e lista. Visível contra a superfície sem precisar de borda.",
+        "tonalRamp": [
+          "#111110",
+          "#1C1B1A",
+          "#242320",
+          "#2E2D2A",
+          "#383633",
+          "#525048",
+          "#908E88",
+          "#F5F4F2"
+        ]
+      },
+      "charcoal-elevated": {
+        "role": "neutral",
+        "displayName": "Charcoal Elevado",
+        "canonical": "#2E2D2A",
+        "purpose": "Folha inferior, diálogo e snackbar no escuro.",
+        "tonalRamp": [
+          "#111110",
+          "#1C1B1A",
+          "#242320",
+          "#2E2D2A",
+          "#383633",
+          "#525048",
+          "#908E88",
+          "#F5F4F2"
+        ]
+      },
+      "charcoal-border": {
+        "role": "neutral",
+        "displayName": "Charcoal Borda",
+        "canonical": "#383633",
+        "purpose": "Divisor e contorno de 1px no escuro.",
+        "tonalRamp": [
+          "#111110",
+          "#1C1B1A",
+          "#242320",
+          "#2E2D2A",
+          "#383633",
+          "#525048",
+          "#908E88",
+          "#F5F4F2"
+        ]
+      },
+      "warm-white": {
+        "role": "neutral",
+        "displayName": "Branco Morno",
+        "canonical": "#F5F4F2",
+        "purpose": "Texto primário no escuro.",
+        "tonalRamp": [
+          "#1A1916",
+          "#2E2D2A",
+          "#525048",
+          "#6B6960",
+          "#908E88",
+          "#C9C6C0",
+          "#E8E6E2",
+          "#F5F4F2"
+        ]
+      },
+      "warm-grey": {
+        "role": "neutral",
+        "displayName": "Cinza Morno",
+        "canonical": "#908E88",
+        "purpose": "Texto secundário no escuro: rótulo, metadado, data.",
+        "tonalRamp": [
+          "#1A1916",
+          "#2E2D2A",
+          "#525048",
+          "#6B6960",
+          "#908E88",
+          "#C9C6C0",
+          "#E8E6E2",
+          "#F5F4F2"
+        ]
+      },
+      "warm-grey-dim": {
+        "role": "neutral",
+        "displayName": "Cinza Apagado",
+        "canonical": "#525048",
+        "purpose": "Texto terciário e ícone de navegação inativo no escuro.",
+        "tonalRamp": [
+          "#1A1916",
+          "#2E2D2A",
+          "#525048",
+          "#6B6960",
+          "#908E88",
+          "#C9C6C0",
+          "#E8E6E2",
+          "#F5F4F2"
+        ]
+      },
+      "paper-bg": {
+        "role": "neutral",
+        "displayName": "Papel",
+        "canonical": "#F6F5F3",
+        "purpose": "Fundo do app no tema claro: off-white morno, não branco puro.",
+        "tonalRamp": [
+          "#1A1916",
+          "#3A3832",
+          "#6B6960",
+          "#9A9890",
+          "#C9C6C0",
+          "#E8E6E2",
+          "#F6F5F3",
+          "#FFFFFF"
+        ]
+      },
+      "paper-surface": {
+        "role": "neutral",
+        "displayName": "Papel Puro",
+        "canonical": "#FFFFFF",
+        "purpose": "Card, campo e barra de navegação no claro.",
+        "tonalRamp": [
+          "#1A1916",
+          "#3A3832",
+          "#6B6960",
+          "#9A9890",
+          "#C9C6C0",
+          "#E8E6E2",
+          "#F6F5F3",
+          "#FFFFFF"
+        ]
+      },
+      "paper-border": {
+        "role": "neutral",
+        "displayName": "Papel Borda",
+        "canonical": "#E8E6E2",
+        "purpose": "Divisor e contorno de 1px no claro.",
+        "tonalRamp": [
+          "#1A1916",
+          "#3A3832",
+          "#6B6960",
+          "#9A9890",
+          "#C9C6C0",
+          "#E8E6E2",
+          "#F6F5F3",
+          "#FFFFFF"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Tinta",
+        "canonical": "#1A1916",
+        "purpose": "Texto primário no claro.",
+        "tonalRamp": [
+          "#0D0C0B",
+          "#1A1916",
+          "#3A3832",
+          "#6B6960",
+          "#9A9890",
+          "#C9C6C0",
+          "#E8E6E2",
+          "#F6F5F3"
+        ]
+      },
+      "ink-soft": {
+        "role": "neutral",
+        "displayName": "Tinta Branda",
+        "canonical": "#6B6960",
+        "purpose": "Texto secundário no claro.",
+        "tonalRamp": [
+          "#0D0C0B",
+          "#1A1916",
+          "#3A3832",
+          "#6B6960",
+          "#9A9890",
+          "#C9C6C0",
+          "#E8E6E2",
+          "#F6F5F3"
+        ]
+      },
+      "ink-dim": {
+        "role": "neutral",
+        "displayName": "Tinta Apagada",
+        "canonical": "#9A9890",
+        "purpose": "Texto terciário e dica de campo no claro.",
+        "tonalRamp": [
+          "#0D0C0B",
+          "#1A1916",
+          "#3A3832",
+          "#6B6960",
+          "#9A9890",
+          "#C9C6C0",
+          "#E8E6E2",
+          "#F6F5F3"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "hero": {
+        "displayName": "Hero",
+        "purpose": "Número de abertura de tela inteira. Raro."
+      },
+      "display": {
+        "displayName": "Display",
+        "purpose": "Saldo total no card herói e título de seção maior."
+      },
+      "heading1": {
+        "displayName": "Título de tela",
+        "purpose": "Cabeçalho de tela."
+      },
+      "heading2": {
+        "displayName": "Título de bloco",
+        "purpose": "App bar, diálogo e cabeçalho de bloco."
+      },
+      "heading3": {
+        "displayName": "Subtítulo",
+        "purpose": "Cabeçalho de card e subtítulo."
+      },
+      "bodyLarge": {
+        "displayName": "Corpo destacado",
+        "purpose": "Texto de destaque e botão de texto."
+      },
+      "body": {
+        "displayName": "Corpo",
+        "purpose": "Corpo padrão, dica de campo, conteúdo de diálogo."
+      },
+      "bodySemiBold": {
+        "displayName": "Corpo forte",
+        "purpose": "Item de lista que precisa de peso sem subir de tamanho."
+      },
+      "caption": {
+        "displayName": "Legenda",
+        "purpose": "Rótulo de campo, metadado, data."
+      },
+      "captionSemiBold": {
+        "displayName": "Legenda forte",
+        "purpose": "Rótulo sobre superfície colorida, como no card de saldo."
+      },
+      "label": {
+        "displayName": "Rótulo",
+        "purpose": "Navegação inferior e micro-rótulo em caixa alta."
+      },
+      "button": {
+        "displayName": "Botão",
+        "purpose": "Rótulo de botão preenchido e contornado."
+      },
+      "amountHero": {
+        "displayName": "Valor herói",
+        "purpose": "Quantia em 48px, algarismo tabular."
+      },
+      "amountDisplay": {
+        "displayName": "Valor display",
+        "purpose": "Saldo total do card herói, algarismo tabular."
+      },
+      "amountLarge": {
+        "displayName": "Valor grande",
+        "purpose": "Quantia em 24px, algarismo tabular: o degrau entre amountMedium (20) e amountDisplay (32), para saldo consolidado de bloco."
+      },
+      "amountMedium": {
+        "displayName": "Valor médio",
+        "purpose": "Subtotal e valor de bloco, algarismo tabular."
+      },
+      "amountSmall": {
+        "displayName": "Valor pequeno",
+        "purpose": "Quantia em linha de lista, algarismo tabular."
+      }
+    },
+    "shadows": [
+      {
+        "name": "card-light",
+        "value": "0 4px 20px rgba(0,0,0,0.06), 0 1px 6px rgba(0,0,0,0.03)",
+        "purpose": "Única sombra legítima do tema claro, onde não há escala tonal para separar branco de branco."
+      },
+      {
+        "name": "card-dark",
+        "value": "0 6px 24px rgba(0,0,0,0.35)",
+        "purpose": "Separação de card no escuro quando o tom sozinho não basta. Use com parcimônia."
+      },
+      {
+        "name": "glow-primary",
+        "value": "0 8px 24px rgba(133,82,255,0.25)",
+        "purpose": "HERANÇA A REMOVER. Órfã no código; nenhuma tela nova deve consumi-la."
+      },
+      {
+        "name": "glow-primary-strong",
+        "value": "0 10px 32px rgba(133,82,255,0.45)",
+        "purpose": "HERANÇA A REMOVER. Último consumidor: o card de saldo em user_info_card.dart:28."
+      },
+      {
+        "name": "glow-income",
+        "value": "0 4px 16px rgba(0,200,150,0.30)",
+        "purpose": "HERANÇA A REMOVER. Órfã no código."
+      },
+      {
+        "name": "glow-expense",
+        "value": "0 4px 16px rgba(255,83,112,0.30)",
+        "purpose": "HERANÇA A REMOVER. Órfã no código."
+      }
+    ],
+    "motion": [
+      {
+        "name": "duration-fast",
+        "value": "150ms",
+        "purpose": "Troca de estado imediata: chip, alternância, realce de toque."
+      },
+      {
+        "name": "duration-base",
+        "value": "200ms",
+        "purpose": "Padrão do produto (o valor mais frequente no código): scrim, fade, aparecimento."
+      },
+      {
+        "name": "duration-stagger",
+        "value": "180ms",
+        "purpose": "Entrada escalonada das pétalas do discador radial."
+      },
+      {
+        "name": "duration-reveal",
+        "value": "300ms",
+        "purpose": "Alternância de visibilidade da quantia no card de saldo."
+      },
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0, 0, 0.58, 1)",
+        "purpose": "Saída padrão: algo que entra e assenta."
+      },
+      {
+        "name": "ease-in-out",
+        "value": "cubic-bezier(0.42, 0, 0.58, 1)",
+        "purpose": "Transição simétrica entre dois estados."
+      },
+      {
+        "name": "ease-out-cubic",
+        "value": "cubic-bezier(0.215, 0.61, 0.355, 1)",
+        "purpose": "Deslize de folha e painel."
+      },
+      {
+        "name": "ease-out-back",
+        "value": "cubic-bezier(0.34, 1.56, 0.64, 1)",
+        "purpose": "Só o discador radial do +. É o único movimento expressivo do produto."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Botão primário",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "A ação que fecha a tela, e só uma por tela. Largura total, 52px, violeta cheio, sem sombra.",
+      "html": "<button class=\"ds-btn-primary\">Salvar lançamento</button>",
+      "css": ".ds-btn-primary { display:flex; align-items:center; justify-content:center; width:100%; height:52px; padding:12px 16px; background:#8552FF; color:#FFFFFF; border:none; border-radius:12px; font-family:'Plus Jakarta Sans', system-ui, sans-serif; font-size:16px; font-weight:600; letter-spacing:0.2px; cursor:pointer; transition:background 200ms cubic-bezier(0,0,0.58,1); } .ds-btn-primary:hover { background:#7745F0; } .ds-btn-primary:focus-visible { outline:2px solid #8552FF; outline-offset:2px; } .ds-btn-primary:active { background:#6137C7; } .ds-btn-primary:disabled { background:rgba(133,82,255,0.35); cursor:default; }"
+    },
+    {
+      "name": "Botão contornado",
+      "kind": "button",
+      "refersTo": "button-outlined",
+      "description": "Alternativa de mesmo peso informacional e menor compromisso. Empilha alinhada ao primário.",
+      "html": "<button class=\"ds-btn-outlined\">Cancelar</button>",
+      "css": ".ds-btn-outlined { display:flex; align-items:center; justify-content:center; width:100%; height:52px; padding:12px 16px; background:transparent; color:#8552FF; border:1.5px solid #8552FF; border-radius:12px; font-family:'Plus Jakarta Sans', system-ui, sans-serif; font-size:16px; font-weight:600; letter-spacing:0.2px; cursor:pointer; transition:background 200ms cubic-bezier(0,0,0.58,1); } .ds-btn-outlined:hover { background:rgba(133,82,255,0.10); } .ds-btn-outlined:focus-visible { outline:2px solid #8552FF; outline-offset:2px; } .ds-btn-outlined:active { background:rgba(133,82,255,0.18); }"
+    },
+    {
+      "name": "Campo de entrada",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Preenchido, não contornado em branco. Foco troca o contorno por violeta de 2px.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Saldo inicial</span><span class=\"ds-field-wrap\"><span class=\"ds-field-prefix\">R$</span><input class=\"ds-input\" value=\"3.500,00\" inputmode=\"decimal\"></span></label>",
+      "css": ".ds-field { display:block; font-family:'Plus Jakarta Sans', system-ui, sans-serif; } .ds-field-label { display:block; margin-bottom:8px; color:#908E88; font-size:12px; font-weight:400; line-height:1.4; } .ds-field-wrap { display:flex; align-items:center; gap:4px; height:56px; padding:12px 16px; background:#1C1B1A; border:1px solid #383633; border-radius:12px; transition:border-color 150ms cubic-bezier(0,0,0.58,1); } .ds-field-wrap:focus-within { border-color:#8552FF; border-width:2px; padding:11px 15px; } .ds-field-prefix { color:#F5F4F2; font-size:16px; font-weight:600; } .ds-input { flex:1; min-width:0; background:transparent; border:none; outline:none; color:#F5F4F2; font-family:inherit; font-size:16px; font-weight:600; font-feature-settings:'tnum' 1; } .ds-input::placeholder { color:#525048; font-weight:400; }"
+    },
+    {
+      "name": "Chip de categoria",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Filtro e seleção. Selecionado troca só a cor de fundo — forma e peso não mudam.",
+      "html": "<div class=\"ds-chip-row\"><button class=\"ds-chip\">Mercado</button><button class=\"ds-chip ds-chip--selected\">Transporte</button></div>",
+      "css": ".ds-chip-row { display:flex; gap:8px; font-family:'Plus Jakarta Sans', system-ui, sans-serif; } .ds-chip { padding:4px 12px; min-height:32px; background:#242320; color:#F5F4F2; border:1px solid #383633; border-radius:12px; font-family:inherit; font-size:14px; font-weight:400; line-height:1.5; cursor:pointer; transition:background 150ms cubic-bezier(0,0,0.58,1); } .ds-chip:hover { background:#2E2D2A; } .ds-chip:focus-visible { outline:2px solid #8552FF; outline-offset:2px; } .ds-chip:active { background:#383633; } .ds-chip--selected { background:#8552FF; border-color:#8552FF; color:#FFFFFF; } .ds-chip--selected:hover { background:#7745F0; }"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "A unidade de leitura do produto. Um degrau de tom acima da superfície, sem sombra.",
+      "html": "<div class=\"ds-card\"><p class=\"ds-card-title\">Fatura de dezembro</p><p class=\"ds-card-amount\">R$ 1.284,90</p><p class=\"ds-card-meta\">Fecha em 28/12 · vence em 05/01</p></div>",
+      "css": ".ds-card { padding:20px; background:#242320; border-radius:20px; font-family:'Plus Jakarta Sans', system-ui, sans-serif; } .ds-card-title { margin:0 0 8px; color:#908E88; font-size:12px; font-weight:600; letter-spacing:0.2px; line-height:1.4; } .ds-card-amount { margin:0 0 8px; color:#F5F4F2; font-size:20px; font-weight:700; letter-spacing:-0.5px; font-feature-settings:'tnum' 1; } .ds-card-meta { margin:0; color:#908E88; font-size:12px; font-weight:400; line-height:1.4; }"
+    },
+    {
+      "name": "Card de saldo",
+      "kind": "custom",
+      "refersTo": "balance-card",
+      "description": "Componente de assinatura: o herói da tela inicial, com os ladrilhos de receita e despesa e o chip de ocultar valores. Mostrado aqui já sem o glow violeta, conforme a Regra do Fim do Glow.",
+      "html": "<div class=\"ds-balance\"><div class=\"ds-balance-head\"><span class=\"ds-balance-label\">Saldo total</span><button class=\"ds-balance-eye\" aria-label=\"Ocultar valores\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 256 256\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"16\"><path d=\"M128 56C48 56 16 128 16 128s32 72 112 72 112-72 112-72-32-72-112-72Z\"/><circle cx=\"128\" cy=\"128\" r=\"40\"/></svg></button></div><p class=\"ds-balance-amount\">R$ 7.420,15</p><div class=\"ds-balance-tiles\"><div class=\"ds-tile\"><span class=\"ds-tile-top\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 256 256\" fill=\"none\" stroke=\"#00C896\" stroke-width=\"20\"><path d=\"M128 216V40M56 112l72-72 72 72\"/></svg><span class=\"ds-tile-label\">Receitas</span></span><span class=\"ds-tile-value\">R$ 9.100,00</span></div><span class=\"ds-tile-div\"></span><div class=\"ds-tile\"><span class=\"ds-tile-top\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 256 256\" fill=\"none\" stroke=\"#FF5370\" stroke-width=\"20\"><path d=\"M128 40v176M200 144l-72 72-72-72\"/></svg><span class=\"ds-tile-label\">Despesas</span></span><span class=\"ds-tile-value\">R$ 1.679,85</span></div></div></div>",
+      "css": ".ds-balance { padding:24px; border-radius:24px; background:linear-gradient(135deg,#2A2730,#1A1820); font-family:'Plus Jakarta Sans', system-ui, sans-serif; color:#FFFFFF; } .ds-balance-head { display:flex; align-items:center; justify-content:space-between; } .ds-balance-label { color:rgba(255,255,255,0.65); font-size:12px; font-weight:600; letter-spacing:0.2px; line-height:1.4; } .ds-balance-eye { display:flex; align-items:center; justify-content:center; padding:6px 12px; background:rgba(255,255,255,0.08); color:rgba(255,255,255,0.75); border:none; border-radius:999px; cursor:pointer; transition:background 200ms cubic-bezier(0,0,0.58,1); } .ds-balance-eye:hover { background:rgba(255,255,255,0.14); } .ds-balance-eye:focus-visible { outline:2px solid #8552FF; outline-offset:2px; } .ds-balance-eye:active { background:rgba(255,255,255,0.20); } .ds-balance-amount { margin:8px 0 24px; font-size:32px; font-weight:700; letter-spacing:-1px; line-height:1.2; font-feature-settings:'tnum' 1; } .ds-balance-tiles { display:flex; align-items:center; } .ds-tile { flex:1; display:flex; flex-direction:column; gap:4px; } .ds-tile-top { display:flex; align-items:center; gap:8px; } .ds-tile-label { color:rgba(255,255,255,0.65); font-size:12px; font-weight:400; line-height:1.4; } .ds-tile-value { font-size:16px; font-weight:600; font-feature-settings:'tnum' 1; } .ds-tile-div { width:1px; height:40px; margin:0 20px; background:rgba(255,255,255,0.15); }"
+    },
+    {
+      "name": "Navegação inferior",
+      "kind": "nav",
+      "refersTo": "nav-bar",
+      "description": "Cinco posições fixas com o + central. Ativo em violeta, inativo em texto terciário; nunca some ao rolar.",
+      "html": "<nav class=\"ds-nav\"><button class=\"ds-nav-item ds-nav-item--active\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 256 256\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"16\"><path d=\"M40 112l88-72 88 72v96a8 8 0 0 1-8 8h-56v-56H104v56H48a8 8 0 0 1-8-8Z\"/></svg><span>Início</span></button><button class=\"ds-nav-item\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 256 256\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"16\"><path d=\"M32 208h192M56 208v-64M112 208V96M168 208v-40M224 208V56\"/></svg><span>Relatórios</span></button><button class=\"ds-nav-add\" aria-label=\"Lançar um movimento\"><svg width=\"26\" height=\"26\" viewBox=\"0 0 256 256\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"20\"><path d=\"M40 128h176M128 40v176\"/></svg></button><button class=\"ds-nav-item\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 256 256\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"16\"><circle cx=\"128\" cy=\"128\" r=\"88\"/><circle cx=\"128\" cy=\"128\" r=\"40\"/></svg><span>Metas</span></button><button class=\"ds-nav-item\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 256 256\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"16\"><circle cx=\"128\" cy=\"96\" r=\"48\"/><path d=\"M32 208c16-40 52-64 96-64s80 24 96 64\"/></svg><span>Perfil</span></button></nav>",
+      "css": ".ds-nav { display:flex; align-items:center; height:68px; background:#1C1B1A; border-top:1px solid #383633; font-family:'Plus Jakarta Sans', system-ui, sans-serif; } .ds-nav-item { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; height:100%; background:none; border:none; color:#525048; font-family:inherit; font-size:10px; font-weight:400; letter-spacing:0.8px; line-height:1.3; cursor:pointer; transition:color 150ms cubic-bezier(0,0,0.58,1); } .ds-nav-item:hover { color:#908E88; } .ds-nav-item:focus-visible { outline:2px solid #8552FF; outline-offset:-2px; } .ds-nav-item:active { color:#908E88; } .ds-nav-item--active { color:#8552FF; font-weight:600; } .ds-nav-add { display:flex; align-items:center; justify-content:center; width:52px; height:52px; margin:0 8px; background:#8552FF; color:#FFFFFF; border:none; border-radius:16px; cursor:pointer; transition:background 200ms cubic-bezier(0,0,0.58,1); } .ds-nav-add:hover { background:#7745F0; } .ds-nav-add:focus-visible { outline:2px solid #AA88FF; outline-offset:2px; } .ds-nav-add:active { background:#6137C7; }"
+    },
+    {
+      "name": "Estado vazio",
+      "kind": "custom",
+      "description": "Emoji grande, uma frase cinza e nada mais. Explica o que falta, nunca culpa quem não preencheu.",
+      "html": "<div class=\"ds-empty\"><span class=\"ds-empty-emoji\">🏦</span><p class=\"ds-empty-text\">Nenhuma conta cadastrada ainda.<br>Adicione a primeira para o saldo começar a somar.</p></div>",
+      "css": ".ds-empty { display:flex; flex-direction:column; align-items:center; text-align:center; font-family:'Plus Jakarta Sans', system-ui, sans-serif; } .ds-empty-emoji { font-size:38px; line-height:1; } .ds-empty-text { margin:12px 0 0; color:#908E88; font-size:14px; font-weight:400; line-height:1.5; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "O Caderno do Contador",
+    "overview": "Isto é ferramenta de ofício, não vitrine. Um caderno de contador é feito para quem volta a ele todo dia: colunas que não se mexem, números que se alinham, hierarquia que não pede interpretação. O produto é denso de propósito — uma família registra dezenas de movimentações por mês e um profissional revisa dezenas de famílias. Nada aqui deve pedir que o olho trabalhe duas vezes para achar o mesmo valor no mesmo lugar.\n\nA consequência formal é precisão: algarismo tabular em todo valor monetário, pesos fortes reservados a número e título, ornamento quase ausente, superfícies que se distinguem por tom e não por sombra. O charcoal quente (sem nenhum traço de azul) e o off-white de papel existem para que a tela se pareça mais com papel sob luz morna do que com um painel de banco. A cor é informação: violeta é ação, mint é entrada, coral é saída, âmbar é atenção. Fora desses quatro papéis, a interface é cinza quente e fica quieta.\n\nPrecisão é da forma, não do tom. O caderno é rigoroso; a voz, não. A linguagem do produto é acolhedora e nunca punitiva (ver PRODUCT.md), e isso não conflita com o rigor visual: o rigor é o que torna o número confiável, e a voz é o que torna o número suportável. Um gasto alto aparece com exatidão e sem alarme — a interface informa, não repreende.\n\nRejeições confirmadas: nada de sombra colorida ou glow como linguagem geral (era herança do projeto original e está marcado para sair); nada de azul corporativo de fintech; nada de ilustração decorativa ocupando espaço que um número deveria ocupar; nenhum tratamento visual que faça insight automático se parecer com recomendação profissional.",
+    "keyCharacteristics": [
+      "Algarismo tabular obrigatório em valor monetário — nenhuma coluna de números dança",
+      "Charcoal quente e papel morno; zero tinta azul no neutro",
+      "Plano com camadas tonais: elevation: 0 em todo componente Material",
+      "Cor como semântica (violeta ação, mint entrada, coral saída, âmbar atenção), nunca como enfeite",
+      "Grade de 4pt sem exceção",
+      "Plus Jakarta Sans em toda a interface, com tracking negativo nos tamanhos grandes",
+      "Ícones Phosphor Light, traço fino e uniforme (32 arquivos já usam)"
+    ],
+    "rules": [
+      {
+        "name": "A Regra dos Quatro Papéis",
+        "section": "colors",
+        "body": "Violeta, mint, coral e âmbar têm significado fixo: ação, entrada, saída, atenção. Nenhuma delas aparece por estética. Se uma tela precisa de uma quinta cor, ela precisa é de hierarquia."
+      },
+      {
+        "name": "A Regra do Neutro Morno",
+        "section": "colors",
+        "body": "Nenhum cinza do produto tem componente azul. Se um valor neutro novo parecer frio ao lado de #242320, ele está errado."
+      },
+      {
+        "name": "A Regra da Categoria Derivada",
+        "section": "colors",
+        "body": "Cor de categoria não é escolhida à mão: vem de AppColor.categoryColor(), por correspondência de nome com recuo para uma paleta de 8. Categoria nova entra no mapa, não numa constante solta."
+      },
+      {
+        "name": "A Regra do Algarismo Tabular",
+        "section": "typography",
+        "body": "Valor monetário usa um dos quatro estilos amount*. Escrever R$ com body ou heading é erro, mesmo que o tamanho coincida — o que muda não é o tamanho, é a largura do dígito."
+      },
+      {
+        "name": "A Regra do Tracking Negativo",
+        "section": "typography",
+        "body": "Acima de 20px o tracking é negativo (−0.3 a −1.5px). Título grande com tracking neutro parece solto e desmente o rigor."
+      },
+      {
+        "name": "A Regra do Zero",
+        "section": "elevation",
+        "body": "elevation é 0. Se um componente precisa se destacar, ele sobe um degrau de tom ou ganha uma borda — não uma sombra."
+      },
+      {
+        "name": "A Regra do Fim do Glow",
+        "section": "elevation",
+        "body": "Sombra colorida não é mais linguagem do produto. AppShadows.primary, primaryStrong, income e expense estão marcadas para sair. Das quatro, só primaryStrong ainda é consumida, e num único ponto: o card de saldo (user_info_card.dart:28). As outras três já estão órfãs. Nenhuma tela nova deve consumi-las."
+      },
+      {
+        "name": "A Regra do Raio por Tamanho",
+        "section": "shapes",
+        "body": "Card 20px, diálogo e folha 24px, controle 12px. Um raio escolhido por gosto quebra o parentesco entre telas."
+      }
+    ],
+    "dos": [
+      "Do usar AppDimens e AppTypography como fonte única de espaçamento, raio, tamanho de fonte e estilo de texto. Valor numérico cru em widget é desvio.",
+      "Do formatar toda quantia com um estilo amount* e algarismo tabular, e com Fmt/formatters.dart em pt-BR (R$, vírgula decimal, ponto de milhar).",
+      "Do declarar elevation: 0 e obter profundidade pela escala de tom (#111110 → #1C1B1A → #242320 → #2E2D2A) e por bordas de 1px em #383633.",
+      "Do manter violeta para ação, mint para entrada, coral para saída e âmbar para atenção — e nada mais nessas cores.",
+      "Do usar ícones Phosphor Light, nos tamanhos 14/16/20/24/28/32/48px.",
+      "Do entregar tema claro e escuro juntos: toda cor nova nasce com par em AppColor, nunca só no escuro.",
+      "Do oferecer ocultar valores onde uma quantia aparece em destaque, como o chip de visibilidade do card de saldo faz.",
+      "Do separar visualmente insight automático de recomendação profissional, por forma e não só por rótulo."
+    ],
+    "donts": [
+      "Don't inventar valor fora da escala. finance_widgets.dart hoje usa raio 14 e 22, fonte 19 e padding 22, com TextStyle cru no lugar de AppTypography — isso é dívida técnica registrada, não precedente. A escala é lei; essas telas é que precisam voltar para ela.",
+      "Don't usar AppShadows.primary, primaryStrong, income ou expense. Sombra colorida saiu da linguagem.",
+      "Don't introduzir neutro com componente azul. O cinza do produto é quente.",
+      "Don't usar mint como sucesso genérico nem coral como perigo genérico fora do par receita/despesa e do erro de campo.",
+      "Don't escrever quantia com body, heading* ou TextStyle solto, mesmo quando o tamanho coincide — sem algarismo tabular a coluna treme.",
+      "Don't misturar famílias: Plus Jakarta Sans é a única. Referências a DM Sans no código são resíduo.",
+      "Don't colocar sombra ou borda para destacar um componente que um degrau de tom já resolveria.",
+      "Don't deixar a navegação inferior sumir ao rolar, nem reordenar suas cinco posições."
+    ]
+  }
+}

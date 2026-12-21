@@ -52,6 +52,7 @@ class AppDimens {
   static const double fontHero = 48.0;
 
   // Component heights
+  static const double iconBadgeSize = 40.0; // selo quadrado que embrulha um ícone
   static const double buttonHeight = 52.0;
   static const double inputHeight = 56.0;
   static const double navBarHeight = 68.0;
@@ -180,6 +181,15 @@ class AppTypography {
         color: color,
         letterSpacing: -1.0,
         height: 1.2,
+        fontFeatures: _tabular,
+      );
+
+  static TextStyle amountLarge(Color color) => GoogleFonts.plusJakartaSans(
+        fontSize: AppDimens.fontXXXL,
+        fontWeight: FontWeight.w700,
+        color: color,
+        letterSpacing: -0.5,
+        height: 1.3,
         fontFeatures: _tabular,
       );
 
