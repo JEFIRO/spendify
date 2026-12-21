@@ -25,6 +25,12 @@ extension TransactionTypeX on TransactionType {
   String get titulo => ehReceita ? 'Nova Receita' : 'Nova Despesa';
   String get substantivo => ehReceita ? 'Receita' : 'Despesa';
 
+  /// 'a receita' / 'a despesa', para caber no meio de uma frase.
+  String get artigoSubstantivo => ehReceita ? 'a receita' : 'a despesa';
+
+  /// O plural que dá nome à tela de lista.
+  String get plural => ehReceita ? 'Receitas' : 'Despesas';
+
   /// Verde da receita, coral da despesa.
   Color get destaque =>
       ehReceita ? const Color(0xFF81C995) : const Color(0xFFE57373);

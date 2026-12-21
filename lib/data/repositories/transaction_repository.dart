@@ -50,6 +50,74 @@ class TransactionRepository {
         .toList();
   }
 
+  /// Movimentações de um tipo num mês, pela data que manda (`date`).
+  Future<List<TransactionModel>> doMes({
+    required DateTime mes,
+    required String tipo,
+  }) async {
+    final inicio = DateTime(mes.year, mes.month, 1);
+    final fim = DateTime(mes.year, mes.month + 1, 0);
+    final rows = await supabaseC
+        .from('transactions')
+        .select()
+        .eq('user_id', _uid)
+        .eq('type', tipo)
+        .gte('date', _ymd(inicio))
+        .lte('date', _ymd(fim))
+        .order('date', ascending: false);
+    return rows
+        .map<TransactionModel>((r) => TransactionModel.fromJson(r))
+        .toList();
+  }
+
+  /// O que venceu antes deste mês e ninguém efetivou. A lista as mostra por
+  /// cima do mês corrente quando o cliente mantém "Sempre listar vencidas":
+  /// uma conta esquecida não pode desaparecer só porque o mês virou.
+  Future<List<TransactionModel>> vencidasAntesDe({
+    required DateTime mes,
+    required String tipo,
+  }) async {
+    final inicio = DateTime(mes.year, mes.month, 1);
+    final rows = await supabaseC
+        .from('transactions')
+        .select()
+        .eq('user_id', _uid)
+        .eq('type', tipo)
+        .eq('confirmation_status', 'pending')
+        .lt('date', _ymd(inicio))
+        .order('date', ascending: false)
+        .limit(100);
+    return rows
+        .map<TransactionModel>((r) => TransactionModel.fromJson(r))
+        .toList();
+  }
+
+  /// Uma linha só, relida depois de efetivar ou editar.
+  Future<TransactionModel?> byId(String id) async {
+    final rows =
+        await supabaseC.from('transactions').select().eq('id', id).limit(1);
+    if (rows.isEmpty) return null;
+    return TransactionModel.fromJson(rows.first);
+  }
+
+  /// As ocorrências de uma mesma série, da mais antiga para a mais nova.
+  Future<List<TransactionModel>> daSerie(String recurrenceId) async {
+    final rows = await supabaseC
+        .from('transactions')
+        .select()
+        .eq('user_id', _uid)
+        .eq('recurrence_id', recurrenceId)
+        .order('date');
+    return rows
+        .map<TransactionModel>((r) => TransactionModel.fromJson(r))
+        .toList();
+  }
+
+  /// Campos que só a tela de lista e a de detalhes mexem.
+  Future<void> marcar(String id, Map<String, dynamic> campos) => supabaseC
+      .from('transactions')
+      .update({...campos, 'updated_at': _now()}).eq('id', id);
+
   /// As tags que o cliente já usou, para a tela de lançamento oferecer as
   /// dele em vez de uma lista inventada. Sem tabela própria: elas vivem na
   /// coluna `tags` das próprias movimentações (0021_entry_details.sql).

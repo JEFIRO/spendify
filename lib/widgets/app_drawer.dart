@@ -11,6 +11,8 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/config/app_theme.dart';
 import 'package:spendify/controller/home_controller/home_controller.dart';
+import 'package:spendify/model/wallet/entry_form.dart';
+import 'package:spendify/view/wallet/entry_list_screen.dart';
 
 /// Um destino da gaveta: o que a barra inferior tinha.
 class DestinoDaGaveta {
@@ -63,6 +65,34 @@ class AppDrawer extends StatelessWidget {
                   aoEscolher(i);
                 },
               ),
+            const SizedBox(height: 8),
+            const Divider(height: 1, color: Color(0x14FFFFFF)),
+            const SizedBox(height: 8),
+            // As duas listas não são abas: abrem por cima da tela atual e
+            // voltam para ela. Por isso ficam abaixo do traço, separadas
+            // dos destinos.
+            _ItemDaGaveta(
+              destino: const DestinoDaGaveta(
+                  icone: PhosphorIconsLight.trendUp, rotulo: 'Receitas'),
+              selecionado: false,
+              aoTocar: () {
+                HapticFeedback.selectionClick();
+                Navigator.of(context).pop();
+                Get.to(
+                    () => const EntryListScreen(tipo: TransactionType.income));
+              },
+            ),
+            _ItemDaGaveta(
+              destino: const DestinoDaGaveta(
+                  icone: PhosphorIconsLight.trendDown, rotulo: 'Despesas'),
+              selecionado: false,
+              aoTocar: () {
+                HapticFeedback.selectionClick();
+                Navigator.of(context).pop();
+                Get.to(
+                    () => const EntryListScreen(tipo: TransactionType.expense));
+              },
+            ),
           ],
         ),
       ),

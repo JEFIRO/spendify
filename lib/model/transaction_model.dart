@@ -53,6 +53,24 @@ class TransactionModel {
   final DateTime? dueDate;
   final DateTime? settledDate;
 
+  /// Ajustes por linha (0022_settlement.sql). Os quatro "considerar" nascem
+  /// ligados: o normal é a movimentação contar em tudo.
+  final bool isRefund;
+  final bool autoSettle;
+  final bool countInStats;
+  final bool countInTotal;
+  final bool countInBudget;
+  final bool countInSavings;
+
+  /// Quando esta linha nasceu de uma ocorrência que foi apagada para ser
+  /// contabilizada noutro mês, aqui está a apagada inteira — é o que o
+  /// desfazer repõe.
+  final Map<String, dynamic>? settledFrom;
+
+  /// Quando a linha nasceu no banco. Só leitura: a tela de detalhes mostra
+  /// como "Data lançamento".
+  final DateTime? createdAt;
+
   const TransactionModel({
     this.id,
     required this.userId,
@@ -79,9 +97,20 @@ class TransactionModel {
     this.tags = const [],
     this.dueDate,
     this.settledDate,
+    this.isRefund = false,
+    this.autoSettle = false,
+    this.countInStats = true,
+    this.countInTotal = true,
+    this.countInBudget = true,
+    this.countInSavings = true,
+    this.settledFrom,
+    this.createdAt,
   });
 
   bool get isTransfer => type == 'transfer';
+
+  /// Veio de uma conta fixa: tem uma série por trás.
+  bool get ehFixa => recurrenceId != null;
   bool get isPending => confirmationStatus == 'pending';
   bool get isInstallment => installmentsTotal != null;
 
@@ -126,6 +155,16 @@ class TransactionModel {
       tags: (json['tags'] as List?)?.cast<String>() ?? const [],
       dueDate: _data(json['due_date']),
       settledDate: _data(json['settled_date']),
+      isRefund: json['is_refund'] as bool? ?? false,
+      autoSettle: json['auto_settle'] as bool? ?? false,
+      countInStats: json['count_in_stats'] as bool? ?? true,
+      countInTotal: json['count_in_total'] as bool? ?? true,
+      countInBudget: json['count_in_budget'] as bool? ?? true,
+      countInSavings: json['count_in_savings'] as bool? ?? true,
+      settledFrom: (json['settled_from'] as Map?)?.cast<String, dynamic>(),
+      createdAt: json['created_at'] == null
+          ? null
+          : DateTime.parse(json['created_at'] as String).toLocal(),
     );
   }
 
@@ -162,6 +201,13 @@ class TransactionModel {
     if (tags.isNotEmpty) m['tags'] = tags;
     put('due_date', _texto(dueDate));
     put('settled_date', _texto(settledDate));
+    // Os booleanos só viajam quando fogem do padrão: o banco já tem default.
+    if (isRefund) m['is_refund'] = true;
+    if (autoSettle) m['auto_settle'] = true;
+    if (!countInStats) m['count_in_stats'] = false;
+    if (!countInTotal) m['count_in_total'] = false;
+    if (!countInBudget) m['count_in_budget'] = false;
+    if (!countInSavings) m['count_in_savings'] = false;
     return m;
   }
 
@@ -215,5 +261,13 @@ class TransactionModel {
         tags: tags,
         dueDate: dueDate,
         settledDate: settledDate,
+        isRefund: isRefund,
+        autoSettle: autoSettle,
+        countInStats: countInStats,
+        countInTotal: countInTotal,
+        countInBudget: countInBudget,
+        countInSavings: countInSavings,
+        settledFrom: settledFrom,
+        createdAt: createdAt,
       );
 }
