@@ -1264,6 +1264,11 @@ class _AddSavingsSheet extends StatefulWidget {
 class _AddSavingsSheetState extends State<_AddSavingsSheet> {
   final _nameController = TextEditingController();
   final _amountController = TextEditingController();
+
+  // Onde o dinheiro guardado vai ficar. Opcional: sem conta de poupança a
+  // contribuição só sai da conta de origem, sem destino registrado.
+  List<AccountModel> _poupancas = [];
+  String? _poupancaId;
   String _selectedEmoji = '🎯';
   DateTime? _targetDate;
   bool _isSaving = false;
@@ -1288,6 +1293,26 @@ class _AddSavingsSheetState extends State<_AddSavingsSheet> {
     '📷',
     '🎁',
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    _carregarPoupancas();
+  }
+
+  Future<void> _carregarPoupancas() async {
+    try {
+      final contas = await FinanceRepository().accountsWithBalance();
+      if (!mounted) return;
+      setState(() {
+        // Só contas de poupança: o dinheiro guardado não deveria voltar para
+        // a conta corrente, senão ele some de vista junto com o resto.
+        _poupancas = contas.where((a) => a.kind == 'savings').toList();
+      });
+    } catch (e) {
+      debugPrint('_AddSavingsSheet: falha ao carregar poupanças — $e');
+    }
+  }
 
   @override
   void dispose() {
@@ -1325,6 +1350,7 @@ class _AddSavingsSheetState extends State<_AddSavingsSheet> {
       targetAmount: amount,
       emoji: _selectedEmoji,
       targetDate: _targetDate,
+      savingsAccountId: _poupancaId,
     );
     setState(() => _isSaving = false);
     if (mounted) Navigator.of(context).pop();
@@ -1488,6 +1514,29 @@ class _AddSavingsSheetState extends State<_AddSavingsSheet> {
                 ),
               ),
             ),
+            if (_poupancas.isNotEmpty) ...[
+              const SizedBox(height: AppDimens.spaceLG),
+              DropdownButtonFormField<String>(
+                initialValue: _poupancaId,
+                decoration: const InputDecoration(
+                  labelText: 'Guardar em (opcional)',
+                ),
+                items: _poupancas
+                    .map((a) => DropdownMenuItem(
+                          value: a.id,
+                          child: Text(a.name),
+                        ))
+                    .toList(),
+                onChanged: (v) => setState(() => _poupancaId = v),
+              ),
+              const SizedBox(height: AppDimens.spaceSM),
+              Text(
+                'Apontando a meta para uma conta de poupança, o que você '
+                'guardar sai da conta de origem e entra nela — e aparece no '
+                'saldo das duas.',
+                style: AppTypography.caption(textSecondary),
+              ),
+            ],
             const SizedBox(height: AppDimens.spaceXXXL),
 
             SizedBox(

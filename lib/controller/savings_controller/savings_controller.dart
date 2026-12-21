@@ -42,6 +42,9 @@ class SavingsController extends GetxController {
     required double targetAmount,
     required String emoji,
     DateTime? targetDate,
+    /// Conta onde o dinheiro guardado vai ficar. Sem ela, a contribuição sai
+    /// da conta de origem sem destino registrado.
+    String? savingsAccountId,
   }) async {
     try {
       final userId = supabaseC.auth.currentUser?.id;
@@ -53,6 +56,7 @@ class SavingsController extends GetxController {
         'emoji': emoji,
         if (targetDate != null)
           'target_date': targetDate.toIso8601String().substring(0, 10),
+        if (savingsAccountId != null) 'savings_account_id': savingsAccountId,
       });
       await fetchGoals();
       // Schedule deadline reminders if a target date was set
