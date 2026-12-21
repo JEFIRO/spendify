@@ -30,6 +30,11 @@ class FinCampo extends StatelessWidget {
   final TextInputType tipo;
   final FinCores cores;
 
+  /// Quantas linhas o campo mostra. Mais de uma vira campo de texto corrido,
+  /// para anotação e para o que o profissional pede ao cliente — ali ele
+  /// escreve frases, não um valor.
+  final int linhas;
+
   const FinCampo({
     super.key,
     required this.controller,
@@ -37,6 +42,7 @@ class FinCampo extends StatelessWidget {
     required this.cores,
     this.prefixo,
     this.tipo = TextInputType.text,
+    this.linhas = 1,
   });
 
   @override
@@ -54,10 +60,12 @@ class FinCampo extends StatelessWidget {
 
     return TextField(
       controller: controller,
-      keyboardType: tipo,
+      keyboardType: linhas > 1 ? TextInputType.multiline : tipo,
+      maxLines: linhas,
       style: estiloValor,
       decoration: InputDecoration(
         labelText: label,
+        alignLabelWithHint: linhas > 1,
         prefixText: prefixo,
         labelStyle: AppTypography.caption(cores.apagado),
         prefixStyle: AppTypography.amountSmall(cores.texto),

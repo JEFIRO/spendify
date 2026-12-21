@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/routes/app_pages.dart';
 import 'package:spendify/services/recurrence_runner.dart';
+import 'package:spendify/view/professional/professional_home.dart';
 import 'package:spendify/widgets/bottom_navigation.dart';
 
 class SplashController extends GetxController {
@@ -25,6 +26,20 @@ class SplashController extends GetxController {
 
     if (session != null) {
       try {
+        // Profissional não tem onboarding nem diagnóstico: ele não lança
+        // dinheiro, revisa o de outros. Mandá-lo para o fluxo do cliente
+        // faria o app pedir a renda dele.
+        final quem = await supabaseC
+            .from('users')
+            .select('role')
+            .eq('id', session.user.id)
+            .maybeSingle();
+
+        if (quem != null && quem['role'] == 'professional') {
+          Get.offAll(() => const ProfessionalHome());
+          return;
+        }
+
         final profile = await supabaseC
             .from('user_profiles')
             .select('onboarding_complete, diagnosis_complete')
