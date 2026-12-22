@@ -29,12 +29,12 @@ class TransactionListItem extends StatelessWidget {
     final textPrimary = isDark ? AppColor.textPrimary : const Color(0xFF18181B);
     final textMuted = isDark ? AppColor.textSecondary : const Color(0xFF71717A);
     final amountColor = isExpense ? AppColor.expense : AppColor.income;
-    final catColor = isExpense
-        ? AppColor.categoryColor(category)
-        : AppColor.income;
+    final catColor =
+        isExpense ? AppColor.categoryColor(category) : AppColor.income;
 
     return InkWell(
-      onTap: () => Get.to(() => TransactionDetailsScreen(transaction: tx, categoryList: categoryList)),
+      onTap: () => Get.to(() => TransactionDetailsScreen(
+          transaction: tx, categoryList: categoryList)),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
         child: Row(
@@ -47,7 +47,10 @@ class TransactionListItem extends StatelessWidget {
                 shape: BoxShape.circle,
               ),
               child: Center(
-                child: PhosphorIcon(ctrl.getCategoryIcon(category, categoryList), color: catColor, size: 17),
+                child: PhosphorIcon(
+                    ctrl.getCategoryIcon(category, categoryList),
+                    color: catColor,
+                    size: 17),
               ),
             ),
             const SizedBox(width: 12),
@@ -56,14 +59,23 @@ class TransactionListItem extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    tx['description']?.toString().isNotEmpty == true ? tx['description'].toString() : category.isNotEmpty ? category : 'Lançamento',
-                    style: TextStyle(color: textPrimary, fontSize: 14, fontWeight: FontWeight.w500),
+                    tx['description']?.toString().isNotEmpty == true
+                        ? tx['description'].toString()
+                        : category.isNotEmpty
+                            ? category
+                            : 'Lançamento',
+                    style: TextStyle(
+                        color: textPrimary,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    category.isNotEmpty ? '$category · ${ctrl.formatDateTime(tx['date'].toString())}' : ctrl.formatDateTime(tx['date'].toString()),
+                    category.isNotEmpty
+                        ? '$category · ${ctrl.formatDateTime(tx['date'].toString())}'
+                        : ctrl.formatDateTime(tx['date'].toString()),
                     style: TextStyle(color: textMuted, fontSize: 12),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

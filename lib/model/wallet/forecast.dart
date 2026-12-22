@@ -9,21 +9,19 @@ import 'package:spendify/model/finance_models.dart';
 import 'package:spendify/model/transaction_model.dart';
 
 /// Uma ocorrência que ainda vai existir.
+///
+/// Carrega a recorrência inteira porque a previsão não é só um texto na
+/// tela: quando o cliente age sobre ela, é dela que sai a linha de verdade.
 class LancamentoPrevisto {
-  /// O id da recorrência que o gerou. Serve de chave na lista.
-  final String recorrenciaId;
-  final String descricao;
-  final double valor;
-  final String categoria;
+  final RecurrenceModel recorrencia;
   final DateTime data;
 
-  const LancamentoPrevisto({
-    required this.recorrenciaId,
-    required this.descricao,
-    required this.valor,
-    required this.categoria,
-    required this.data,
-  });
+  const LancamentoPrevisto({required this.recorrencia, required this.data});
+
+  String get recorrenciaId => recorrencia.id!;
+  String get descricao => recorrencia.description;
+  double get valor => recorrencia.amount;
+  String get categoria => recorrencia.category;
 }
 
 /// O dia da recorrência dentro do mês, sem estourar o fim dele: dia 31 em
@@ -70,13 +68,7 @@ List<LancamentoPrevisto> previstosDoMes({
     // No mês corrente, o dia que já passou sem virar linha não é previsão.
     if (primeiroDoMes == mesCorrente && r.dayOfMonth <= hoje.day) continue;
 
-    saida.add(LancamentoPrevisto(
-      recorrenciaId: r.id!,
-      descricao: r.description,
-      valor: r.amount,
-      categoria: r.category,
-      data: quando,
-    ));
+    saida.add(LancamentoPrevisto(recorrencia: r, data: quando));
   }
   saida.sort((a, b) => b.data.compareTo(a.data));
   return saida;

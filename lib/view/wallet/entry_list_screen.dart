@@ -81,7 +81,6 @@ class _EntryListScreenState extends State<EntryListScreen> {
     final nova = await efetivar(
       context,
       t: t,
-      mesSelecionado: c.mesSelecionado,
       tipo: widget.tipo,
     );
     if (nova != null) await c.recarregarTudo();
@@ -92,13 +91,77 @@ class _EntryListScreenState extends State<EntryListScreen> {
     await c.recarregarTudo();
   }
 
+  /// Previsões em que já se tocou e que ainda estão virando linha.
+  ///
+  /// Lançar leva uma ida ao servidor, e nesse intervalo a previsão continua
+  /// na tela. Sem esta trava, dois toques viravam dois lançamentos iguais —
+  /// foi o que aconteceu no primeiro teste.
+  final _lancando = <String>{};
+
+  /// O cliente tocou numa previsão.
+  ///
+  /// Previsão não se efetiva: primeiro ela vira lançamento de verdade, e
+  /// aí sim segue o mesmo caminho de qualquer outro — diálogo de outro mês
+  /// incluso, porque uma fixa de Março efetivada em Dezembro é exatamente
+  /// o caso que esse diálogo existe para resolver.
+  Future<void> _efetivarPrevista(LancamentoPrevisto p) async {
+    if (!_trancar(p)) return;
+    try {
+      final nova = await c.lancar(p);
+      if (!mounted) return;
+      final feita = await efetivar(
+        context,
+        t: nova,
+        tipo: widget.tipo,
+      );
+      // Desistiu no diálogo: a linha fica, pendente. É o que ele veria se
+      // tivesse esperado o dia chegar.
+      if (feita != null) await c.recarregarTudo();
+    } catch (e) {
+      debugPrint('efetivar prevista: $e');
+      if (mounted) _avisarFalha();
+    } finally {
+      _destrancar(p);
+    }
+  }
+
+  /// Tocar no corpo da previsão lança sem efetivar e abre os detalhes.
+  Future<void> _lancarEAbrir(LancamentoPrevisto p) async {
+    if (!_trancar(p)) return;
+    try {
+      final nova = await c.lancar(p);
+      if (!mounted || nova.id == null) return;
+      await _abrirDetalhes(nova);
+    } catch (e) {
+      debugPrint('lançar prevista: $e');
+      if (mounted) _avisarFalha();
+    } finally {
+      _destrancar(p);
+    }
+  }
+
+  /// Uma previsão por recorrência e mês: é o que identifica a linha que
+  /// ainda não existe.
+  String _chave(LancamentoPrevisto p) =>
+      '${p.recorrenciaId}-${p.data.year}-${p.data.month}';
+
+  bool _trancar(LancamentoPrevisto p) => _lancando.add(_chave(p));
+
+  void _destrancar(LancamentoPrevisto p) => _lancando.remove(_chave(p));
+
+  void _avisarFalha() {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text('Não deu para lançar ${widget.tipo.artigoSubstantivo}.'),
+      behavior: SnackBarBehavior.floating,
+    ));
+  }
+
   Future<void> _abrirMenu(TransactionModel t, Offset onde) async {
     await abrirMenuDoLancamento(
       context,
       onde: onde,
       t: t,
       tipo: widget.tipo,
-      mesSelecionado: c.mesSelecionado,
     );
     await c.recarregarTudo();
   }
@@ -172,9 +235,12 @@ class _EntryListScreenState extends State<EntryListScreen> {
                             ),
                             itemBuilder: (ctx, i) {
                               if (i >= itens.length) {
+                                final p = previstas[i - itens.length];
                                 return _ItemPrevisto(
-                                  p: previstas[i - itens.length],
+                                  p: p,
                                   tipo: widget.tipo,
+                                  aoEfetivar: () => _efetivarPrevista(p),
+                                  aoAbrir: () => _lancarEAbrir(p),
                                 );
                               }
                               final t = itens[i];
@@ -826,31 +892,49 @@ Color _corDaCategoria(String nome) {
 class _ItemPrevisto extends StatelessWidget {
   final LancamentoPrevisto p;
   final TransactionType tipo;
+  final VoidCallback aoEfetivar;
+  final VoidCallback aoAbrir;
 
-  const _ItemPrevisto({required this.p, required this.tipo});
+  const _ItemPrevisto({
+    required this.p,
+    required this.tipo,
+    required this.aoEfetivar,
+    required this.aoAbrir,
+  });
 
   @override
   Widget build(BuildContext context) {
     final moeda = NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$');
     final dia = DateFormat('dd . E', 'pt_BR').format(p.data);
 
-    return Semantics(
-      label: '${p.descricao}, ${moeda.format(p.valor)}, previsto para '
-          '${DateFormat('d \'de\' MMMM', 'pt_BR').format(p.data)}',
+    return InkWell(
+      onTap: aoAbrir,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: const Color(0x33FFFFFF), width: 1.5),
+            Semantics(
+              button: true,
+              label: 'Lançar e efetivar ${p.descricao}',
+              child: Tooltip(
+                message: 'Lançar e efetivar',
+                child: InkResponse(
+                  onTap: aoEfetivar,
+                  radius: 32,
+                  child: Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                          color: const Color(0x33FFFFFF), width: 1.5),
+                    ),
+                    child: const Icon(Icons.event_repeat,
+                        color: Color(0xFF6E6E6E), size: 22),
+                  ),
+                ),
               ),
-              child: const Icon(Icons.event_repeat,
-                  color: Color(0xFF6E6E6E), size: 22),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -901,9 +985,13 @@ class _ItemPrevisto extends StatelessWidget {
                 ),
               ],
             ),
-            // O mesmo vão do more_vert dos itens reais, para as colunas da
-            // lista não desalinharem onde não há menu.
-            const SizedBox(width: 48),
+            // Onde o item real tem o more_vert, a previsão tem a seta que
+            // diz que ela abre — e as colunas seguem alinhadas.
+            const SizedBox(
+              width: 48,
+              child:
+                  Icon(Icons.chevron_right, color: Color(0xFF5A5A5A), size: 20),
+            ),
           ],
         ),
       ),

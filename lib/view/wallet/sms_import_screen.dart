@@ -51,115 +51,119 @@ class _SmsImportScreenState extends State<SmsImportScreen> {
     }
   }
 
-Future<void> _importSelected() async {
-  final selected = _smsCtrl.detectedTransactions
-      .where((t) => t.isSelected)
-      .toList();
-  if (selected.isEmpty) return;
+  Future<void> _importSelected() async {
+    final selected =
+        _smsCtrl.detectedTransactions.where((t) => t.isSelected).toList();
+    if (selected.isEmpty) return;
 
-  setState(() => _importing = true);
+    setState(() => _importing = true);
 
-  final currentUser = supabaseC.auth.currentUser;
-  if (currentUser == null) {
-    setState(() => _importing = false);
-    return;
-  }
-
-  try {
-    final homeC = Get.find<HomeController>();
-
-    // Build a set of existing transaction keys from Supabase to prevent duplicates
-    // even after app reinstall / clearing SharedPreferences.
-    final existingKeys = <String>{};
-    for (final t in homeC.allTransactions) {
-      final d = DateTime.tryParse(t['date'] ?? '');
-      if (d == null) continue;
-      final dateStr = '${d.year}${d.month.toString().padLeft(2, '0')}${d.day.toString().padLeft(2, '0')}';
-      existingKeys.add('${t['amount']}|${(t['description'] as String? ?? '').toLowerCase().trim()}|$dateStr');
-    }
-
-    // Filter out any that already exist in Supabase
-    final toInsert = selected.where((tx) {
-      final d = tx.date;
-      final dateStr = '${d.year}${d.month.toString().padLeft(2, '0')}${d.day.toString().padLeft(2, '0')}';
-      final key = '${tx.amount}|${tx.merchant.toLowerCase().trim()}|$dateStr';
-      return !existingKeys.contains(key);
-    }).toList();
-
-    if (toInsert.isEmpty) {
-      await _smsCtrl.markAsImported(selected);
-      _smsCtrl.removeImported(selected);
+    final currentUser = supabaseC.auth.currentUser;
+    if (currentUser == null) {
       setState(() => _importing = false);
-      Get.snackbar('Em dia', 'Todos os selecionados já foram importados.',
-          snackPosition: SnackPosition.BOTTOM,
-          margin: const EdgeInsets.all(16),
-          borderRadius: 12);
       return;
     }
 
-    // Entra como PENDENTE, nunca confirmada.
-    //
-    // O PRD exige que o cliente confirme o que o app adivinhou antes de
-    // valer, e isto aqui é adivinhação: o parser leu um SMS do banco. Antes
-    // estas linhas entravam confirmadas e sem account_id — contavam no mês
-    // sem sair de conta nenhuma, o mesmo lançamento solto corrigido na
-    // despesa manual. Quem decide agora é a tela "A confirmar".
-    final rows = toInsert.map((tx) => {
-      'user_id': currentUser.id,
-      'amount': tx.amount,
-      'description': tx.merchant,
-      'type': tx.type,
-      'category': tx.category,
-      'date': tx.date.toIso8601String().split('T')[0],
-      'account_id': _contaId,
-      'payment_method': _contaId == null ? null : 'debit',
-      'source': 'sms',
-      'confirmation_status': 'pending',
-    }).toList();
+    try {
+      final homeC = Get.find<HomeController>();
 
-    await supabaseC.from('transactions').insert(rows);
+      // Build a set of existing transaction keys from Supabase to prevent duplicates
+      // even after app reinstall / clearing SharedPreferences.
+      final existingKeys = <String>{};
+      for (final t in homeC.allTransactions) {
+        final d = DateTime.tryParse(t['date'] ?? '');
+        if (d == null) continue;
+        final dateStr =
+            '${d.year}${d.month.toString().padLeft(2, '0')}${d.day.toString().padLeft(2, '0')}';
+        existingKeys.add(
+            '${t['amount']}|${(t['description'] as String? ?? '').toLowerCase().trim()}|$dateStr');
+      }
 
-    // Saldo é derivado do ledger (view user_balances); nada a gravar aqui.
+      // Filter out any that already exist in Supabase
+      final toInsert = selected.where((tx) {
+        final d = tx.date;
+        final dateStr =
+            '${d.year}${d.month.toString().padLeft(2, '0')}${d.day.toString().padLeft(2, '0')}';
+        final key = '${tx.amount}|${tx.merchant.toLowerCase().trim()}|$dateStr';
+        return !existingKeys.contains(key);
+      }).toList();
 
-    await _smsCtrl.markAsImported(selected);
-    _smsCtrl.removeImported(selected);
+      if (toInsert.isEmpty) {
+        await _smsCtrl.markAsImported(selected);
+        _smsCtrl.removeImported(selected);
+        setState(() => _importing = false);
+        Get.snackbar('Em dia', 'Todos os selecionados já foram importados.',
+            snackPosition: SnackPosition.BOTTOM,
+            margin: const EdgeInsets.all(16),
+            borderRadius: 12);
+        return;
+      }
 
-    await homeC.fetchTotalBalanceData();
-    await homeC.getTransactions();
+      // Entra como PENDENTE, nunca confirmada.
+      //
+      // O PRD exige que o cliente confirme o que o app adivinhou antes de
+      // valer, e isto aqui é adivinhação: o parser leu um SMS do banco. Antes
+      // estas linhas entravam confirmadas e sem account_id — contavam no mês
+      // sem sair de conta nenhuma, o mesmo lançamento solto corrigido na
+      // despesa manual. Quem decide agora é a tela "A confirmar".
+      final rows = toInsert
+          .map((tx) => {
+                'user_id': currentUser.id,
+                'amount': tx.amount,
+                'description': tx.merchant,
+                'type': tx.type,
+                'category': tx.category,
+                'date': tx.date.toIso8601String().split('T')[0],
+                'account_id': _contaId,
+                'payment_method': _contaId == null ? null : 'debit',
+                'source': 'sms',
+                'confirmation_status': 'pending',
+              })
+          .toList();
 
-    if (_smsCtrl.detectedTransactions.isEmpty) Get.back();
+      await supabaseC.from('transactions').insert(rows);
 
-    final count = toInsert.length;
-    Get.snackbar(
-      'Esperando você',
-      count == 1
-          ? '1 movimentação foi para "A confirmar". Nada entrou no saldo ainda.'
-          : '$count movimentações foram para "A confirmar". Nada entrou no '
-              'saldo ainda.',
-      snackPosition: SnackPosition.BOTTOM,
-      backgroundColor: AppColor.income,
-      colorText: Colors.white,
-      margin: const EdgeInsets.all(16),
-      borderRadius: 12,
-      duration: const Duration(seconds: 3),
-    );
-  } catch (e) {
-    Get.snackbar('Erro', 'Falha ao importar: $e',
+      // Saldo é derivado do ledger (view user_balances); nada a gravar aqui.
+
+      await _smsCtrl.markAsImported(selected);
+      _smsCtrl.removeImported(selected);
+
+      await homeC.fetchTotalBalanceData();
+      await homeC.getTransactions();
+
+      if (_smsCtrl.detectedTransactions.isEmpty) Get.back();
+
+      final count = toInsert.length;
+      Get.snackbar(
+        'Esperando você',
+        count == 1
+            ? '1 movimentação foi para "A confirmar". Nada entrou no saldo ainda.'
+            : '$count movimentações foram para "A confirmar". Nada entrou no '
+                'saldo ainda.',
         snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: AppColor.income,
+        colorText: Colors.white,
         margin: const EdgeInsets.all(16),
-        borderRadius: 12);
-  } finally {
-    setState(() => _importing = false);
-    _txCtrl.resetForm();
+        borderRadius: 12,
+        duration: const Duration(seconds: 3),
+      );
+    } catch (e) {
+      Get.snackbar('Erro', 'Falha ao importar: $e',
+          snackPosition: SnackPosition.BOTTOM,
+          margin: const EdgeInsets.all(16),
+          borderRadius: 12);
+    } finally {
+      setState(() => _importing = false);
+      _txCtrl.resetForm();
+    }
   }
-}
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bg = isDark ? AppColor.darkBg : Colors.white;
     final textPrimary = isDark ? AppColor.textPrimary : const Color(0xFF09090B);
-    final textMuted =
-        isDark ? AppColor.textSecondary : const Color(0xFF71717A);
+    final textMuted = isDark ? AppColor.textSecondary : const Color(0xFF71717A);
     final cardBg = isDark ? AppColor.darkCard : const Color(0xFFF9F9F9);
     final border = isDark ? AppColor.darkBorder : const Color(0xFFE4E4E7);
 
@@ -171,8 +175,7 @@ Future<void> _importSelected() async {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness:
-            isDark ? Brightness.light : Brightness.dark,
+        statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
       ),
       child: Scaffold(
         backgroundColor: bg,
@@ -201,8 +204,7 @@ Future<void> _importSelected() async {
                       ),
                     ),
                     Obx(() {
-                      final hasAny =
-                          _smsCtrl.detectedTransactions.isNotEmpty;
+                      final hasAny = _smsCtrl.detectedTransactions.isNotEmpty;
                       if (!hasAny) return const SizedBox(width: 48);
                       final allSelected = _smsCtrl.detectedTransactions
                           .every((t) => t.isSelected);
@@ -252,8 +254,7 @@ Future<void> _importSelected() async {
                           ),
                           const SizedBox(height: 16),
                           Text('Lendo as mensagens…',
-                              style:
-                                  TextStyle(color: textMuted, fontSize: 14)),
+                              style: TextStyle(color: textMuted, fontSize: 14)),
                         ],
                       ),
                     );
@@ -278,8 +279,7 @@ Future<void> _importSelected() async {
                             Text(
                               _smsCtrl.errorMessage.value,
                               textAlign: TextAlign.center,
-                              style:
-                                  TextStyle(color: textMuted, fontSize: 14),
+                              style: TextStyle(color: textMuted, fontSize: 14),
                             ),
                             const SizedBox(height: 24),
                             GestureDetector(
@@ -392,39 +392,40 @@ Future<void> _importSelected() async {
                       ),
                       const SizedBox(height: 12),
                       GestureDetector(
-                    onTap: (count == 0 || _importing) ? null : _importSelected,
-                    child: AnimatedOpacity(
-                      duration: const Duration(milliseconds: 180),
-                      opacity: (count == 0 || _importing) ? 0.4 : 1.0,
-                      child: Container(
-                        width: double.infinity,
-                        height: 52,
-                        decoration: BoxDecoration(
-                          color: AppColor.primary,
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Center(
-                          child: _importing
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                      color: Colors.white, strokeWidth: 2),
-                                )
-                              : Text(
-                                  count == 0
-                                      ? 'Selecione o que importar'
-                                      : 'Enviar $count para conferir',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
+                        onTap:
+                            (count == 0 || _importing) ? null : _importSelected,
+                        child: AnimatedOpacity(
+                          duration: const Duration(milliseconds: 180),
+                          opacity: (count == 0 || _importing) ? 0.4 : 1.0,
+                          child: Container(
+                            width: double.infinity,
+                            height: 52,
+                            decoration: BoxDecoration(
+                              color: AppColor.primary,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Center(
+                              child: _importing
+                                  ? const SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                          color: Colors.white, strokeWidth: 2),
+                                    )
+                                  : Text(
+                                      count == 0
+                                          ? 'Selecione o que importar'
+                                          : 'Enviar $count para conferir',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
                     ],
                   ),
                 );
@@ -475,14 +476,10 @@ class _SmsTransactionCard extends StatelessWidget {
         duration: const Duration(milliseconds: 160),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: tx.isSelected
-              ? accentColor.withValues(alpha: 0.06)
-              : cardBg,
+          color: tx.isSelected ? accentColor.withValues(alpha: 0.06) : cardBg,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: tx.isSelected
-                ? accentColor.withValues(alpha: 0.4)
-                : border,
+            color: tx.isSelected ? accentColor.withValues(alpha: 0.4) : border,
             width: tx.isSelected ? 1.5 : 1.0,
           ),
         ),
@@ -592,9 +589,7 @@ class _SmsTransactionCard extends StatelessWidget {
               height: 4,
               margin: const EdgeInsets.only(bottom: 16),
               decoration: BoxDecoration(
-                color: isDark
-                    ? AppColor.darkBorder
-                    : const Color(0xFFE4E4E7),
+                color: isDark ? AppColor.darkBorder : const Color(0xFFE4E4E7),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -604,15 +599,13 @@ class _SmsTransactionCard extends StatelessWidget {
               title: Text(
                 cat,
                 style: TextStyle(
-                  color: isDark
-                      ? AppColor.textPrimary
-                      : const Color(0xFF09090B),
+                  color:
+                      isDark ? AppColor.textPrimary : const Color(0xFF09090B),
                   fontSize: 14,
                 ),
               ),
               trailing: cat == tx.category
-                  ? const Icon(Icons.check,
-                      color: AppColor.primary, size: 18)
+                  ? const Icon(Icons.check, color: AppColor.primary, size: 18)
                   : null,
               onTap: () {
                 Navigator.pop(context);

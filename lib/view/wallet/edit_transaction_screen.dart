@@ -51,14 +51,11 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
   void initState() {
     super.initState();
     controller = Get.find<TransactionController>();
-    controller.amountController.text =
-        widget.transaction['amount'].toString();
-    controller.titleController.text =
-        widget.transaction['description'] ?? '';
-    controller.selectedType.value =
-        widget.transaction['type'] ?? 'expense';
-    controller.selectedDate.value = widget.transaction['date'] ??
-        DateTime.now().toIso8601String();
+    controller.amountController.text = widget.transaction['amount'].toString();
+    controller.titleController.text = widget.transaction['description'] ?? '';
+    controller.selectedType.value = widget.transaction['type'] ?? 'expense';
+    controller.selectedDate.value =
+        widget.transaction['date'] ?? DateTime.now().toIso8601String();
     _selectedType = controller.selectedType;
 
     // Detect if the saved category is custom (not in predefined list)
@@ -231,8 +228,8 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                     controller: controller.amountController,
                     style: AppTypography.amountDisplay(textPrimary),
                     textAlign: TextAlign.center,
-                    keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true),
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
                     cursorColor: AppColor.primary,
                     cursorWidth: 2.0,
                     decoration: InputDecoration(
@@ -325,8 +322,8 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(
-                    vertical: AppDimens.spaceMD),
+                contentPadding:
+                    const EdgeInsets.symmetric(vertical: AppDimens.spaceMD),
                 filled: false,
               ),
             ),
@@ -346,15 +343,13 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
     return Obx(() {
       final isSelected = cat.name == 'Outros'
           ? _isOthers.value
-          : (!_isOthers.value &&
-              controller.selectedCategory.value == cat.name);
+          : (!_isOthers.value && controller.selectedCategory.value == cat.name);
       return GestureDetector(
         onTap: () {
           HapticFeedback.selectionClick();
           if (cat.name == 'Outros') {
             _isOthers.value = true;
-            controller.selectedCategory.value =
-                _customCategoryController.text;
+            controller.selectedCategory.value = _customCategoryController.text;
           } else {
             _isOthers.value = false;
             controller.selectedCategory.value = cat.name;
@@ -363,7 +358,8 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
           decoration: BoxDecoration(
-            color: isSelected ? AppColor.primary.withValues(alpha: 0.08) : iconBg,
+            color:
+                isSelected ? AppColor.primary.withValues(alpha: 0.08) : iconBg,
             borderRadius: BorderRadius.circular(AppDimens.radiusLG),
             border: Border.all(
               color: isSelected ? AppColor.primary : border,
@@ -492,8 +488,8 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(
-                    vertical: AppDimens.spaceMD),
+                contentPadding:
+                    const EdgeInsets.symmetric(vertical: AppDimens.spaceMD),
                 filled: false,
               ),
             ),
@@ -517,8 +513,8 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
             ? null
             : () async {
                 HapticFeedback.mediumImpact();
-                await controller.updateTransaction(
-                    widget.transaction['id'].toString());
+                await controller
+                    .updateTransaction(widget.transaction['id'].toString());
               },
         child: AnimatedOpacity(
           duration: const Duration(milliseconds: 200),
@@ -538,8 +534,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
                       child: CircularProgressIndicator(
                           color: Colors.white, strokeWidth: 2),
                     )
-                  : Text('Salvar',
-                      style: AppTypography.button(Colors.white)),
+                  : Text('Salvar', style: AppTypography.button(Colors.white)),
             ),
           ),
         ),

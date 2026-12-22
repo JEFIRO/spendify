@@ -11,7 +11,11 @@ class AllTransactionsScreen extends StatefulWidget {
   final String initialType; // 'income', 'expense', or '' for all
   final DateTime? initialMonth; // when set, pre-filter to that month
   final String initialCategory; // when set, pre-filter to that category
-  const AllTransactionsScreen({super.key, this.initialType = '', this.initialMonth, this.initialCategory = ''});
+  const AllTransactionsScreen(
+      {super.key,
+      this.initialType = '',
+      this.initialMonth,
+      this.initialCategory = ''});
 
   @override
   State<AllTransactionsScreen> createState() => _AllTransactionsScreenState();
@@ -36,7 +40,9 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
       controller.isSelected.value = true;
       controller.selectedChip.value = widget.initialCategory;
     }
-    if (widget.initialMonth != null || widget.initialType.isNotEmpty || widget.initialCategory.isNotEmpty) {
+    if (widget.initialMonth != null ||
+        widget.initialType.isNotEmpty ||
+        widget.initialCategory.isNotEmpty) {
       controller.filterTransactions(controller.selectedFilter.value);
     }
     _scrollController.addListener(() {
@@ -76,11 +82,13 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: PhosphorIcon(PhosphorIconsLight.arrowLeft, color: textPrimary, size: 20),
+          icon: PhosphorIcon(PhosphorIconsLight.arrowLeft,
+              color: textPrimary, size: 20),
           onPressed: Get.back,
         ),
         title: Text('Lançamentos',
-            style: TextStyle(color: textPrimary, fontSize: 17, fontWeight: FontWeight.w600)),
+            style: TextStyle(
+                color: textPrimary, fontSize: 17, fontWeight: FontWeight.w600)),
         actions: [
           Obx(() {
             final hasDay = controller.selectedDay.value != null;
@@ -90,7 +98,9 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
                 if (!_calendarVisible) controller.clearDayFilter();
               },
               icon: PhosphorIcon(
-                _calendarVisible ? PhosphorIconsLight.calendarX : PhosphorIconsLight.calendarDots,
+                _calendarVisible
+                    ? PhosphorIconsLight.calendarX
+                    : PhosphorIconsLight.calendarDots,
                 color: hasDay ? AppColor.primary : textPrimary,
                 size: 20,
               ),
@@ -120,12 +130,12 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
       if (d != null) txDays.add(DateTime(d.year, d.month, d.day));
     }
     return Obx(() => _WeekStrip(
-      txDays: txDays,
-      selectedDay: controller.selectedDay.value,
-      onDaySelected: controller.filterByDay,
-      onClear: controller.clearDayFilter,
-      isDark: isDark,
-    ));
+          txDays: txDays,
+          selectedDay: controller.selectedDay.value,
+          onDaySelected: controller.filterByDay,
+          onClear: controller.clearDayFilter,
+          isDark: isDark,
+        ));
   }
 
   Widget _buildSearchBar(bool isDark) {
@@ -153,7 +163,8 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
               child: PhosphorIcon(PhosphorIconsLight.magnifyingGlass,
                   color: textMuted, size: 17),
             ),
-            prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
+            prefixIconConstraints:
+                const BoxConstraints(minWidth: 0, minHeight: 0),
             suffixIcon: hasText
                 ? IconButton(
                     icon: PhosphorIcon(PhosphorIconsLight.xCircle,
@@ -208,14 +219,16 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
                   if (isSelected) {
                     controller.selectedChip.value = '';
                     controller.isSelected.value = false;
-                    controller.filterTransactions(controller.selectedFilter.value);
+                    controller
+                        .filterTransactions(controller.selectedFilter.value);
                   } else {
                     controller.filterTransactionsByCategory(cat);
                   }
                 },
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
                   decoration: BoxDecoration(
                     color: isSelected ? AppColor.primary : chipBg,
                     borderRadius: BorderRadius.circular(100),
@@ -225,7 +238,8 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
                     style: TextStyle(
                       color: isSelected ? Colors.white : textMuted,
                       fontSize: 12,
-                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                      fontWeight:
+                          isSelected ? FontWeight.w600 : FontWeight.w400,
                     ),
                   ),
                 ),
@@ -245,7 +259,8 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
     return Obx(() {
       if (controller.isLoading.value) {
         return const Center(
-          child: CircularProgressIndicator(color: AppColor.primary, strokeWidth: 2),
+          child: CircularProgressIndicator(
+              color: AppColor.primary, strokeWidth: 2),
         );
       }
       final transactions = controller.filteredTransactions;
@@ -452,7 +467,8 @@ class _WeekStripState extends State<_WeekStrip> {
 
                     return Expanded(
                       child: GestureDetector(
-                        onTap: isFuture ? null : () => widget.onDaySelected(day),
+                        onTap:
+                            isFuture ? null : () => widget.onDaySelected(day),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
@@ -478,7 +494,8 @@ class _WeekStripState extends State<_WeekStrip> {
                                 color: isSelected
                                     ? AppColor.primary
                                     : isToday
-                                        ? AppColor.primary.withValues(alpha: 0.1)
+                                        ? AppColor.primary
+                                            .withValues(alpha: 0.1)
                                         : Colors.transparent,
                                 shape: BoxShape.circle,
                               ),
@@ -555,4 +572,3 @@ class _ListItem {
   const _ListItem.header(this.header) : tx = null;
   const _ListItem.tx(this.tx) : header = null;
 }
-

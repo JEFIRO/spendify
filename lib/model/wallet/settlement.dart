@@ -74,6 +74,9 @@ class EfetivarDireto extends PlanoDeEfetivacao {
 /// Vence em outro mês: o cliente escolhe em qual mês isso vai contar.
 class PerguntarOndeContabilizar extends PlanoDeEfetivacao {
   final DateTime mesDeVencimento;
+
+  /// O mês em que a efetivação cairia se fosse hoje. É o que o botão da
+  /// direita oferece, e o que o cliente precisa reconhecer para escolher.
   final DateTime mesSelecionado;
 
   /// Fixa muda o texto do diálogo e o modo do segundo botão: só numa série
@@ -95,15 +98,21 @@ class PerguntarOndeContabilizar extends PlanoDeEfetivacao {
 /// A decisão. Compara mês com mês — o dia não importa aqui.
 PlanoDeEfetivacao decidirEfetivacao({
   required DateTime vencimento,
-  required DateTime mesSelecionado,
+  required DateTime hoje,
   required bool ehFixa,
 }) {
   final doVencimento = DateTime(vencimento.year, vencimento.month);
-  final naTela = DateTime(mesSelecionado.year, mesSelecionado.month);
-  if (doVencimento == naTela) return const EfetivarDireto();
+  final deHoje = DateTime(hoje.year, hoje.month);
+
+  // A pergunta é sobre o mês em que o dinheiro vai contar, e quem decide
+  // isso é a data da efetivação — hoje. O mês que está na tela não entra:
+  // comparar com ele fazia uma receita de Janeiro, aberta em Janeiro, ser
+  // efetivada sem pergunta e cair em Dezembro, porque "agora" é Dezembro.
+  if (doVencimento == deHoje) return const EfetivarDireto();
+
   return PerguntarOndeContabilizar(
     mesDeVencimento: doVencimento,
-    mesSelecionado: naTela,
+    mesSelecionado: deHoje,
     ehFixa: ehFixa,
   );
 }

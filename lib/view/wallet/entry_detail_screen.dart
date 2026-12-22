@@ -10,7 +10,6 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:spendify/controller/finance/accounts_controller.dart';
-import 'package:spendify/controller/monthly/selected_month_controller.dart';
 import 'package:spendify/data/repositories/transaction_repository.dart';
 import 'package:spendify/model/transaction_model.dart';
 import 'package:spendify/model/wallet/entry_form.dart';
@@ -104,11 +103,7 @@ class _EntryDetailScreenState extends State<EntryDetailScreen> {
   Future<void> _trocarPendencia(bool paraEfetivada) async {
     final t = _t!;
     if (paraEfetivada) {
-      final mes = Get.isRegistered<SelectedMonthController>()
-          ? Get.find<SelectedMonthController>().mesSelecionado.value
-          : DateTime(DateTime.now().year, DateTime.now().month);
-      final nova =
-          await efetivar(context, t: t, mesSelecionado: mes, tipo: widget.tipo);
+      final nova = await efetivar(context, t: t, tipo: widget.tipo);
       if (nova != null) {
         _mudou = true;
         // No modo "mover" a linha é outra: seguimos a nova.
@@ -248,7 +243,6 @@ class _EntryDetailScreenState extends State<EntryDetailScreen> {
                         onde: const Offset(0, 0),
                         t: _t!,
                         tipo: widget.tipo,
-                        mesSelecionado: DateTime.now(),
                         soExcluir: true,
                       );
                       if (mounted) Get.back<bool>(result: true);
@@ -266,7 +260,6 @@ class _EntryDetailScreenState extends State<EntryDetailScreen> {
                               caixa?.localToGlobal(Offset.zero) ?? Offset.zero,
                           t: _t!,
                           tipo: widget.tipo,
-                          mesSelecionado: DateTime.now(),
                         );
                         _mudou = true;
                         if (mounted) await _carregar(_t!.id!);

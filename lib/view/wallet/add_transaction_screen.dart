@@ -32,14 +32,14 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   final _amountFocus = FocusNode();
   final _scrollCtrl = ScrollController();
   bool _noteVisible = false;
-  bool _noteAutofocus = false; // true only when user explicitly taps "Add a note"
+  bool _noteAutofocus =
+      false; // true only when user explicitly taps "Add a note"
 
   // Voice input
   final _speech = SpeechToText();
   bool _speechAvailable = false;
   final _voiceText = ''.obs;
   final _isListening = false.obs;
-
 
   Future<void> _initSpeech() async {
     if (!FeatureFlags.voiceEntry) {
@@ -70,7 +70,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
     await Get.bottomSheet(
       _speechAvailable
-          ? _VoiceSheet(speech: _speech, voiceText: _voiceText, isListening: _isListening, isDark: isDark)
+          ? _VoiceSheet(
+              speech: _speech,
+              voiceText: _voiceText,
+              isListening: _isListening,
+              isDark: isDark)
           : _TextInputSheet(voiceText: _voiceText, isDark: isDark),
       backgroundColor: sheetBg,
       shape: const RoundedRectangleBorder(
@@ -80,10 +84,14 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     );
 
     _isListening.value = false;
-    if (_speech.isListening) { await _speech.stop(); }
+    if (_speech.isListening) {
+      await _speech.stop();
+    }
 
     final text = _voiceText.value.trim();
-    if (text.isEmpty) { return; }
+    if (text.isEmpty) {
+      return;
+    }
 
     final result = VoiceParserService.parse(text);
 
@@ -148,7 +156,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   String get _transactionId => widget.transaction!['id'].toString();
 
   static List<_Cat> get _cats => categoryList
-      .map((c) => _Cat(c.name, c.icon as PhosphorIconData, AppColor.categoryColor(c.name)))
+      .map((c) => _Cat(
+          c.name, c.icon as PhosphorIconData, AppColor.categoryColor(c.name)))
       .toList();
 
   @override
@@ -340,15 +349,15 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             ),
                             // Lançamento por voz — FeatureFlags.voiceEntry
                             if (FeatureFlags.voiceEntry)
-                            IconButton(
-                              icon: const PhosphorIcon(
-                                PhosphorIconsLight.microphone,
-                                color: AppColor.primary,
-                                size: 22,
+                              IconButton(
+                                icon: const PhosphorIcon(
+                                  PhosphorIconsLight.microphone,
+                                  color: AppColor.primary,
+                                  size: 22,
+                                ),
+                                tooltip: 'Ditar',
+                                onPressed: _startVoiceInput,
                               ),
-                              tooltip: 'Ditar',
-                              onPressed: _startVoiceInput,
-                            ),
                           ],
                         ),
                       ),
@@ -377,7 +386,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                 Padding(
                                   padding: const EdgeInsets.only(top: 8),
                                   child: Text(
-                                    Get.find<HomeController>().currencySymbol.value,
+                                    Get.find<HomeController>()
+                                        .currencySymbol
+                                        .value,
                                     style: TextStyle(
                                       color: accentColor.withValues(alpha: 0.5),
                                       fontSize: 28,
@@ -452,9 +463,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                               divColor: divColor,
                               icon: PhosphorIconsLight.calendar,
                               label: Obx(() => Text(
-                                    Fmt.weekdayDate(
-                                        DateTime.parse(
-                                            controller.selectedDate.value)),
+                                    Fmt.weekdayDate(DateTime.parse(
+                                        controller.selectedDate.value)),
                                     style: TextStyle(
                                         color: textPrimary,
                                         fontSize: 14,
@@ -474,16 +484,15 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                 margin: const EdgeInsets.fromLTRB(0, 4, 0, 10),
                                 padding: const EdgeInsets.all(14),
                                 decoration: BoxDecoration(
-                                  color: AppColor.primary
-                                      .withValues(alpha: 0.08),
+                                  color:
+                                      AppColor.primary.withValues(alpha: 0.08),
                                   borderRadius: BorderRadius.circular(12),
                                   border: Border.all(
                                       color: AppColor.primary
                                           .withValues(alpha: 0.25)),
                                 ),
                                 child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.start,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Row(
                                       children: [
@@ -539,8 +548,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             // Sem ela a movimentação não entra em saldo
                             // nenhum e não cai em fatura.
                             Obx(() {
-                              final cartaoId =
-                                  controller.cartaoEscolhido.value;
+                              final cartaoId = controller.cartaoEscolhido.value;
                               final contaId = controller.contaEscolhida.value;
                               String texto;
                               PhosphorIconData icone;
@@ -564,8 +572,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                 label: Text(
                                   texto,
                                   style: TextStyle(
-                                      color: contaId == null &&
-                                              cartaoId == null
+                                      color: contaId == null && cartaoId == null
                                           ? textMuted
                                           : textPrimary,
                                       fontSize: 14),
@@ -591,9 +598,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                 return const SizedBox.shrink();
                               }
                               final vezes = controller.parcelas.value;
-                              final total = double.tryParse(
-                                      controller.amountController.text
-                                          .replaceAll(',', '.')) ??
+                              final total = double.tryParse(controller
+                                      .amountController.text
+                                      .replaceAll(',', '.')) ??
                                   0;
                               return Column(
                                 children: [
@@ -638,10 +645,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                 label: Text('Adicionar observação',
                                     style: TextStyle(
                                         color: textMuted, fontSize: 14)),
-                                trailing: PhosphorIcon(
-                                    PhosphorIconsLight.plus,
-                                    color: textMuted,
-                                    size: 15),
+                                trailing: PhosphorIcon(PhosphorIconsLight.plus,
+                                    color: textMuted, size: 15),
                                 onTap: () {
                                   setState(() {
                                     _noteVisible = true;
@@ -792,8 +797,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         shape: BoxShape.circle,
                       ),
                       child: Center(
-                        child: PhosphorIcon(cat.icon,
-                            color: cat.color, size: 12),
+                        child:
+                            PhosphorIcon(cat.icon, color: cat.color, size: 12),
                       ),
                     ),
                     const SizedBox(width: 7),
@@ -802,9 +807,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       style: TextStyle(
                         color: isSelected ? cat.color : textMuted,
                         fontSize: 13,
-                        fontWeight: isSelected
-                            ? FontWeight.w600
-                            : FontWeight.w400,
+                        fontWeight:
+                            isSelected ? FontWeight.w600 : FontWeight.w400,
                       ),
                     ),
                   ],
@@ -849,8 +853,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   child: Text(
                     'Cada parcela cai na fatura do mês dela. A despesa toda '
                     'conta no mês da compra.',
-                    style: TextStyle(
-                        color: textMuted, fontSize: 13, height: 1.4),
+                    style:
+                        TextStyle(color: textMuted, fontSize: 13, height: 1.4),
                   ),
                 ),
                 // Até 24×: acima disso é financiamento, não parcelamento, e
@@ -871,8 +875,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             n == 1
                                 ? Fmt.money(total)
                                 : '${Fmt.money(porParcela)} por mês',
-                            style:
-                                TextStyle(color: textMuted, fontSize: 13)),
+                            style: TextStyle(color: textMuted, fontSize: 13)),
                     trailing: escolhida
                         ? const PhosphorIcon(PhosphorIconsLight.check,
                             color: AppColor.primary, size: 18)
@@ -940,8 +943,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                     leading: const PhosphorIcon(PhosphorIconsLight.bank,
                         color: AppColor.primary, size: 21),
                     title: Text(a.name,
-                        style:
-                            TextStyle(color: textPrimary, fontSize: 15)),
+                        style: TextStyle(color: textPrimary, fontSize: 15)),
                     subtitle: Text(Fmt.money(a.balance ?? 0),
                         style: TextStyle(color: textMuted, fontSize: 13)),
                     trailing: controller.contaEscolhida.value == a.id &&
@@ -964,8 +966,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       leading: const PhosphorIcon(PhosphorIconsLight.creditCard,
                           color: AppColor.primary, size: 21),
                       title: Text(c.name,
-                          style:
-                              TextStyle(color: textPrimary, fontSize: 15)),
+                          style: TextStyle(color: textPrimary, fontSize: 15)),
                       subtitle: Text(
                           'Entra na fatura, sai da conta só no pagamento',
                           style: TextStyle(color: textMuted, fontSize: 12)),
@@ -1032,8 +1033,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 ),
               )
             : ThemeData.light().copyWith(
-                colorScheme:
-                    const ColorScheme.light(primary: AppColor.primary),
+                colorScheme: const ColorScheme.light(primary: AppColor.primary),
               ),
         child: child!,
       ),
@@ -1112,8 +1112,7 @@ class _Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final inactiveBg =
-        isDark ? AppColor.darkCard : const Color(0xFFF4F4F5);
+    final inactiveBg = isDark ? AppColor.darkCard : const Color(0xFFF4F4F5);
     final inactiveFg =
         isDark ? AppColor.textSecondary : const Color(0xFF71717A);
 
@@ -1121,8 +1120,7 @@ class _Pill extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        padding:
-            const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
         decoration: BoxDecoration(
           color: isSelected ? activeColor : inactiveBg,
           borderRadius: BorderRadius.circular(100),
@@ -1159,8 +1157,7 @@ class _Numpad extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final keyBg = isDark ? AppColor.darkCard : const Color(0xFFF4F4F5);
-    final keyFg =
-        isDark ? AppColor.textPrimary : const Color(0xFF09090B);
+    final keyFg = isDark ? AppColor.textPrimary : const Color(0xFF09090B);
 
     return Container(
       color: isDark ? AppColor.darkBg : Colors.white,
@@ -1243,14 +1240,25 @@ class _VoiceSheetState extends State<_VoiceSheet>
   @override
   void initState() {
     super.initState();
-    _pulse1 = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..repeat();
-    _pulse2 = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
-    Future.delayed(const Duration(milliseconds: 800), () { if (mounted) { _pulse2.repeat(); } });
+    _pulse1 = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 1600))
+      ..repeat();
+    _pulse2 = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 1600));
+    Future.delayed(const Duration(milliseconds: 800), () {
+      if (mounted) {
+        _pulse2.repeat();
+      }
+    });
 
-    _scale1 = Tween(begin: 1.0, end: 2.2).animate(CurvedAnimation(parent: _pulse1, curve: Curves.easeOut));
-    _alpha1 = Tween(begin: 0.55, end: 0.0).animate(CurvedAnimation(parent: _pulse1, curve: Curves.easeIn));
-    _scale2 = Tween(begin: 1.0, end: 2.2).animate(CurvedAnimation(parent: _pulse2, curve: Curves.easeOut));
-    _alpha2 = Tween(begin: 0.55, end: 0.0).animate(CurvedAnimation(parent: _pulse2, curve: Curves.easeIn));
+    _scale1 = Tween(begin: 1.0, end: 2.2)
+        .animate(CurvedAnimation(parent: _pulse1, curve: Curves.easeOut));
+    _alpha1 = Tween(begin: 0.55, end: 0.0)
+        .animate(CurvedAnimation(parent: _pulse1, curve: Curves.easeIn));
+    _scale2 = Tween(begin: 1.0, end: 2.2)
+        .animate(CurvedAnimation(parent: _pulse2, curve: Curves.easeOut));
+    _alpha2 = Tween(begin: 0.55, end: 0.0)
+        .animate(CurvedAnimation(parent: _pulse2, curve: Curves.easeIn));
 
     _startListening();
   }
@@ -1259,7 +1267,9 @@ class _VoiceSheetState extends State<_VoiceSheet>
   void dispose() {
     _pulse1.dispose();
     _pulse2.dispose();
-    if (widget.speech.isListening) { widget.speech.stop(); }
+    if (widget.speech.isListening) {
+      widget.speech.stop();
+    }
     super.dispose();
   }
 
@@ -1269,7 +1279,8 @@ class _VoiceSheetState extends State<_VoiceSheet>
       listenFor: const Duration(seconds: 25),
       pauseFor: const Duration(seconds: 5),
       localeId: 'pt_BR',
-      listenOptions: SpeechListenOptions(cancelOnError: true, partialResults: true),
+      listenOptions:
+          SpeechListenOptions(cancelOnError: true, partialResults: true),
     );
     widget.isListening.value = true;
   }
@@ -1277,14 +1288,19 @@ class _VoiceSheetState extends State<_VoiceSheet>
   Future<void> _stop() async {
     await widget.speech.stop();
     widget.isListening.value = false;
-    if (mounted) { Get.back(); }
+    if (mounted) {
+      Get.back();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final textPrimary = widget.isDark ? AppColor.textPrimary : const Color(0xFF09090B);
-    final textMuted = widget.isDark ? AppColor.textSecondary : const Color(0xFF71717A);
-    final transcriptBg = widget.isDark ? AppColor.darkCard : const Color(0xFFF4F4F5);
+    final textPrimary =
+        widget.isDark ? AppColor.textPrimary : const Color(0xFF09090B);
+    final textMuted =
+        widget.isDark ? AppColor.textSecondary : const Color(0xFF71717A);
+    final transcriptBg =
+        widget.isDark ? AppColor.darkCard : const Color(0xFFF4F4F5);
 
     return SafeArea(
       child: Padding(
@@ -1294,17 +1310,21 @@ class _VoiceSheetState extends State<_VoiceSheet>
           children: [
             // Handle
             Container(
-              width: 40, height: 4,
+              width: 40,
+              height: 4,
               margin: const EdgeInsets.only(bottom: 28),
               decoration: BoxDecoration(
-                color: widget.isDark ? AppColor.darkBorder : const Color(0xFFE4E4E7),
+                color: widget.isDark
+                    ? AppColor.darkBorder
+                    : const Color(0xFFE4E4E7),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
 
             // Mic with radiating pulse rings
             SizedBox(
-              width: 120, height: 120,
+              width: 120,
+              height: 120,
               child: Stack(
                 alignment: Alignment.center,
                 children: [
@@ -1314,10 +1334,12 @@ class _VoiceSheetState extends State<_VoiceSheet>
                     builder: (_, __) => Transform.scale(
                       scale: _scale2.value,
                       child: Container(
-                        width: 68, height: 68,
+                        width: 68,
+                        height: 68,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: AppColor.primary.withValues(alpha: _alpha2.value),
+                          color:
+                              AppColor.primary.withValues(alpha: _alpha2.value),
                         ),
                       ),
                     ),
@@ -1328,23 +1350,27 @@ class _VoiceSheetState extends State<_VoiceSheet>
                     builder: (_, __) => Transform.scale(
                       scale: _scale1.value,
                       child: Container(
-                        width: 68, height: 68,
+                        width: 68,
+                        height: 68,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: AppColor.primary.withValues(alpha: _alpha1.value),
+                          color:
+                              AppColor.primary.withValues(alpha: _alpha1.value),
                         ),
                       ),
                     ),
                   ),
                   // Solid mic button
                   Container(
-                    width: 68, height: 68,
+                    width: 68,
+                    height: 68,
                     decoration: const BoxDecoration(
                       shape: BoxShape.circle,
                       gradient: AppColor.primaryGradient,
                     ),
                     child: const Center(
-                      child: PhosphorIcon(PhosphorIconsLight.microphone, color: Colors.white, size: 28),
+                      child: PhosphorIcon(PhosphorIconsLight.microphone,
+                          color: Colors.white, size: 28),
                     ),
                   ),
                 ],
@@ -1353,7 +1379,10 @@ class _VoiceSheetState extends State<_VoiceSheet>
             const SizedBox(height: 20),
 
             Text('Ouvindo…',
-                style: TextStyle(color: textPrimary, fontSize: 20, fontWeight: FontWeight.w700)),
+                style: TextStyle(
+                    color: textPrimary,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
             Text('Fale naturalmente — valor, lugar, categoria',
                 textAlign: TextAlign.center,
@@ -1367,7 +1396,8 @@ class _VoiceSheetState extends State<_VoiceSheet>
                 duration: const Duration(milliseconds: 200),
                 width: double.infinity,
                 constraints: const BoxConstraints(minHeight: 56),
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
                 decoration: BoxDecoration(
                   color: transcriptBg,
                   borderRadius: BorderRadius.circular(16),
@@ -1384,8 +1414,10 @@ class _VoiceSheetState extends State<_VoiceSheet>
                   style: TextStyle(
                     color: text.isEmpty ? textMuted : textPrimary,
                     fontSize: text.isEmpty ? 14 : 16,
-                    fontWeight: text.isEmpty ? FontWeight.w400 : FontWeight.w600,
-                    fontStyle: text.isEmpty ? FontStyle.italic : FontStyle.normal,
+                    fontWeight:
+                        text.isEmpty ? FontWeight.w400 : FontWeight.w600,
+                    fontStyle:
+                        text.isEmpty ? FontStyle.italic : FontStyle.normal,
                   ),
                 ),
               );
@@ -1396,14 +1428,18 @@ class _VoiceSheetState extends State<_VoiceSheet>
             GestureDetector(
               onTap: _stop,
               child: Container(
-                width: double.infinity, height: 52,
+                width: double.infinity,
+                height: 52,
                 decoration: BoxDecoration(
                   color: AppColor.primary,
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: const Center(
                   child: Text('Pronto',
-                      style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
+                      style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600)),
                 ),
               ),
             ),
@@ -1430,7 +1466,13 @@ class _TextInputSheet extends StatefulWidget {
 class _TextInputSheetState extends State<_TextInputSheet> {
   late final TextEditingController _tc;
 
-  static const _examples = ['R\$50 iFood', '120 gasolina', '300 mercado', 'Netflix 55', '25 uber'];
+  static const _examples = [
+    'R\$50 iFood',
+    '120 gasolina',
+    '300 mercado',
+    'Netflix 55',
+    '25 uber'
+  ];
 
   @override
   void initState() {
@@ -1446,21 +1488,27 @@ class _TextInputSheetState extends State<_TextInputSheet> {
 
   void _apply() {
     final t = _tc.text.trim();
-    if (t.isEmpty) { return; }
+    if (t.isEmpty) {
+      return;
+    }
     widget.voiceText.value = t;
     Get.back();
   }
 
   @override
   Widget build(BuildContext context) {
-    final textPrimary = widget.isDark ? AppColor.textPrimary : const Color(0xFF09090B);
-    final textMuted = widget.isDark ? AppColor.textSecondary : const Color(0xFF71717A);
+    final textPrimary =
+        widget.isDark ? AppColor.textPrimary : const Color(0xFF09090B);
+    final textMuted =
+        widget.isDark ? AppColor.textSecondary : const Color(0xFF71717A);
     final inputBg = widget.isDark ? AppColor.darkCard : const Color(0xFFF4F4F5);
     final chipBg = widget.isDark ? AppColor.darkCard : const Color(0xFFF4F4F5);
-    final border = widget.isDark ? AppColor.darkBorder : const Color(0xFFE4E4E7);
+    final border =
+        widget.isDark ? AppColor.darkBorder : const Color(0xFFE4E4E7);
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(24, 16, 24, MediaQuery.of(context).viewInsets.bottom + 32),
+      padding: EdgeInsets.fromLTRB(
+          24, 16, 24, MediaQuery.of(context).viewInsets.bottom + 32),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1468,10 +1516,13 @@ class _TextInputSheetState extends State<_TextInputSheet> {
           // Handle
           Center(
             child: Container(
-              width: 40, height: 4,
+              width: 40,
+              height: 4,
               margin: const EdgeInsets.only(bottom: 24),
               decoration: BoxDecoration(
-                color: widget.isDark ? AppColor.darkBorder : const Color(0xFFE4E4E7),
+                color: widget.isDark
+                    ? AppColor.darkBorder
+                    : const Color(0xFFE4E4E7),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -1481,21 +1532,28 @@ class _TextInputSheetState extends State<_TextInputSheet> {
           Row(
             children: [
               Container(
-                width: 44, height: 44,
+                width: 44,
+                height: 44,
                 decoration: BoxDecoration(
                   gradient: AppColor.primaryGradient,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: const Center(
-                  child: PhosphorIcon(PhosphorIconsLight.microphone, color: Colors.white, size: 22),
+                  child: PhosphorIcon(PhosphorIconsLight.microphone,
+                      color: Colors.white, size: 22),
                 ),
               ),
               const SizedBox(width: 14),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Lançamento rápido', style: TextStyle(color: textPrimary, fontSize: 17, fontWeight: FontWeight.w700)),
-                  Text('Fale do seu jeito', style: TextStyle(color: textMuted, fontSize: 13)),
+                  Text('Lançamento rápido',
+                      style: TextStyle(
+                          color: textPrimary,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700)),
+                  Text('Fale do seu jeito',
+                      style: TextStyle(color: textMuted, fontSize: 13)),
                 ],
               ),
             ],
@@ -1521,11 +1579,14 @@ class _TextInputSheetState extends State<_TextInputSheet> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: AppColor.primary, width: 1.5),
+                borderSide:
+                    const BorderSide(color: AppColor.primary, width: 1.5),
               ),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               suffixIcon: IconButton(
-                icon: PhosphorIcon(PhosphorIconsLight.xCircle, color: textMuted, size: 18),
+                icon: PhosphorIcon(PhosphorIconsLight.xCircle,
+                    color: textMuted, size: 18),
                 onPressed: _tc.clear,
               ),
             ),
@@ -1533,23 +1594,29 @@ class _TextInputSheetState extends State<_TextInputSheet> {
           const SizedBox(height: 14),
 
           // Example chips
-          Text('Exemplos:', style: TextStyle(color: textMuted, fontSize: 12, fontWeight: FontWeight.w500)),
+          Text('Exemplos:',
+              style: TextStyle(
+                  color: textMuted, fontSize: 12, fontWeight: FontWeight.w500)),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
             runSpacing: 8,
-            children: _examples.map((e) => GestureDetector(
-              onTap: () => setState(() => _tc.text = e),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: chipBg,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: border),
-                ),
-                child: Text(e, style: TextStyle(color: textPrimary, fontSize: 13)),
-              ),
-            )).toList(),
+            children: _examples
+                .map((e) => GestureDetector(
+                      onTap: () => setState(() => _tc.text = e),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: chipBg,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: border),
+                        ),
+                        child: Text(e,
+                            style: TextStyle(color: textPrimary, fontSize: 13)),
+                      ),
+                    ))
+                .toList(),
           ),
           const SizedBox(height: 20),
 
@@ -1557,13 +1624,18 @@ class _TextInputSheetState extends State<_TextInputSheet> {
           GestureDetector(
             onTap: _apply,
             child: Container(
-              width: double.infinity, height: 52,
+              width: double.infinity,
+              height: 52,
               decoration: BoxDecoration(
                 gradient: AppColor.primaryGradient,
                 borderRadius: BorderRadius.circular(16),
               ),
               child: const Center(
-                child: Text('Interpretar', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600)),
+                child: Text('Interpretar',
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600)),
               ),
             ),
           ),

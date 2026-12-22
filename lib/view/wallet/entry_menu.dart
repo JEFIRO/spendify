@@ -36,7 +36,6 @@ Future<void> abrirMenuDoLancamento(
   required Offset onde,
   required TransactionModel t,
   required TransactionType tipo,
-  required DateTime mesSelecionado,
 
   /// A lixeira da tela de detalhes chama o mesmo caminho de exclusão, sem
   /// passar pelo menu: a pergunta de escopo das fixas é a mesma.
@@ -107,8 +106,7 @@ Future<void> abrirMenuDoLancamento(
       if (efetivada) {
         await voltarParaPendente(context, t: t, tipo: tipo);
       } else {
-        await efetivar(context,
-            t: t, mesSelecionado: mesSelecionado, tipo: tipo);
+        await efetivar(context, t: t, tipo: tipo);
       }
   }
 }

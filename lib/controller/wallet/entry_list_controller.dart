@@ -180,6 +180,20 @@ class EntryListController extends GetxController {
 
   bool get temPrevisao => previstasVisiveis.isNotEmpty;
 
+  /// Transforma uma previsão em lançamento de verdade, no mês exibido.
+  ///
+  /// É o que o gerador faria quando o dia chegasse — só que agora, porque o
+  /// cliente pediu. Nasce pendente: lançar não é receber. Depois disto a
+  /// linha tem id, menu, detalhes e tudo o mais.
+  Future<TransactionModel> lancar(LancamentoPrevisto p) async {
+    final nova = await _repo.materializeRecurrence(
+      p.recorrencia,
+      DateTime(p.data.year, p.data.month),
+    );
+    await carregar();
+    return nova;
+  }
+
   bool get temVencidasDeAntes =>
       visiveis.any((t) => deOutrosMeses.contains(t.id));
 

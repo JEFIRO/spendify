@@ -66,14 +66,30 @@ class _StatisticsScreenState extends State<StatisticsScreen>
       builder: (ctx) {
         final isDark = Theme.of(ctx).brightness == Brightness.dark;
         final bg = isDark ? AppColor.darkCard : Colors.white;
-        final textPrimary = isDark ? AppColor.textPrimary : const Color(0xFF09090B);
-        final textMuted = isDark ? AppColor.textSecondary : const Color(0xFF71717A);
-        final months = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+        final textPrimary =
+            isDark ? AppColor.textPrimary : const Color(0xFF09090B);
+        final textMuted =
+            isDark ? AppColor.textSecondary : const Color(0xFF71717A);
+        final months = [
+          'jan',
+          'fev',
+          'mar',
+          'abr',
+          'mai',
+          'jun',
+          'jul',
+          'ago',
+          'set',
+          'out',
+          'nov',
+          'dez'
+        ];
 
         return StatefulBuilder(builder: (ctx, setLocal) {
           return Dialog(
             backgroundColor: bg,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
             child: Padding(
               padding: const EdgeInsets.all(20),
               child: Column(
@@ -84,13 +100,23 @@ class _StatisticsScreenState extends State<StatisticsScreen>
                     children: [
                       IconButton(
                         onPressed: () => setLocal(() => pickerYear--),
-                        icon: const PhosphorIcon(PhosphorIconsLight.caretLeft, color: AppColor.primary, size: 16),
+                        icon: const PhosphorIcon(PhosphorIconsLight.caretLeft,
+                            color: AppColor.primary, size: 16),
                       ),
-                      Text('$pickerYear', style: TextStyle(color: textPrimary, fontSize: 16, fontWeight: FontWeight.w600)),
+                      Text('$pickerYear',
+                          style: TextStyle(
+                              color: textPrimary,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600)),
                       IconButton(
-                        onPressed: pickerYear >= now.year ? null : () => setLocal(() => pickerYear++),
+                        onPressed: pickerYear >= now.year
+                            ? null
+                            : () => setLocal(() => pickerYear++),
                         icon: PhosphorIcon(PhosphorIconsLight.caretRight,
-                            color: pickerYear >= now.year ? textMuted.withValues(alpha: 0.3) : AppColor.primary, size: 16),
+                            color: pickerYear >= now.year
+                                ? textMuted.withValues(alpha: 0.3)
+                                : AppColor.primary,
+                            size: 16),
                       ),
                     ],
                   ),
@@ -103,18 +129,28 @@ class _StatisticsScreenState extends State<StatisticsScreen>
                     crossAxisSpacing: 8,
                     physics: const NeverScrollableScrollPhysics(),
                     children: List.generate(12, (i) {
-                      final isFuture = pickerYear == now.year && (i + 1) > now.month;
-                      final isSelected = pickerYear == _month.year && (i + 1) == _month.month;
-                      final hasData = activeMonths.contains('$pickerYear-${i + 1}');
+                      final isFuture =
+                          pickerYear == now.year && (i + 1) > now.month;
+                      final isSelected =
+                          pickerYear == _month.year && (i + 1) == _month.month;
+                      final hasData =
+                          activeMonths.contains('$pickerYear-${i + 1}');
                       return GestureDetector(
-                        onTap: isFuture ? null : () {
-                          setState(() => _month = DateTime(pickerYear, i + 1));
-                          Navigator.of(ctx).pop();
-                        },
+                        onTap: isFuture
+                            ? null
+                            : () {
+                                setState(
+                                    () => _month = DateTime(pickerYear, i + 1));
+                                Navigator.of(ctx).pop();
+                              },
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 150),
                           decoration: BoxDecoration(
-                            color: isSelected ? AppColor.primary : (isDark ? AppColor.darkBg : const Color(0xFFF4F4F5)),
+                            color: isSelected
+                                ? AppColor.primary
+                                : (isDark
+                                    ? AppColor.darkBg
+                                    : const Color(0xFFF4F4F5)),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Column(
@@ -123,9 +159,15 @@ class _StatisticsScreenState extends State<StatisticsScreen>
                               Text(
                                 months[i],
                                 style: TextStyle(
-                                  color: isFuture ? textMuted.withValues(alpha: 0.3) : (isSelected ? Colors.white : textPrimary),
+                                  color: isFuture
+                                      ? textMuted.withValues(alpha: 0.3)
+                                      : (isSelected
+                                          ? Colors.white
+                                          : textPrimary),
                                   fontSize: 13,
-                                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                                  fontWeight: isSelected
+                                      ? FontWeight.w600
+                                      : FontWeight.w400,
                                 ),
                               ),
                               const SizedBox(height: 3),
@@ -135,7 +177,9 @@ class _StatisticsScreenState extends State<StatisticsScreen>
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
                                   color: hasData && !isFuture
-                                      ? (isSelected ? Colors.white.withValues(alpha: 0.7) : AppColor.primary)
+                                      ? (isSelected
+                                          ? Colors.white.withValues(alpha: 0.7)
+                                          : AppColor.primary)
                                       : Colors.transparent,
                                 ),
                               ),
@@ -159,7 +203,8 @@ class _StatisticsScreenState extends State<StatisticsScreen>
     final start = DateTime(month.year, month.month, 1);
     final end = DateTime(month.year, month.month + 1, 0, 23, 59, 59);
     return all.where((t) {
-      final d = t['parsedDate'] as DateTime? ?? DateTime.tryParse(t['date'] ?? '');
+      final d =
+          t['parsedDate'] as DateTime? ?? DateTime.tryParse(t['date'] ?? '');
       if (d == null) return false;
       return !d.isBefore(start) && !d.isAfter(end);
     }).toList();
@@ -212,29 +257,31 @@ class _StatisticsScreenState extends State<StatisticsScreen>
             final sorted = cats.entries.toList()
               ..sort((a, b) => b.value.compareTo(a.value));
 
-            final filteredTx = monthTx
-                .where((t) => t['type'] == viewType)
-                .toList()
-              ..sort((a, b) {
-                  final da = a['parsedDate'] as DateTime? ?? DateTime.tryParse(a['date'] ?? '') ?? DateTime(0);
-                  final db = b['parsedDate'] as DateTime? ?? DateTime.tryParse(b['date'] ?? '') ?? DateTime(0);
-                  return db.compareTo(da);
-                });
+            final filteredTx =
+                monthTx.where((t) => t['type'] == viewType).toList()
+                  ..sort((a, b) {
+                    final da = a['parsedDate'] as DateTime? ??
+                        DateTime.tryParse(a['date'] ?? '') ??
+                        DateTime(0);
+                    final db = b['parsedDate'] as DateTime? ??
+                        DateTime.tryParse(b['date'] ?? '') ??
+                        DateTime(0);
+                    return db.compareTo(da);
+                  });
 
-            final daysInMonth =
-                DateTime(_month.year, _month.month + 1, 0).day;
+            final daysInMonth = DateTime(_month.year, _month.month + 1, 0).day;
             final dayMap = <int, double>{};
             for (final tx in monthTx) {
               if (tx['type'] != viewType) continue;
-              final d = (tx['parsedDate'] as DateTime? ?? DateTime.tryParse(tx['date'] ?? ''))?.day;
+              final d = (tx['parsedDate'] as DateTime? ??
+                      DateTime.tryParse(tx['date'] ?? ''))
+                  ?.day;
               if (d == null) continue;
-              dayMap[d] =
-                  (dayMap[d] ?? 0) + (tx['amount'] as num).toDouble();
+              dayMap[d] = (dayMap[d] ?? 0) + (tx['amount'] as num).toDouble();
             }
             final hasData = dayMap.isNotEmpty;
-            final maxVal = hasData
-                ? dayMap.values.reduce((a, b) => a > b ? a : b)
-                : 1.0;
+            final maxVal =
+                hasData ? dayMap.values.reduce((a, b) => a > b ? a : b) : 1.0;
 
             return CustomScrollView(
               physics: const BouncingScrollPhysics(
@@ -374,19 +421,19 @@ class _TopSectionState extends State<_TopSection> {
         isDark ? AppColor.textPrimary : AppColor.lightTextPrimary;
     final textMuted =
         isDark ? AppColor.textSecondary : AppColor.lightTextSecondary;
-    final textDim =
-        isDark ? AppColor.textTertiary : AppColor.lightTextTertiary;
+    final textDim = isDark ? AppColor.textTertiary : AppColor.lightTextTertiary;
     final divider = isDark ? AppColor.darkBorder : AppColor.lightBorder;
     final segBg = isDark ? AppColor.darkCard : const Color(0xFFEEECE8);
     final tooltipBg = isDark ? AppColor.darkElevated : Colors.white;
-        final sym = Get.find<HomeController>().currencySymbol.value;
+    final sym = Get.find<HomeController>().currencySymbol.value;
     final isExpense = widget.viewType == 'expense';
     final isPositive = widget.net >= 0;
     final activeColor = widget.activeColor;
     final now = DateTime.now();
 
     // Tooltip text for selected day
-    final selVal = _selectedDay != null ? (widget.dayMap[_selectedDay!] ?? 0) : 0.0;
+    final selVal =
+        _selectedDay != null ? (widget.dayMap[_selectedDay!] ?? 0) : 0.0;
     final selDate = _selectedDay != null
         ? DateTime(widget.month.year, widget.month.month, _selectedDay!)
         : null;
@@ -492,9 +539,8 @@ class _TopSectionState extends State<_TopSection> {
                     child: Text(
                       'Receita',
                       style: TextStyle(
-                        color: widget.tab.index == 1
-                            ? AppColor.income
-                            : textMuted,
+                        color:
+                            widget.tab.index == 1 ? AppColor.income : textMuted,
                         fontSize: 13,
                         fontWeight: widget.tab.index == 1
                             ? FontWeight.w600
@@ -542,7 +588,8 @@ class _TopSectionState extends State<_TopSection> {
               children: [
                 _InlineStat(
                   label: isExpense ? 'Receita' : 'Despesas',
-                  value: '$sym${Fmt.integer(isExpense ? widget.income : widget.spent)}',
+                  value:
+                      '$sym${Fmt.integer(isExpense ? widget.income : widget.spent)}',
                   color: isExpense ? AppColor.income : AppColor.expense,
                   textMuted: textMuted,
                 ),
@@ -685,9 +732,8 @@ class _TopSectionState extends State<_TopSection> {
                             // The bar itself
                             AnimatedContainer(
                               duration: const Duration(milliseconds: 200),
-                              height: hasValue
-                                  ? (frac * 46).clamp(3.0, 46.0)
-                                  : 3,
+                              height:
+                                  hasValue ? (frac * 46).clamp(3.0, 46.0) : 3,
                               decoration: BoxDecoration(
                                 color: hasValue
                                     ? activeColor.withValues(alpha: barAlpha)
@@ -836,7 +882,7 @@ class _CategoryBreakdownState extends State<_CategoryBreakdown> {
         isDark ? AppColor.textPrimary : AppColor.lightTextPrimary;
     final divider = isDark ? AppColor.darkBorder : AppColor.lightBorder;
     final sym = Get.find<HomeController>().currencySymbol.value;
-        final isExpense = viewType == 'expense';
+    final isExpense = viewType == 'expense';
     final top5 = sorted.take(5).toList();
     final visible = _showAll ? sorted : top5;
 
@@ -858,7 +904,6 @@ class _CategoryBreakdownState extends State<_CategoryBreakdown> {
             ),
           ),
           const SizedBox(height: 14),
-
           if (sorted.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 28),
@@ -874,7 +919,9 @@ class _CategoryBreakdownState extends State<_CategoryBreakdown> {
                       ),
                       child: Center(
                         child: PhosphorIcon(
-                          isExpense ? PhosphorIconsLight.chartPie : PhosphorIconsLight.trendUp,
+                          isExpense
+                              ? PhosphorIconsLight.chartPie
+                              : PhosphorIconsLight.trendUp,
                           color: textMuted.withValues(alpha: 0.35),
                           size: 22,
                         ),
@@ -911,7 +958,8 @@ class _CategoryBreakdownState extends State<_CategoryBreakdown> {
                       Flexible(
                         flex: sorted.skip(5).fold<int>(
                               0,
-                              (s, e) => s +
+                              (s, e) =>
+                                  s +
                                   (total > 0
                                       ? (e.value / total * 1000).round()
                                       : 0),
@@ -945,7 +993,8 @@ class _CategoryBreakdownState extends State<_CategoryBreakdown> {
                 textMuted: textMuted,
                 isExpense: isExpense,
                 dividerColor: divider,
-                showDivider: i < visible.length - 1 || (!_showAll && sorted.length > 5),
+                showDivider:
+                    i < visible.length - 1 || (!_showAll && sorted.length > 5),
                 onTap: () => Get.to(
                   () => AllTransactionsScreen(
                     initialType: viewType,
@@ -1039,103 +1088,103 @@ class _CategoryRow extends StatelessWidget {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 13),
-          child: Row(
-            children: [
-              // Icon circle — tinted with row color
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: isDark ? 0.16 : 0.12),
-                  shape: BoxShape.circle,
-                ),
-                child: Center(
-                  child: PhosphorIcon(
-                    _categoryIcon(name, !isExpense),
-                    size: 15,
-                    color: color,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 13),
+            child: Row(
+              children: [
+                // Icon circle — tinted with row color
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: isDark ? 0.16 : 0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(
+                    child: PhosphorIcon(
+                      _categoryIcon(name, !isExpense),
+                      size: 15,
+                      color: color,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
+                const SizedBox(width: 12),
 
-              // Name + progress bar
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name,
-                      style: TextStyle(
-                        color: textPrimary,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 5),
-                    Stack(
-                      children: [
-                        Container(
-                          height: 3,
-                          decoration: BoxDecoration(
-                            color: track,
-                            borderRadius: BorderRadius.circular(3),
-                          ),
+                // Name + progress bar
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        style: TextStyle(
+                          color: textPrimary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
                         ),
-                        FractionallySizedBox(
-                          widthFactor: pct.clamp(0.0, 1.0),
-                          child: Container(
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 5),
+                      Stack(
+                        children: [
+                          Container(
                             height: 3,
                             decoration: BoxDecoration(
-                              color: color,
+                              color: track,
                               borderRadius: BorderRadius.circular(3),
                             ),
                           ),
-                        ),
-                      ],
+                          FractionallySizedBox(
+                            widthFactor: pct.clamp(0.0, 1.0),
+                            child: Container(
+                              height: 3,
+                              decoration: BoxDecoration(
+                                color: color,
+                                borderRadius: BorderRadius.circular(3),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 16),
+
+                // Amount + percentage stacked right-aligned
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      amount,
+                      style: TextStyle(
+                        color: textPrimary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      '${(pct * 100).toStringAsFixed(0)}%',
+                      style: TextStyle(color: textMuted, fontSize: 11),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(width: 16),
-
-              // Amount + percentage stacked right-aligned
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    amount,
-                    style: TextStyle(
-                      color: textPrimary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: -0.3,
-                    ),
-                  ),
-                  const SizedBox(height: 1),
-                  Text(
-                    '${(pct * 100).toStringAsFixed(0)}%',
-                    style: TextStyle(color: textMuted, fontSize: 11),
-                  ),
-                ],
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-        if (showDivider)
-          Divider(
-            height: 1,
-            thickness: 0.5,
-            color: dividerColor,
-            indent: 46,
-          ),
-      ],
-    ),
+          if (showDivider)
+            Divider(
+              height: 1,
+              thickness: 0.5,
+              color: dividerColor,
+              indent: 46,
+            ),
+        ],
+      ),
     );
   }
 }
@@ -1171,13 +1220,12 @@ class _TransactionsSection extends StatelessWidget {
         isDark ? AppColor.textPrimary : AppColor.lightTextPrimary;
     final textMuted =
         isDark ? AppColor.textSecondary : AppColor.lightTextSecondary;
-    final textDim =
-        isDark ? AppColor.textTertiary : AppColor.lightTextTertiary;
+    final textDim = isDark ? AppColor.textTertiary : AppColor.lightTextTertiary;
     final divColor = isDark ? AppColor.darkBorder : AppColor.lightBorder;
     final sym = Get.find<HomeController>().currencySymbol.value;
     final isExpense = viewType == 'expense';
     final amountColor = isExpense ? AppColor.expense : AppColor.income;
-    
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
       child: Column(
@@ -1193,7 +1241,6 @@ class _TransactionsSection extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-
           if (filteredTx.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 32),

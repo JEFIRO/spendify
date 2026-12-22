@@ -25,7 +25,8 @@ class TransactionDetailsScreen extends StatelessWidget {
     final isExpense = transaction['type'] == 'expense';
     final category = transaction['category'] as String? ?? '';
     final amount = transaction['amount'].toString();
-    final date = DateTime.tryParse(transaction['date']?.toString() ?? '') ?? DateTime.now();
+    final date = DateTime.tryParse(transaction['date']?.toString() ?? '') ??
+        DateTime.now();
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final description = transaction['description']?.toString() ?? '';
 
@@ -44,13 +45,17 @@ class TransactionDetailsScreen extends StatelessWidget {
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: PhosphorIcon(PhosphorIconsLight.arrowLeft, color: textPrimary, size: 20),
+          icon: PhosphorIcon(PhosphorIconsLight.arrowLeft,
+              color: textPrimary, size: 20),
           onPressed: Get.back,
         ),
-        title: Text('Detalhes', style: TextStyle(color: textPrimary, fontSize: 17, fontWeight: FontWeight.w600)),
+        title: Text('Detalhes',
+            style: TextStyle(
+                color: textPrimary, fontSize: 17, fontWeight: FontWeight.w600)),
         actions: [
           IconButton(
-            icon: PhosphorIcon(PhosphorIconsLight.pencilSimple, color: textMuted, size: 20),
+            icon: PhosphorIcon(PhosphorIconsLight.pencilSimple,
+                color: textMuted, size: 20),
             onPressed: () async {
               final result = await Get.to(() => AddTransactionScreen(
                     initialType: transaction['type'] ?? 'expense',
@@ -63,8 +68,10 @@ class TransactionDetailsScreen extends StatelessWidget {
             },
           ),
           IconButton(
-            icon: const PhosphorIcon(PhosphorIconsLight.trash, color: AppColor.expense, size: 20),
-            onPressed: () => _confirmDelete(context, txCtrl, isDark, textPrimary, textMuted),
+            icon: const PhosphorIcon(PhosphorIconsLight.trash,
+                color: AppColor.expense, size: 20),
+            onPressed: () =>
+                _confirmDelete(context, txCtrl, isDark, textPrimary, textMuted),
           ),
         ],
       ),
@@ -79,46 +86,83 @@ class TransactionDetailsScreen extends StatelessWidget {
                 children: [
                   const SizedBox(height: 20),
                   Container(
-                    width: 56, height: 56,
-                    decoration: BoxDecoration(color: iconBg, borderRadius: BorderRadius.circular(14)),
-                    child: Icon(ctrl.getCategoryIcon(category, categoryList), color: iconFg, size: 24),
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(
+                        color: iconBg, borderRadius: BorderRadius.circular(14)),
+                    child: Icon(ctrl.getCategoryIcon(category, categoryList),
+                        color: iconFg, size: 24),
                   ),
                   const SizedBox(height: 16),
                   if (description.isNotEmpty)
                     Text(description,
-                        style: TextStyle(color: textPrimary, fontSize: 17, fontWeight: FontWeight.w600),
+                        style: TextStyle(
+                            color: textPrimary,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w600),
                         textAlign: TextAlign.center),
                   const SizedBox(height: 8),
                   Text(
                     '${isExpense ? '-' : '+'}${ctrl.currencySymbol.value}$amount',
-                    style: TextStyle(color: amountColor, fontSize: 36, fontWeight: FontWeight.w800, letterSpacing: -1.5),
+                    style: TextStyle(
+                        color: amountColor,
+                        fontSize: 36,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -1.5),
                   ),
                   const SizedBox(height: 4),
-                  Text(Fmt.fullDate(date), style: TextStyle(color: textMuted, fontSize: 13)),
+                  Text(Fmt.fullDate(date),
+                      style: TextStyle(color: textMuted, fontSize: 13)),
                   const SizedBox(height: 32),
                 ],
               ),
             ),
 
             Divider(height: 1, color: divColor),
-            _Row(label: 'Categoria', value: category.isNotEmpty ? category : '—', primary: textPrimary, muted: textMuted, div: divColor),
-            _Row(label: 'Tipo', value: isExpense ? 'Despesa' : 'Receita', primary: amountColor, muted: textMuted, div: divColor),
-            _Row(label: 'Data', value: Fmt.weekdayDate(date), primary: textPrimary, muted: textMuted, div: divColor, last: true),
+            _Row(
+                label: 'Categoria',
+                value: category.isNotEmpty ? category : '—',
+                primary: textPrimary,
+                muted: textMuted,
+                div: divColor),
+            _Row(
+                label: 'Tipo',
+                value: isExpense ? 'Despesa' : 'Receita',
+                primary: amountColor,
+                muted: textMuted,
+                div: divColor),
+            _Row(
+                label: 'Data',
+                value: Fmt.weekdayDate(date),
+                primary: textPrimary,
+                muted: textMuted,
+                div: divColor,
+                last: true),
           ],
         ),
       ),
     );
   }
 
-  Future<void> _confirmDelete(BuildContext ctx, TransactionController txCtrl, bool isDark, Color primary, Color muted) async {
+  Future<void> _confirmDelete(BuildContext ctx, TransactionController txCtrl,
+      bool isDark, Color primary, Color muted) async {
     final ok = await Get.dialog<bool>(AlertDialog(
       backgroundColor: isDark ? AppColor.darkCard : Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: Text('Excluir?', style: TextStyle(color: primary, fontSize: 18, fontWeight: FontWeight.w700)),
-      content: Text('Isso será excluído definitivamente.', style: TextStyle(color: muted, fontSize: 14)),
+      title: Text('Excluir?',
+          style: TextStyle(
+              color: primary, fontSize: 18, fontWeight: FontWeight.w700)),
+      content: Text('Isso será excluído definitivamente.',
+          style: TextStyle(color: muted, fontSize: 14)),
       actions: [
-        TextButton(onPressed: () => Get.back(result: false), child: Text('Cancelar', style: TextStyle(color: muted))),
-        TextButton(onPressed: () => Get.back(result: true), child: const Text('Excluir', style: TextStyle(color: AppColor.expense, fontWeight: FontWeight.w600))),
+        TextButton(
+            onPressed: () => Get.back(result: false),
+            child: Text('Cancelar', style: TextStyle(color: muted))),
+        TextButton(
+            onPressed: () => Get.back(result: true),
+            child: const Text('Excluir',
+                style: TextStyle(
+                    color: AppColor.expense, fontWeight: FontWeight.w600))),
       ],
     ));
     if (ok == true) {
@@ -140,7 +184,13 @@ class _Row extends StatelessWidget {
   final Color muted;
   final Color div;
   final bool last;
-  const _Row({required this.label, required this.value, required this.primary, required this.muted, required this.div, this.last = false});
+  const _Row(
+      {required this.label,
+      required this.value,
+      required this.primary,
+      required this.muted,
+      required this.div,
+      this.last = false});
 
   @override
   Widget build(BuildContext context) => Column(
@@ -150,7 +200,11 @@ class _Row extends StatelessWidget {
             child: Row(children: [
               Text(label, style: TextStyle(color: muted, fontSize: 14)),
               const Spacer(),
-              Text(value, style: TextStyle(color: primary, fontSize: 14, fontWeight: FontWeight.w600)),
+              Text(value,
+                  style: TextStyle(
+                      color: primary,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600)),
             ]),
           ),
           if (!last) Divider(height: 1, color: div),

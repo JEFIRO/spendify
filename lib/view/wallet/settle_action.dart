@@ -23,12 +23,11 @@ final _repo = SettlementRepository();
 Future<TransactionModel?> efetivar(
   BuildContext context, {
   required TransactionModel t,
-  required DateTime mesSelecionado,
   required TransactionType tipo,
 }) async {
   final plano = decidirEfetivacao(
     vencimento: t.dueDate ?? t.date,
-    mesSelecionado: mesSelecionado,
+    hoje: DateTime.now(),
     ehFixa: t.ehFixa,
   );
 

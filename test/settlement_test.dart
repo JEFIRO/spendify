@@ -161,10 +161,10 @@ void main() {
   });
 
   group('decisão', () {
-    test('1) vencimento no mês da tela efetiva direto', () {
+    test('1) vencimento no mês de hoje efetiva direto', () {
       final plano = decidirEfetivacao(
         vencimento: DateTime(2026, 12, 13),
-        mesSelecionado: dezembro,
+        hoje: hoje,
         ehFixa: true,
       );
       expect(plano, isA<EfetivarDireto>());
@@ -174,7 +174,7 @@ void main() {
     test('2) vencimento em outro mês pergunta antes', () {
       final plano = decidirEfetivacao(
         vencimento: DateTime(2026, 11, 28),
-        mesSelecionado: dezembro,
+        hoje: hoje,
         ehFixa: true,
       );
       expect(plano, isA<PerguntarOndeContabilizar>());
@@ -184,10 +184,24 @@ void main() {
       expect(p.modoDoMesCorrente, ModoDeEfetivacao.mover);
     });
 
+    test('vencimento em mês futuro pergunta, mesmo com esse mês na tela', () {
+      // Era o buraco: comparar com o mês da tela fazia a receita de Janeiro,
+      // aberta em Janeiro, ser efetivada direto no modo "agora" — e a linha
+      // ia parar em Dezembro, sem ninguém perguntar nada.
+      final plano = decidirEfetivacao(
+        vencimento: DateTime(2027, 1, 5),
+        hoje: hoje,
+        ehFixa: true,
+      );
+      expect(plano, isA<PerguntarOndeContabilizar>());
+      expect((plano as PerguntarOndeContabilizar).mesDeVencimento,
+          DateTime(2027, 1));
+    });
+
     test('fora de uma série, contabilizar no mês corrente não move nada', () {
       final plano = decidirEfetivacao(
         vencimento: DateTime(2026, 11, 28),
-        mesSelecionado: dezembro,
+        hoje: hoje,
         ehFixa: false,
       ) as PerguntarOndeContabilizar;
       expect(plano.modoDoMesCorrente, ModoDeEfetivacao.agora);
