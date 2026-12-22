@@ -285,110 +285,142 @@ class _Revisar extends StatelessWidget {
   /// Campo deixado em branco não apaga o que já estava escrito: o repositório
   /// só grava o que vier preenchido.
   void _aprovar(BuildContext context, DateTime mes) {
-    final pontos = TextEditingController();
-    final plano = TextEditingController();
-
-    InputDecoration campo(String dica) => InputDecoration(
-          hintText: dica,
-          hintStyle: TextStyle(color: cores.apagado, fontSize: 13),
-          filled: true,
-          fillColor: cores.fundo,
-          border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide(color: cores.borda)),
-          enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: BorderSide(color: cores.borda)),
-          isDense: true,
-          contentPadding: const EdgeInsets.all(10),
-        );
-
     showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: cores.elevado,
-        title: Text('Aprovar o mês de ${c.name}?',
-            style: TextStyle(color: cores.texto, fontSize: 18)),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                c.pendingCount == 0
-                    ? 'O mês fica fechado e o relatório liberado para o cliente.'
-                    : 'O mês ainda tem ${c.pendingCount} sem confirmar. '
-                        'Aprovando assim, o relatório vai descrever um mês '
-                        'incompleto.',
-                style:
-                    TextStyle(color: cores.apagado, fontSize: 14, height: 1.5),
-              ),
-              const SizedBox(height: 18),
-              Text('Principais pontos identificados',
-                  style: TextStyle(
-                      color: cores.texto,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600)),
-              const SizedBox(height: 6),
-              TextField(
-                controller: pontos,
-                maxLines: 4,
-                minLines: 3,
-                style: TextStyle(color: cores.texto, fontSize: 13),
-                decoration: campo('O que chamou atenção neste mês.'),
-              ),
-              const SizedBox(height: 16),
-              Text('Plano de ações para o próximo período',
-                  style: TextStyle(
-                      color: cores.texto,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600)),
-              const SizedBox(height: 6),
-              TextField(
-                controller: plano,
-                maxLines: 4,
-                minLines: 3,
-                style: TextStyle(color: cores.texto, fontSize: 13),
-                decoration: campo('O que fazer até o próximo fechamento.'),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'Os dois textos entram no relatório que o cliente lê. Em '
-                'branco, fica o que já estava escrito; se não havia nada, o '
-                'bloco não aparece.',
-                style: TextStyle(color: cores.apagado, fontSize: 12),
-              ),
-            ],
+      builder: (_) =>
+          _DialogoDeAprovacao(c: c, mes: mes, painel: painel, cores: cores),
+    );
+  }
+}
+
+/// Tem estado próprio só para ser dono dos dois campos de texto: eles precisam
+/// durar até o diálogo terminar de sair da tela. Descartá-los quando o
+/// `showDialog` responde é cedo demais — ele responde antes da animação.
+class _DialogoDeAprovacao extends StatefulWidget {
+  final ClientOverview c;
+  final DateTime mes;
+  final ProfessionalController painel;
+  final FinCores cores;
+
+  const _DialogoDeAprovacao({
+    required this.c,
+    required this.mes,
+    required this.painel,
+    required this.cores,
+  });
+
+  @override
+  State<_DialogoDeAprovacao> createState() => _DialogoDeAprovacaoState();
+}
+
+class _DialogoDeAprovacaoState extends State<_DialogoDeAprovacao> {
+  final _pontos = TextEditingController();
+  final _plano = TextEditingController();
+
+  @override
+  void dispose() {
+    _pontos.dispose();
+    _plano.dispose();
+    super.dispose();
+  }
+
+  void _confirmar() {
+    final p = _pontos.text.trim();
+    final a = _plano.text.trim();
+    Navigator.of(context).pop();
+    widget.painel.aprovar(
+      widget.c,
+      widget.mes,
+      pontosIdentificados: p.isEmpty ? null : p,
+      planoDeAcoes: a.isEmpty ? null : a,
+    );
+  }
+
+  Widget _campo(String titulo, String dica, TextEditingController controller) {
+    final cores = widget.cores;
+    final borda = OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide(color: cores.borda));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(titulo,
+            style: TextStyle(
+                color: cores.texto,
+                fontSize: 13,
+                fontWeight: FontWeight.w600)),
+        const SizedBox(height: 6),
+        TextField(
+          controller: controller,
+          maxLines: 4,
+          minLines: 3,
+          style: TextStyle(color: cores.texto, fontSize: 13),
+          decoration: InputDecoration(
+            hintText: dica,
+            hintStyle: TextStyle(color: cores.apagado, fontSize: 13),
+            filled: true,
+            fillColor: cores.fundo,
+            border: borda,
+            enabledBorder: borda,
+            isDense: true,
+            contentPadding: const EdgeInsets.all(10),
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text('Cancelar', style: TextStyle(color: cores.apagado)),
-          ),
-          TextButton(
-            onPressed: () {
-              final p = pontos.text.trim();
-              final a = plano.text.trim();
-              Navigator.of(ctx).pop();
-              painel.aprovar(
-                c,
-                mes,
-                pontosIdentificados: p.isEmpty ? null : p,
-                planoDeAcoes: a.isEmpty ? null : a,
-              );
-            },
-            child: Text(
-                c.pendingCount == 0 ? 'Aprovar' : 'Aprovar assim mesmo',
-                style: const TextStyle(
-                    color: AppColor.income, fontWeight: FontWeight.w600)),
-          ),
-        ],
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cores = widget.cores;
+    final pendentes = widget.c.pendingCount;
+
+    return AlertDialog(
+      backgroundColor: cores.elevado,
+      title: Text('Aprovar o mês de ${widget.c.name}?',
+          style: TextStyle(color: cores.texto, fontSize: 18)),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              pendentes == 0
+                  ? 'O mês fica fechado e o relatório liberado para o cliente.'
+                  : 'O mês ainda tem $pendentes sem confirmar. '
+                      'Aprovando assim, o relatório vai descrever um mês '
+                      'incompleto.',
+              style: TextStyle(color: cores.apagado, fontSize: 14, height: 1.5),
+            ),
+            const SizedBox(height: 18),
+            _campo('Principais pontos identificados',
+                'O que chamou atenção neste mês.', _pontos),
+            const SizedBox(height: 16),
+            _campo('Plano de ações para o próximo período',
+                'O que fazer até o próximo fechamento.', _plano),
+            const SizedBox(height: 10),
+            Text(
+              'Os dois textos entram no relatório que o cliente lê. Em '
+              'branco, fica o que já estava escrito; se não havia nada, o '
+              'bloco não aparece.',
+              style: TextStyle(color: cores.apagado, fontSize: 12),
+            ),
+          ],
+        ),
       ),
-    ).then((_) {
-      pontos.dispose();
-      plano.dispose();
-    });
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text('Cancelar', style: TextStyle(color: cores.apagado)),
+        ),
+        TextButton(
+          onPressed: _confirmar,
+          child: Text(pendentes == 0 ? 'Aprovar' : 'Aprovar assim mesmo',
+              style: const TextStyle(
+                  color: AppColor.income, fontWeight: FontWeight.w600)),
+        ),
+      ],
+    );
   }
 }
 

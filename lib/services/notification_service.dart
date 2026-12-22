@@ -323,7 +323,7 @@ class NotificationService {
       final savedText = saved >= 0
           ? 'Você guardou $sym${saved.toStringAsFixed(0)}.'
           : 'Você passou $sym${saved.abs().toStringAsFixed(0)} do orçamento.';
-      final body = '$sym${totalSpent.toStringAsFixed(0)} spent. $savedText'
+      final body = '$sym${totalSpent.toStringAsFixed(0)} gastos. $savedText'
           '${topCategory.isNotEmpty ? ' Top: $topCategory.' : ''}';
 
       await _plugin.cancel(_monthlyRecapId);

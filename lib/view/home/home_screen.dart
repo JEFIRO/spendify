@@ -1134,7 +1134,7 @@ class _BudgetAlertsBanner extends StatelessWidget {
                     Row(
                       children: [
                         Text(
-                          '$sym${Fmt.integer(spent)} spent',
+                          '$sym${Fmt.integer(spent)} gastos',
                           style: TextStyle(color: textMuted, fontSize: 11),
                         ),
                         const Spacer(),

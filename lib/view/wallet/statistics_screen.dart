@@ -595,7 +595,7 @@ class _TopSectionState extends State<_TopSection> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${isExpense ? 'spent' : 'earned'} in ${Fmt.monthName(widget.month)}',
+                      '${isExpense ? 'gastos' : 'recebidos'} em ${Fmt.monthName(widget.month)}',
                       style: TextStyle(color: textDim, fontSize: 13),
                     ),
                   ],
@@ -605,28 +605,20 @@ class _TopSectionState extends State<_TopSection> {
             const SizedBox(height: 16),
 
             // ── Secondary stats ────────────────────────────────
-            Row(
-              children: [
-                _InlineStat(
-                  label: isExpense ? 'Receita' : 'Despesas',
-                  value:
-                      '$sym${Fmt.integer(isExpense ? widget.income : widget.spent)}',
-                  color: isExpense ? AppColor.income : AppColor.expense,
-                  textMuted: textMuted,
-                ),
-                Container(
-                  width: 1,
-                  height: 28,
-                  color: divider,
-                  margin: const EdgeInsets.symmetric(horizontal: 16),
-                ),
-                _InlineStat(
-                  label: isPositive ? 'Guardado' : 'Acima',
-                  value: '$sym${Fmt.integer(widget.net.abs())}',
-                  color: isPositive ? AppColor.income : AppColor.expense,
-                  textMuted: textMuted,
-                ),
-                if (widget.income > 0 && widget.spent > 0) ...[
+            // Encolhe junto quando a fonte do sistema é grande: três números
+            // não cabem lado a lado em 360 de largura.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Row(
+                children: [
+                  _InlineStat(
+                    label: isExpense ? 'Receita' : 'Despesas',
+                    value:
+                        '$sym${Fmt.integer(isExpense ? widget.income : widget.spent)}',
+                    color: isExpense ? AppColor.income : AppColor.expense,
+                    textMuted: textMuted,
+                  ),
                   Container(
                     width: 1,
                     height: 28,
@@ -634,14 +626,28 @@ class _TopSectionState extends State<_TopSection> {
                     margin: const EdgeInsets.symmetric(horizontal: 16),
                   ),
                   _InlineStat(
-                    label: 'Ritmo de gasto',
-                    value:
-                        '${(widget.spent / widget.income * 100).toStringAsFixed(0)}%',
-                    color: textPrimary,
+                    label: isPositive ? 'Guardado' : 'Acima',
+                    value: '$sym${Fmt.integer(widget.net.abs())}',
+                    color: isPositive ? AppColor.income : AppColor.expense,
                     textMuted: textMuted,
                   ),
+                  if (widget.income > 0 && widget.spent > 0) ...[
+                    Container(
+                      width: 1,
+                      height: 28,
+                      color: divider,
+                      margin: const EdgeInsets.symmetric(horizontal: 16),
+                    ),
+                    _InlineStat(
+                      label: 'Ritmo de gasto',
+                      value:
+                          '${(widget.spent / widget.income * 100).toStringAsFixed(0)}%',
+                      color: textPrimary,
+                      textMuted: textMuted,
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
             const SizedBox(height: 24),
 
