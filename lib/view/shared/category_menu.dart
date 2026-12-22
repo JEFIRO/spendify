@@ -10,6 +10,7 @@
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:spendify/model/finance/category.dart';
+import 'package:spendify/view/shared/color_picker_dialog.dart';
 
 const _fundoDoMenu = Color(0xFF20262B);
 const _branco = Color(0xFFE8E8E8);
@@ -22,11 +23,11 @@ Future<Categoria?> abrirMenuDeCategorias(
   required List<Categoria> categorias,
   String? selecionadaId,
 }) =>
-    _abrir<Categoria>(
+    abrirMenuDeOpcoes<Categoria>(
       contextoDoCampo,
       itens: [
         for (final c in categorias)
-          _Opcao(
+          OpcaoDeMenu(
             valor: c,
             nome: c.nome,
             cor: c.cor,
@@ -42,11 +43,11 @@ Future<Subcategoria?> abrirMenuDeSubcategorias(
   required Categoria categoria,
   String? selecionadaNome,
 }) =>
-    _abrir<Subcategoria>(
+    abrirMenuDeOpcoes<Subcategoria>(
       contextoDoCampo,
       itens: [
         for (final s in categoria.subcategorias)
-          _Opcao(
+          OpcaoDeMenu(
             valor: s,
             nome: s.nome,
             cor: s.corCom(categoria),
@@ -56,14 +57,17 @@ Future<Subcategoria?> abrirMenuDeSubcategorias(
       ],
     );
 
-class _Opcao<T> {
+/// Um item do menu. Público porque a tela de Conta monta os dela a partir de
+/// `AccountCategory`, que não é uma `Categoria` de lançamento — mas o menu é
+/// o mesmo, e duas cópias dele foi exatamente o que esta pasta veio desfazer.
+class OpcaoDeMenu<T> {
   final T valor;
   final String nome;
   final Color cor;
   final PhosphorIconData icone;
   final bool marcada;
 
-  const _Opcao({
+  const OpcaoDeMenu({
     required this.valor,
     required this.nome,
     required this.cor,
@@ -72,9 +76,10 @@ class _Opcao<T> {
   });
 }
 
-Future<T?> _abrir<T>(
+/// O menu escuro, ancorado no campo que o abriu.
+Future<T?> abrirMenuDeOpcoes<T>(
   BuildContext contexto, {
-  required List<_Opcao<T>> itens,
+  required List<OpcaoDeMenu<T>> itens,
 }) async {
   final caixa = contexto.findRenderObject() as RenderBox?;
   final overlay = Overlay.of(contexto).context.findRenderObject() as RenderBox?;
@@ -113,7 +118,7 @@ Future<T?> _abrir<T>(
                 decoration: BoxDecoration(color: o.cor, shape: BoxShape.circle),
                 child: Center(
                   child: PhosphorIcon(o.icone,
-                      size: 20, color: const Color(0xFF1A1A1A)),
+                      size: 20, color: sobreODisco(o.cor)),
                 ),
               ),
               const SizedBox(width: 16),

@@ -281,6 +281,10 @@ final Map<String, IconeDoCatalogo> _porNome = {
 PhosphorIconData iconePeloNome(String? nome) =>
     _porNome[nome]?.icone ?? _porNome[iconePadrao]!.icone;
 
+/// Se o catálogo conhece este nome. Quem lê um nome do banco usa isto para
+/// cair no próprio padrão em vez de no `shapes` genérico.
+bool temIcone(String? nome) => nome != null && _porNome.containsKey(nome);
+
 /// Tira acento e caixa, para "educação" encontrar "educacao".
 String semAcento(String s) {
   const de = 'áàâãäéèêëíìîïóòôõöúùûüçñ';

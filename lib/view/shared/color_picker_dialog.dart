@@ -43,6 +43,16 @@ const paletaDeCategorias = <Color>[
 /// A cor com que uma categoria nova nasce.
 const corPadraoDeCategoria = Color(0xFF4DD0E1);
 
+/// A cor do ícone desenhado por cima de um disco desta cor.
+///
+/// A paleta é toda de tons médios claros, mas o "Ajustar o tom" desce a
+/// claridade até 0.15 — e um ícone quase preto sobre um disco quase preto
+/// some. O contraste é calculado, não escolhido no olho.
+Color sobreODisco(Color fundo) =>
+    ThemeData.estimateBrightnessForColor(fundo) == Brightness.dark
+        ? const Color(0xFFF5F5F5)
+        : const Color(0xFF1A1A1A);
+
 /// Abre a grade de cores. Devolve a escolhida, ou nulo se desistiu.
 Future<Color?> escolherCor(
   BuildContext context, {

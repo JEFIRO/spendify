@@ -12,6 +12,7 @@
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:spendify/model/finance/category.dart';
+import 'package:spendify/view/shared/color_picker_dialog.dart';
 
 const _cinzaIcone = Color(0xFFB0B0B0);
 const _cinzaTexto = Color(0xFF9A9A9A);
@@ -67,7 +68,7 @@ class CategoryPickerField extends StatelessWidget {
                             BoxDecoration(color: cor, shape: BoxShape.circle),
                         child: Center(
                           child: PhosphorIcon(icone,
-                              size: 19, color: const Color(0xFF1A1A1A)),
+                              size: 19, color: sobreODisco(cor)),
                         ),
                       ),
                       const SizedBox(width: 14),

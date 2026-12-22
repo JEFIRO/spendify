@@ -13,6 +13,7 @@
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:spendify/model/finance_models.dart';
+import 'package:spendify/view/shared/icon_catalog.dart';
 
 /// Categoria da conta: o par cor + ícone que o card e o avatar usam, e o
 /// rótulo que aparece como subtítulo ("Conta Corrente").
@@ -25,7 +26,12 @@ import 'package:spendify/model/finance_models.dart';
 class AccountCategory {
   final String nome;
   final Color cor;
-  final IconData icone;
+
+  /// O ícone pelo nome estável do catálogo (`view/shared/icon_catalog.dart`),
+  /// não pelo `codePoint`. O codePoint muda quando o pacote de ícones é
+  /// atualizado, e uma categoria gravada com ele passaria a aparecer com
+  /// outro desenho sem que ninguém tivesse mexido nela.
+  final String iconeNome;
 
   /// Para qual `kind` da tabela esta categoria aponta. É o campo que a view
   /// `account_balances` e as outras telas continuam lendo.
@@ -34,42 +40,44 @@ class AccountCategory {
   const AccountCategory({
     required this.nome,
     required this.cor,
-    required this.icone,
+    required this.iconeNome,
     required this.kind,
   });
+
+  PhosphorIconData get icone => iconePeloNome(iconeNome);
 
   static const outros = AccountCategory(
     nome: 'Outros',
     cor: Color(0xFF9AA0A6),
-    icone: PhosphorIconsLight.bank,
+    iconeNome: 'bank',
     kind: AccountKind.other,
   );
 
   static const carteira = AccountCategory(
     nome: 'Carteira',
     cor: Color(0xFF4DD0E1),
-    icone: PhosphorIconsLight.wallet,
+    iconeNome: 'wallet',
     kind: AccountKind.cash,
   );
 
   static const contaCorrente = AccountCategory(
     nome: 'Conta Corrente',
     cor: Color(0xFF81C995),
-    icone: PhosphorIconsLight.bank,
+    iconeNome: 'bank',
     kind: AccountKind.checking,
   );
 
   static const investimento = AccountCategory(
     nome: 'Investimento',
     cor: Color(0xFF8AB4F8),
-    icone: PhosphorIconsLight.bank,
+    iconeNome: 'bank',
     kind: AccountKind.investment,
   );
 
   static const reserva = AccountCategory(
     nome: 'Reserva de emergência',
     cor: Color(0xFF81C995),
-    icone: PhosphorIconsLight.piggyBank,
+    iconeNome: 'piggy_bank',
     kind: AccountKind.savings,
   );
 
@@ -82,44 +90,31 @@ class AccountCategory {
     reserva,
   ];
 
-  /// Ícones oferecidos quando o usuário cria a própria categoria. Um conjunto
-  /// pequeno e de uma família só — nada de glifo solto.
-  static const iconesDisponiveis = <IconData>[
-    PhosphorIconsLight.bank,
-    PhosphorIconsLight.wallet,
-    PhosphorIconsLight.piggyBank,
-    PhosphorIconsLight.chartLineUp,
-    PhosphorIconsLight.vault,
-    PhosphorIconsLight.coins,
-    PhosphorIconsLight.handCoins,
-    PhosphorIconsLight.currencyCircleDollar,
-  ];
-
-  static const coresDisponiveis = <Color>[
-    Color(0xFF9AA0A6),
-    Color(0xFF4DD0E1),
-    Color(0xFF81C995),
-    Color(0xFF8AB4F8),
-    Color(0xFFFDD663),
-    Color(0xFFE57373),
-    Color(0xFFC58AF9),
-    Color(0xFF5F7F8F),
-  ];
+  // As listas curtas de cores e ícones que este arquivo oferecia saíram: o
+  // "+" do formulário abre agora a mesma paleta e o mesmo catálogo das
+  // categorias de lançamento (`view/shared/color_picker_dialog.dart` e
+  // `icon_picker_dialog.dart`).
 
   /// Reconstrói a categoria a partir da linha. Sem `category_name` gravado
   /// (contas criadas antes da 0024), cai na categoria padrão do `kind`.
+  ///
+  /// `category_icon` guarda o nome do catálogo. Antes guardava um `codePoint`,
+  /// mas nenhuma linha chegou a ser gravada naquele formato — por isso não há
+  /// conversão aqui, e um valor que o catálogo não conhece cai no padrão.
   factory AccountCategory.fromRow(Map<String, dynamic> j, AccountKind kind) {
     final nome = (j['category_name'] as String?)?.trim();
     if (nome == null || nome.isEmpty) return AccountCategory.doKind(kind);
 
     final corHex = j['category_color'] as String?;
-    final iconeCodigo = j['category_icon'] as String?;
+    final icone = (j['category_icon'] as String?)?.trim();
     final base = AccountCategory.doKind(kind);
 
     return AccountCategory(
       nome: nome,
-      cor: _corDeHex(corHex) ?? base.cor,
-      icone: _iconeDeCodigo(iconeCodigo) ?? base.icone,
+      cor: corDeHex(corHex) ?? base.cor,
+      // Um nome que o catálogo não conhece cai no ícone do próprio `kind`, e
+      // não no `shapes` genérico: a conta continua parecendo o que ela é.
+      iconeNome: temIcone(icone) ? icone! : base.iconeNome,
       kind: kind,
     );
   }
@@ -132,23 +127,11 @@ class AccountCategory {
         AccountKind.other => outros,
       };
 
-  static Color? _corDeHex(String? hex) {
+  static Color? corDeHex(String? hex) {
     if (hex == null || hex.isEmpty) return null;
     final limpo = hex.replaceFirst('#', '');
     final valor = int.tryParse(limpo.length == 6 ? 'FF$limpo' : limpo, radix: 16);
     return valor == null ? null : Color(valor);
-  }
-
-  /// O ícone é gravado como `codePoint`. Só resolve para um ícone da lista
-  /// oferecida: um `codePoint` arbitrário vindo do banco não vira IconData
-  /// solto (o tree-shaking de ícones remove o que não é constante).
-  static IconData? _iconeDeCodigo(String? codigo) {
-    final ponto = int.tryParse(codigo ?? '');
-    if (ponto == null) return null;
-    for (final i in iconesDisponiveis) {
-      if (i.codePoint == ponto) return i;
-    }
-    return null;
   }
 
   String get corHex =>
@@ -159,10 +142,10 @@ class AccountCategory {
       other is AccountCategory &&
       other.nome == nome &&
       other.cor.toARGB32() == cor.toARGB32() &&
-      other.icone.codePoint == icone.codePoint;
+      other.iconeNome == iconeNome;
 
   @override
-  int get hashCode => Object.hash(nome, cor.toARGB32(), icone.codePoint);
+  int get hashCode => Object.hash(nome, cor.toARGB32(), iconeNome);
 }
 
 @immutable
@@ -263,7 +246,7 @@ class Account {
         'image_path': imagemPath,
         'category_name': categoria.nome,
         'category_color': categoria.corHex,
-        'category_icon': '${categoria.icone.codePoint}',
+        'category_icon': categoria.iconeNome,
         'grouped_in_id': agrupadaEmId,
         'account_number': _vazioVirauNulo(numero),
         'notes': _vazioVirauNulo(dadosAdicionais),

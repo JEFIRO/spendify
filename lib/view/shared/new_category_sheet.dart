@@ -54,6 +54,24 @@ Future<RascunhoDeCategoria?> criarCategoria(
       jaUsados: jaUsados,
     );
 
+/// A mesma "Nova categoria", para as categorias de Conta.
+///
+/// `tipo` nulo esconde o bloco "Cards na tela de Resumo": uma categoria de
+/// conta não entra em "Despesas por Categoria", e quem decide se a conta
+/// aparece no Resumo é o botão que o próprio formulário de conta já tem.
+Future<RascunhoDeCategoria?> criarCategoriaDeConta(
+  BuildContext context, {
+  required Color destaque,
+  required Iterable<String> jaUsados,
+}) =>
+    _abrir(
+      context,
+      titulo: 'Nova categoria',
+      destaque: destaque,
+      tipo: null,
+      jaUsados: jaUsados,
+    );
+
 /// Abre "Nova subcategoria", já apontando para `mae`.
 ///
 /// `candidatas` são as categorias entre as quais ele pode trocar antes de
@@ -78,7 +96,7 @@ Future<RascunhoDeCategoria?> _abrir(
   BuildContext context, {
   required String titulo,
   required Color destaque,
-  required TipoDeCategoria tipo,
+  required TipoDeCategoria? tipo,
   required Iterable<String> jaUsados,
   Categoria? mae,
   List<Categoria> candidatas = const [],
@@ -106,7 +124,9 @@ Future<RascunhoDeCategoria?> _abrir(
 class _Sheet extends StatefulWidget {
   final String titulo;
   final Color destaque;
-  final TipoDeCategoria tipo;
+
+  /// Nulo no modo conta: sem tipo, não há rótulo de Resumo para mostrar.
+  final TipoDeCategoria? tipo;
   final Categoria? mae;
   final List<Categoria> candidatas;
   final List<String> jaUsados;
@@ -331,7 +351,7 @@ class _SheetState extends State<_Sheet> {
                     ),
                   ),
                 ),
-                if (!widget.ehSubcategoria) ...[
+                if (!widget.ehSubcategoria && widget.tipo != null) ...[
                   const SizedBox(height: 12),
                   _Linha(
                     icone: PhosphorIconsLight.squaresFour,
@@ -357,7 +377,7 @@ class _SheetState extends State<_Sheet> {
                                 ),
                                 Expanded(
                                   child: Text(
-                                    widget.tipo.rotuloDoResumo,
+                                    widget.tipo!.rotuloDoResumo,
                                     style: const TextStyle(
                                         color: Colors.white, fontSize: 15),
                                   ),
@@ -442,7 +462,7 @@ class _Disco extends StatelessWidget {
       decoration: BoxDecoration(color: cor, shape: BoxShape.circle),
       child: Center(
         child: PhosphorIcon(icone,
-            size: tamanho * 0.55, color: const Color(0xFF1A1A1A)),
+            size: tamanho * 0.55, color: sobreODisco(cor)),
       ),
     );
   }

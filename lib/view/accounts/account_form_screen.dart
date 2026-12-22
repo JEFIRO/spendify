@@ -16,6 +16,9 @@ import 'package:spendify/view/accounts/accounts_dialogs.dart';
 import 'package:spendify/view/accounts/accounts_tokens.dart';
 import 'package:spendify/view/accounts/image_picker_screen.dart';
 import 'package:spendify/view/accounts/money_field.dart';
+import 'package:spendify/view/shared/category_menu.dart';
+import 'package:spendify/view/shared/category_picker_field.dart';
+import 'package:spendify/view/shared/new_category_sheet.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
 
 class ContaFormScreen extends StatefulWidget {
@@ -360,73 +363,40 @@ class _ContaFormScreenState extends State<ContaFormScreen> {
   }
 
   Widget _linhaDaCategoria() {
+    // O mesmo componente de "Nova Receita" e "Nova Despesa": disco com o
+    // ícone, nome, seta e "+". A conta não tinha por que mostrar uma linha
+    // diferente das outras duas — e foi a cópia que deixou o sheet desta
+    // tela com uma lista de oito ícones enquanto as outras tinham o catálogo.
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Categoria',
-              style: ContasTokens.rotuloPequeno(ContasTokens.rotulo)),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: _categoria.cor.withValues(alpha: 0.18),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(_categoria.icone, size: 18, color: _categoria.cor),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(_categoria.nome,
-                    style: ContasTokens.rotuloTexto(ContasTokens.texto)),
-              ),
-              PopupMenuButton<AccountCategory>(
-                tooltip: 'Escolher categoria',
-                icon: const Icon(Icons.keyboard_arrow_down,
-                    color: ContasTokens.rotulo, size: 24),
-                color: ContasTokens.popup,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(ContasTokens.raioPopup),
-                ),
-                onSelected: (c) => _mudou(() => _categoria = c),
-                itemBuilder: (_) => [
-                  for (final c in _categoriasOferecidas)
-                    PopupMenuItem<AccountCategory>(
-                      value: c,
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 28,
-                            height: 28,
-                            decoration: BoxDecoration(
-                              color: c.cor.withValues(alpha: 0.18),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(c.icone, size: 15, color: c.cor),
-                          ),
-                          const SizedBox(width: 12),
-                          Text(c.nome,
-                              style: ContasTokens.rotuloTexto(
-                                  ContasTokens.texto)),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-              IconButton(
-                tooltip: 'Criar categoria',
-                icon: const Icon(Icons.add, color: ContasTokens.rotulo, size: 22),
-                onPressed: _criarCategoria,
-              ),
-            ],
-          ),
-        ],
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Builder(
+        builder: (contextoDoCampo) => CategoryPickerField(
+          rotulo: 'Categoria',
+          nome: _categoria.nome,
+          cor: _categoria.cor,
+          icone: _categoria.icone,
+          aoAbrirMenu: () => _escolherCategoria(contextoDoCampo),
+          aoCriar: _criarCategoria,
+        ),
       ),
     );
+  }
+
+  Future<void> _escolherCategoria(BuildContext contextoDoCampo) async {
+    final escolhida = await abrirMenuDeOpcoes<AccountCategory>(
+      contextoDoCampo,
+      itens: [
+        for (final c in _categoriasOferecidas)
+          OpcaoDeMenu(
+            valor: c,
+            nome: c.nome,
+            cor: c.cor,
+            icone: c.icone,
+            marcada: c.nome == _categoria.nome,
+          ),
+      ],
+    );
+    if (escolhida != null) _mudou(() => _categoria = escolhida);
   }
 
   /// As cinco fixas, mais a categoria criada nesta sessão, se houver.
@@ -688,110 +658,21 @@ class _ContaFormScreenState extends State<ContaFormScreen> {
   }
 
   Future<void> _criarCategoria() async {
-    final nome = TextEditingController();
-    var cor = AccountCategory.coresDisponiveis.first;
-    var icone = AccountCategory.iconesDisponiveis.first;
-
-    final criada = await showDialog<AccountCategory>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, redesenhar) => AlertDialog(
-          backgroundColor: ContasTokens.popup,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(ContasTokens.raioPopup),
-          ),
-          title: Text('Nova categoria',
-              style: ContasTokens.nomeDaConta(ContasTokens.texto)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              TextField(
-                controller: nome,
-                autofocus: true,
-                style: ContasTokens.rotuloTexto(ContasTokens.texto),
-                cursorColor: ContasTokens.azul,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(
-                  hintText: 'Nome da categoria',
-                  hintStyle: ContasTokens.rotuloTexto(ContasTokens.apagado),
-                  enabledBorder: const UnderlineInputBorder(
-                    borderSide: BorderSide(color: ContasTokens.divisor),
-                  ),
-                  focusedBorder: const UnderlineInputBorder(
-                    borderSide: BorderSide(color: ContasTokens.azul),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
-              Text('Ícone',
-                  style: ContasTokens.rotuloPequeno(ContasTokens.rotulo)),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final i in AccountCategory.iconesDisponiveis)
-                    _Opcao(
-                      selecionada: i.codePoint == icone.codePoint,
-                      onTap: () => redesenhar(() => icone = i),
-                      filho: Icon(i, size: 18, color: ContasTokens.texto),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              Text('Cor',
-                  style: ContasTokens.rotuloPequeno(ContasTokens.rotulo)),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final c in AccountCategory.coresDisponiveis)
-                    _Opcao(
-                      selecionada: c.toARGB32() == cor.toARGB32(),
-                      onTap: () => redesenhar(() => cor = c),
-                      filho: Container(
-                        width: 18,
-                        height: 18,
-                        decoration:
-                            BoxDecoration(color: c, shape: BoxShape.circle),
-                      ),
-                    ),
-                ],
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: Text('Cancelar',
-                  style: ContasTokens.botao(ContasTokens.rotulo)),
-            ),
-            TextButton(
-              onPressed: () {
-                final texto = nome.text.trim();
-                if (texto.isEmpty) return;
-                Navigator.of(ctx).pop(AccountCategory(
-                  nome: texto,
-                  cor: cor,
-                  icone: icone,
-                  // Categoria criada pelo usuário entra como "outros" no
-                  // `kind`: é o valor que o banco aceita, e o nome rico viaja
-                  // ao lado dele.
-                  kind: AccountCategory.outros.kind,
-                ));
-              },
-              child:
-                  Text('Criar', style: ContasTokens.botao(ContasTokens.azul)),
-            ),
-          ],
-        ),
-      ),
+    final rascunho = await criarCategoriaDeConta(
+      context,
+      destaque: ContasTokens.azul,
+      jaUsados: _categoriasOferecidas.map((c) => c.nome),
     );
+    if (rascunho == null || !mounted) return;
 
-    nome.dispose();
-    if (criada != null) _mudou(() => _categoria = criada);
+    _mudou(() => _categoria = AccountCategory(
+          nome: rascunho.nome,
+          cor: rascunho.cor,
+          iconeNome: rascunho.iconeNome,
+          // Categoria criada pelo usuário entra como "outros" no `kind`: é o
+          // valor que o banco aceita, e o nome rico viaja ao lado dele.
+          kind: AccountCategory.outros.kind,
+        ));
   }
 
   Future<bool> _confirmarDescarte() => perguntar(
@@ -923,36 +804,3 @@ class _Chave extends StatelessWidget {
   }
 }
 
-class _Opcao extends StatelessWidget {
-  final bool selecionada;
-  final VoidCallback onTap;
-  final Widget filho;
-
-  const _Opcao({
-    required this.selecionada,
-    required this.onTap,
-    required this.filho,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(999),
-      child: Container(
-        width: 38,
-        height: 38,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: selecionada ? ContasTokens.azulSuave : ContasTokens.card,
-          border: Border.all(
-            color: selecionada ? ContasTokens.azul : Colors.transparent,
-            width: 1.5,
-          ),
-        ),
-        child: filho,
-      ),
-    );
-  }
-}
