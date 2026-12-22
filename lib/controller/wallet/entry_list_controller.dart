@@ -8,7 +8,9 @@
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:spendify/controller/monthly/selected_month_controller.dart';
+import 'package:spendify/data/repositories/finance_repository.dart';
 import 'package:spendify/data/repositories/transaction_repository.dart';
+import 'package:spendify/model/wallet/forecast.dart';
 import 'package:spendify/model/transaction_model.dart';
 import 'package:spendify/model/wallet/entry_form.dart';
 import 'package:spendify/model/wallet/settlement.dart';
@@ -17,8 +19,10 @@ class EntryListController extends GetxController {
   EntryListController({
     required this.tipo,
     TransactionRepository? repo,
+    FinanceRepository? fin,
     SelectedMonthController? mes,
   })  : _repo = repo ?? TransactionRepository(),
+        _fin = fin ?? FinanceRepository(),
         _mes = mes ??
             (Get.isRegistered<SelectedMonthController>()
                 ? Get.find<SelectedMonthController>()
@@ -26,6 +30,7 @@ class EntryListController extends GetxController {
 
   final TransactionType tipo;
   final TransactionRepository _repo;
+  final FinanceRepository _fin;
   final SelectedMonthController _mes;
 
   /// Chaves das preferências de vencidas.
@@ -34,6 +39,10 @@ class EntryListController extends GetxController {
 
   final carregando = false.obs;
   final linhas = <TransactionModel>[].obs;
+
+  /// As fixas que ainda não viraram linha no banco. Só para mostrar: não dá
+  /// para efetivar, editar nem excluir o que ainda não existe.
+  final previstas = <LancamentoPrevisto>[].obs;
 
   /// As que vieram de antes do mês exibido. Separadas porque é delas que o
   /// banner fala, e porque a data delas se escreve com o mês junto.
@@ -97,6 +106,22 @@ class EntryListController extends GetxController {
       final tudo = [...atrasadas, ...doMes]
         ..sort((a, b) => b.date.compareTo(a.date));
       linhas.assignAll(tudo);
+
+      // A previsão vem depois das linhas reais e nunca derruba a lista: se
+      // as recorrências falharem, a tela segue com o que existe de fato.
+      try {
+        final ativas = await _fin.recurrences(onlyActive: true);
+        if (alvo != mesSelecionado) return;
+        previstas.assignAll(previstosDoMes(
+          ativas: ativas,
+          jaNoMes: doMes,
+          mes: alvo,
+          hoje: DateTime.now(),
+          tipo: tipo.valorNoBanco,
+        ));
+      } catch (e) {
+        previstas.clear();
+      }
     } finally {
       carregando.value = false;
     }
@@ -129,11 +154,31 @@ class EntryListController extends GetxController {
     }).toList();
   }
 
-  /// A soma que vai no subtítulo: o que está listado, como está listado.
+  /// As previstas passam pela busca, mas não pelos filtros de categoria:
+  /// elas não têm subcategoria para filtrar.
+  List<LancamentoPrevisto> get previstasVisiveis {
+    if (filtroCategoria.value != null || filtroSubcategoria.value != null) {
+      return const [];
+    }
+    final termo = busca.value.trim().toLowerCase();
+    if (termo.isEmpty) return previstas;
+    return previstas
+        .where((p) =>
+            p.descricao.toLowerCase().contains(termo) ||
+            p.categoria.toLowerCase().contains(termo))
+        .toList();
+  }
+
+  /// A soma que vai no subtítulo: o que está listado, como está listado —
+  /// previsão inclusa, senão o número não explicaria a lista.
   /// Reembolso fica de fora — ele não é receita, é devolução.
-  double get total => visiveis
-      .where((t) => !t.isRefund)
-      .fold<double>(0, (acc, t) => acc + t.amount);
+  double get total =>
+      visiveis
+          .where((t) => !t.isRefund)
+          .fold<double>(0, (acc, t) => acc + t.amount) +
+      previstasVisiveis.fold<double>(0, (acc, p) => acc + p.valor);
+
+  bool get temPrevisao => previstasVisiveis.isNotEmpty;
 
   bool get temVencidasDeAntes =>
       visiveis.any((t) => deOutrosMeses.contains(t.id));

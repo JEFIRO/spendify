@@ -12,6 +12,7 @@ import 'package:spendify/controller/finance/accounts_controller.dart';
 import 'package:spendify/controller/wallet/entry_list_controller.dart';
 import 'package:spendify/model/transaction_model.dart';
 import 'package:spendify/model/wallet/entry_form.dart';
+import 'package:spendify/model/wallet/forecast.dart';
 import 'package:spendify/model/wallet/settlement.dart';
 import 'package:spendify/view/wallet/entry_detail_screen.dart';
 import 'package:spendify/view/wallet/entry_menu.dart';
@@ -123,6 +124,10 @@ class _EntryListScreenState extends State<EntryListScreen> {
       ),
       body: Obx(() {
         final itens = c.visiveis;
+        final previstas = c.previstasVisiveis;
+        // As previstas vão depois das reais: primeiro o que aconteceu, depois
+        // o que ainda vai acontecer.
+        final total = itens.length + previstas.length;
         return Column(
           children: [
             _SeletorDeMes(
@@ -147,10 +152,10 @@ class _EntryListScreenState extends State<EntryListScreen> {
                 aoLimpar: c.limparFiltros,
               ),
             Expanded(
-              child: c.carregando.value && itens.isEmpty
+              child: c.carregando.value && total == 0
                   ? const Center(
                       child: CircularProgressIndicator(strokeWidth: 2))
-                  : itens.isEmpty
+                  : total == 0
                       ? _Vazio(tipo: widget.tipo)
                       : RefreshIndicator(
                           onRefresh: c.recarregarTudo,
@@ -159,13 +164,19 @@ class _EntryListScreenState extends State<EntryListScreen> {
                           child: ListView.separated(
                             // Espaço para o FAB não cobrir o último item.
                             padding: const EdgeInsets.only(bottom: 96),
-                            itemCount: itens.length,
+                            itemCount: total,
                             separatorBuilder: (_, __) => const Divider(
                               height: 1,
                               thickness: 1,
                               color: linhaFina,
                             ),
                             itemBuilder: (ctx, i) {
+                              if (i >= itens.length) {
+                                return _ItemPrevisto(
+                                  p: previstas[i - itens.length],
+                                  tipo: widget.tipo,
+                                );
+                              }
                               final t = itens[i];
                               return _ItemDeLancamento(
                                 t: t,
@@ -233,7 +244,12 @@ class _EntryListScreenState extends State<EntryListScreen> {
                   ),
                 ),
                 Obx(() => Text(
-                      moeda.format(c.total),
+                      // Com previsão na lista o total deixa de ser só o que
+                      // já aconteceu; dizer isso evita o susto de ver um
+                      // número que a soma das linhas reais não explica.
+                      c.temPrevisao
+                          ? '${moeda.format(c.total)} · com previsão'
+                          : moeda.format(c.total),
                       style: const TextStyle(
                         color: cinzaDoTexto,
                         fontSize: 13,
@@ -799,4 +815,98 @@ Color _corDaCategoria(String nome) {
     soma = (soma + u) % 997;
   }
   return cores[soma % cores.length];
+}
+
+/// Uma fixa que ainda vai acontecer.
+///
+/// Mora na mesma grade do item real — mesmo disco de 56, mesmas colunas —
+/// mas apagada e sem nenhum controle: não há o que efetivar, abrir ou
+/// excluir numa linha que ainda não existe. O contorno tracejado e o selo
+/// "Previsto" dizem isso sem precisar de legenda.
+class _ItemPrevisto extends StatelessWidget {
+  final LancamentoPrevisto p;
+  final TransactionType tipo;
+
+  const _ItemPrevisto({required this.p, required this.tipo});
+
+  @override
+  Widget build(BuildContext context) {
+    final moeda = NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$');
+    final dia = DateFormat('dd . E', 'pt_BR').format(p.data);
+
+    return Semantics(
+      label: '${p.descricao}, ${moeda.format(p.valor)}, previsto para '
+          '${DateFormat('d \'de\' MMMM', 'pt_BR').format(p.data)}',
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: const Color(0x33FFFFFF), width: 1.5),
+              ),
+              child: const Icon(Icons.event_repeat,
+                  color: Color(0xFF6E6E6E), size: 22),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    p.descricao,
+                    style:
+                        const TextStyle(color: Color(0xFF8A8A8A), fontSize: 16),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 6),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(6),
+                      border:
+                          Border.all(color: const Color(0x33FFFFFF), width: 1),
+                    ),
+                    child: const Text(
+                      'Previsto',
+                      style: TextStyle(color: Color(0xFF8A8A8A), fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(dia,
+                    style: const TextStyle(
+                        color: Color(0xFF6E6E6E), fontSize: 12)),
+                const SizedBox(height: 2),
+                Text(
+                  moeda.format(p.valor),
+                  style: const TextStyle(
+                    color: Color(0xFF8A8A8A),
+                    fontSize: 16,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+            // O mesmo vão do more_vert dos itens reais, para as colunas da
+            // lista não desalinharem onde não há menu.
+            const SizedBox(width: 48),
+          ],
+        ),
+      ),
+    );
+  }
 }
