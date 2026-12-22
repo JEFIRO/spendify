@@ -31,6 +31,12 @@ class ClosureScreen extends StatelessWidget {
           return const Center(child: CircularProgressIndicator());
         }
 
+        final mes = ctrl.mes.value;
+        final outros = ctrl.historico
+            .where((f) =>
+                f.month.year != mes.year || f.month.month != mes.month)
+            .toList();
+
         return RefreshIndicator(
           onRefresh: ctrl.carregar,
           child: ListView(
@@ -45,7 +51,10 @@ class ClosureScreen extends StatelessWidget {
                 const SizedBox(height: 16),
                 _BotaoEncerrar(ctrl: ctrl, cores: cores),
               ],
-              if (ctrl.historico.isNotEmpty) ...[
+              // "Meses anteriores" sem o mês que a tela já mostra inteiro
+              // logo acima. Sem este filtro, dezembro aparecia duas vezes na
+              // mesma tela — a segunda sob um título dizendo que era outro.
+              if (outros.isNotEmpty) ...[
                 const SizedBox(height: 26),
                 Text('Meses anteriores',
                     style: TextStyle(
@@ -53,7 +62,7 @@ class ClosureScreen extends StatelessWidget {
                         fontSize: 15,
                         fontWeight: FontWeight.w600)),
                 const SizedBox(height: 10),
-                ...ctrl.historico.map((f) => Padding(
+                ...outros.map((f) => Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: _LinhaHistorico(f: f, ctrl: ctrl, cores: cores),
                     )),
