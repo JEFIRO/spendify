@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:spendify/config/app_color.dart';
+import 'package:spendify/model/transaction_model.dart';
 
 enum TransactionType { income, expense }
 
@@ -23,6 +24,7 @@ extension TransactionTypeX on TransactionType {
   String get valorNoBanco => ehReceita ? 'income' : 'expense';
 
   String get titulo => ehReceita ? 'Nova Receita' : 'Nova Despesa';
+  String get tituloDaEdicao => ehReceita ? 'Editar Receita' : 'Editar Despesa';
   String get substantivo => ehReceita ? 'Receita' : 'Despesa';
 
   /// 'a receita' / 'a despesa', para caber no meio de uma frase.
@@ -174,6 +176,15 @@ class EntryFormController extends GetxController {
 
   final salvando = false.obs;
 
+  /// A linha que esta tela está editando, quando não é um lançamento novo.
+  ///
+  /// A mesma tela serve aos dois casos de propósito: o que o cliente vê ao
+  /// criar é exatamente o que ele vê ao corrigir, e não há um segundo
+  /// formulário para manter em dia.
+  TransactionModel? editando;
+
+  bool get ehEdicao => editando != null;
+
   /// Campos que o usuário já tentou salvar errados, para pintar a borda só
   /// depois do primeiro Salvar — não enquanto ele ainda está preenchendo.
   final errosVisiveis = <String>{}.obs;
@@ -199,18 +210,19 @@ class EntryFormController extends GetxController {
   bool get podeSalvar => centavos.value > 0;
 
   /// Mexeu em alguma coisa? Decide se o X pede confirmação.
-  bool get temAlteracoes =>
-      centavos.value > 0 ||
-      descricao.text.trim().isNotEmpty ||
-      observacoes.text.trim().isNotEmpty ||
-      tags.isNotEmpty ||
-      repeticao.value.repete ||
-      // A categoria já nasce escolhida; só conta como alteração quando o
-      // usuário troca. Sem isso, fechar a tela recém-aberta, sem ter tocado
-      // em nada, pedia confirmação para descartar.
-      categoria.value != categoriasDisponiveis.first ||
-      subcategoria.value != 'Outros' ||
-      vencimento.value != _hoje();
+  bool get temAlteracoes => ehEdicao
+      ? _comoEstaAgora != _retrato
+      : centavos.value > 0 ||
+          descricao.text.trim().isNotEmpty ||
+          observacoes.text.trim().isNotEmpty ||
+          tags.isNotEmpty ||
+          repeticao.value.repete ||
+          // A categoria já nasce escolhida; só conta como alteração quando o
+          // usuário troca. Sem isso, fechar a tela recém-aberta, sem ter tocado
+          // em nada, pedia confirmação para descartar.
+          categoria.value != categoriasDisponiveis.first ||
+          subcategoria.value != 'Outros' ||
+          vencimento.value != _hoje();
 
   List<CategoriaDeLancamento> get categoriasDisponiveis =>
       tipo.ehReceita ? categoriasDeReceita : _categoriasDeDespesa;
@@ -301,6 +313,65 @@ class EntryFormController extends GetxController {
     _efetivacaoTocada = true;
     efetivacao.value = d;
   }
+
+  /// Preenche o formulário com uma linha que já existe.
+  ///
+  /// O retrato tirado no fim é o que diz, depois, se o cliente mexeu em
+  /// alguma coisa: numa edição o formulário já nasce cheio, então "tem
+  /// alteração" não pode ser "tem conteúdo".
+  void carregarDe(TransactionModel t) {
+    editando = t;
+
+    descricao.text = t.description;
+    observacoes.text = t.notes ?? '';
+    centavos.value = (t.amount * 100).round().abs();
+
+    categoria.value = _acharCategoria(t.category);
+    subcategoria.value = t.subcategory ?? 'Outros';
+    contaId.value = t.accountId;
+    tags.assignAll(t.tags);
+
+    final vence = t.dueDate ?? t.date;
+    vencimento.value = DateTime(vence.year, vence.month, vence.day);
+
+    efetivada.value = t.confirmationStatus == 'confirmed';
+    final quitou = t.settledDate ?? t.date;
+    _efetivacaoTocada = true;
+    efetivacao.value = DateTime(quitou.year, quitou.month, quitou.day);
+
+    // Mexer na série é outro assunto, com outras perguntas. Aqui se edita
+    // esta ocorrência.
+    repeticao.value = Repeticao.naoRecorrente;
+
+    _retrato = _comoEstaAgora;
+  }
+
+  /// Uma categoria que saiu de uma lista antiga, ou de um import, pode não
+  /// estar entre as de hoje. Em vez de trocá-la por outra sem avisar — o
+  /// cliente perderia a categoria só por abrir a tela —, ela entra com o
+  /// nome que tem.
+  CategoriaDeLancamento _acharCategoria(String nome) {
+    for (final c in categoriasDisponiveis) {
+      if (c.nome.toLowerCase() == nome.toLowerCase()) return c;
+    }
+    final ultima = categoriasDisponiveis.last;
+    return CategoriaDeLancamento(nome, ultima.icone, ultima.cor);
+  }
+
+  String _retrato = '';
+
+  String get _comoEstaAgora => [
+        descricao.text.trim(),
+        observacoes.text.trim(),
+        centavos.value,
+        categoria.value?.nome,
+        subcategoria.value,
+        contaId.value,
+        (tags.toList()..sort()).join(','),
+        vencimento.value,
+        efetivada.value,
+        efetivacao.value,
+      ].join('|');
 
   /// Trocar de categoria zera a subcategoria: a lista dela é outra.
   void escolherCategoria(CategoriaDeLancamento c) {

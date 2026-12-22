@@ -11,6 +11,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:spendify/data/repositories/transaction_repository.dart';
 import 'package:spendify/model/transaction_model.dart';
 import 'package:spendify/model/wallet/entry_form.dart';
+import 'package:spendify/view/wallet/new_entry_screen.dart';
 import 'package:spendify/view/wallet/new_entry_sheets.dart';
 import 'package:spendify/view/wallet/settle_action.dart';
 
@@ -91,7 +92,7 @@ Future<void> abrirMenuDoLancamento(
 
   switch (escolha) {
     case 'editar':
-      _avisar(context, 'A edição completa entra na próxima rodada.');
+      await abrirEdicao(context, t, tipo);
     case 'excluir':
       await _excluir(context, t, tipo);
     case 'valor':
@@ -109,6 +110,21 @@ Future<void> abrirMenuDoLancamento(
         await efetivar(context, t: t, tipo: tipo);
       }
   }
+}
+
+/// Abre a tela de lançamento preenchida com `t`, para corrigi-la.
+///
+/// É a mesma tela do lançamento novo: o cliente corrige onde criou, com os
+/// mesmos campos no mesmo lugar. Devolve true se algo foi gravado.
+Future<bool> abrirEdicao(
+    BuildContext context, TransactionModel t, TransactionType tipo) async {
+  final salvou = await Navigator.of(context).push<bool>(
+    MaterialPageRoute(
+      builder: (_) => NewEntryScreen(tipo: tipo, editando: t),
+      fullscreenDialog: true,
+    ),
+  );
+  return salvou == true;
 }
 
 PopupMenuItem<String> _item(String valor, IconData icone, String rotulo,

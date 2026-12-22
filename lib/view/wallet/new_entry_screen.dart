@@ -32,7 +32,16 @@ final DateFormat _mesPorExtenso = DateFormat('MMMM', 'pt_BR');
 
 class NewEntryScreen extends StatefulWidget {
   final TransactionType tipo;
-  const NewEntryScreen({super.key, this.tipo = TransactionType.income});
+
+  /// Quando vem preenchido, a tela abre para corrigir essa linha em vez de
+  /// criar uma nova.
+  final TransactionModel? editando;
+
+  const NewEntryScreen({
+    super.key,
+    this.tipo = TransactionType.income,
+    this.editando,
+  });
 
   @override
   State<NewEntryScreen> createState() => _NewEntryScreenState();
@@ -68,7 +77,12 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
           .toList()
         ..sort();
     }
-    _preSelecionarConta();
+    final alvo = widget.editando;
+    if (alvo != null) {
+      f.carregarDe(alvo);
+    } else {
+      _preSelecionarConta();
+    }
     _carregarTags();
   }
 
@@ -168,6 +182,10 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
 
     f.salvando.value = true;
     try {
+      if (f.ehEdicao) {
+        await _salvarEdicao();
+        return;
+      }
       final base = f.dataDoMes;
       final rep = f.repeticao.value;
       final total = f.ocorrencias;
@@ -219,6 +237,44 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
       f.salvando.value = false;
     }
   }
+
+  /// Grava as correções na linha que já existe.
+  ///
+  /// Só os campos do formulário são tocados: o que a efetivação escreveu —
+  /// de onde a linha veio, se é de uma série — fica como está. A data que
+  /// decide o mês segue a mesma regra do lançamento novo, senão corrigir
+  /// uma linha poderia mudá-la de mês sem que o cliente pedisse.
+  Future<void> _salvarEdicao() async {
+    final t = widget.editando!;
+    final base = f.dataDoMes;
+    final descricao = f.descricao.text.trim().isEmpty
+        ? (f.categoria.value?.nome ?? widget.tipo.substantivo)
+        : f.descricao.text.trim();
+    final observacoes = f.observacoes.text.trim();
+
+    await _repo.marcar(t.id!, {
+      'amount': f.valorDaOcorrencia,
+      'description': descricao,
+      'category': f.categoria.value?.nome ?? 'Outros',
+      'subcategory': f.subcategoria.value,
+      'account_id': f.contaId.value,
+      'date': _soData(base),
+      'due_date': _soData(f.vencimento.value),
+      'notes': observacoes.isEmpty ? null : observacoes,
+      'tags': f.tagsComHashtags,
+      'confirmation_status': f.efetivada.value ? 'confirmed' : 'pending',
+      'settled_date': f.efetivada.value ? _soData(f.efetivacao.value) : null,
+    });
+
+    if (f.contaId.value != null) await _lembrarConta(f.contaId.value!);
+    if (!mounted) return;
+    await _atualizarHome(base);
+    if (mounted) Navigator.of(context).pop(true);
+  }
+
+  static String _soData(DateTime d) => '${d.year.toString().padLeft(4, '0')}-'
+      '${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
 
   String _textoDoQueFalta(List<String> falta) {
     if (falta.contains('valor')) return 'Informe um valor maior que zero.';
@@ -291,9 +347,14 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
                 const _Divisor(),
                 _linhaValor(destaque),
                 const _Divisor(),
-                _linhaRepeticao(),
-                _linhaDeVezes(destaque),
-                const _Divisor(),
+                // Numa edição a repetição fica de fora: mudar a série é
+                // outro assunto, com outras perguntas — e aqui se corrige
+                // esta ocorrência.
+                if (!f.ehEdicao) ...[
+                  _linhaRepeticao(),
+                  _linhaDeVezes(destaque),
+                  const _Divisor(),
+                ],
                 _linhaVencimento(),
                 const _Divisor(),
                 _linhaEfetivada(destaque),
@@ -329,7 +390,9 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
         icon: const Icon(Icons.close, color: Colors.white),
       ),
       title: Text(
-        widget.tipo.titulo,
+        widget.editando == null
+            ? widget.tipo.titulo
+            : widget.tipo.tituloDaEdicao,
         style: const TextStyle(
           color: Colors.white,
           fontSize: 22,
@@ -430,6 +493,10 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
       icone: PhosphorIconsLight.textAlignLeft,
       rotuloSemantico: 'Descrição',
       conteudo: Autocomplete<String>(
+        // O Autocomplete nasce com o controlador dele, vazio. Numa edição
+        // isso apagava a descrição aos olhos do cliente: o texto seguia no
+        // formulário, mas o campo aparecia em branco.
+        initialValue: TextEditingValue(text: f.descricao.text),
         optionsBuilder: (valor) {
           final t = valor.text.trim().toLowerCase();
           if (t.isEmpty) return const Iterable<String>.empty();

@@ -134,6 +134,17 @@ class _EntryDetailScreenState extends State<EntryDetailScreen> {
     }
   }
 
+  /// O lápis do topo abre a tela inteira; o laço ao lado da descrição
+  /// continua servindo para a correção rápida de uma palavra.
+  Future<void> _editar() async {
+    final t = _t;
+    if (t == null) return;
+    if (await abrirEdicao(context, t, widget.tipo)) {
+      _mudou = true;
+      await _carregar(t.id!);
+    }
+  }
+
   Future<void> _editarDescricao() async {
     final ctrl = TextEditingController(text: _t!.description);
     final novo = await abrirSheet<String>(
@@ -223,7 +234,7 @@ class _EntryDetailScreenState extends State<EntryDetailScreen> {
                       shape: const CircleBorder(),
                       child: InkWell(
                         customBorder: const CircleBorder(),
-                        onTap: _editarDescricao,
+                        onTap: _editar,
                         child: const SizedBox(
                           width: 40,
                           height: 40,
