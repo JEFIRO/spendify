@@ -1,21 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
-import 'package:spendify/view/finance/report_screen.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/controller/home_controller/home_controller.dart';
 import 'package:spendify/controller/theme_controller.dart';
 import 'package:spendify/routes/app_pages.dart';
-import 'package:spendify/view/accounts/accounts_screen.dart';
-import 'package:spendify/view/finance/cards_screen.dart';
-import 'package:spendify/view/finance/debts_screen.dart';
-import 'package:spendify/controller/professional/advice_controller.dart';
-import 'package:spendify/view/finance/closure_screen.dart';
-import 'package:spendify/view/finance/my_advice_screen.dart';
-import 'package:spendify/view/finance/csv_import_screen.dart';
-import 'package:spendify/view/finance/pending_screen.dart';
-import 'package:spendify/view/finance/recurrences_screen.dart';
 import 'package:spendify/view/profile/edit_profile_screen.dart';
+import 'package:spendify/view/profile/notification_prefs_screen.dart';
+import 'package:spendify/view/profile/privacy_screen.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
 import 'package:spendify/config/formatters.dart';
 
@@ -38,7 +30,6 @@ class ProfileScreen extends StatelessWidget {
         backgroundColor: bg,
         elevation: 0,
         scrolledUnderElevation: 0,
-        automaticallyImplyLeading: false,
         title: Text('Perfil', style: TextStyle(color: textPrimary, fontSize: 17, fontWeight: FontWeight.w600)),
       ),
       body: SingleChildScrollView(
@@ -112,176 +103,6 @@ class ProfileScreen extends StatelessWidget {
 
             Divider(height: 1, color: divColor),
 
-            // ── Minhas finanças ───────────────────────────
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-              child: Text('Minhas finanças', style: TextStyle(color: textMuted, fontSize: 12, fontWeight: FontWeight.w500)),
-            ),
-
-            Obx(() {
-              final pend = pendingController();
-              final n = pend.quantidade;
-              return _SettingRow(
-                icon: PhosphorIconsLight.clockCountdown,
-                label: 'A confirmar',
-                subtitle: n == 0
-                    ? 'Nada esperando'
-                    : 'Não entrou no saldo ainda',
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (n > 0)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: AppColor.warning,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text('$n',
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700)),
-                      ),
-                    const SizedBox(width: 8),
-                    PhosphorIcon(PhosphorIconsLight.caretRight, size: 18, color: textMuted),
-                  ],
-                ),
-                textPrimary: textPrimary,
-                textMuted: textMuted,
-                divColor: divColor,
-                onTap: () => Get.to(() => const PendingScreen()),
-              );
-            }),
-
-            // "Meu plano" vem logo depois de "A confirmar" porque as duas são
-            // coisas que esperam o cliente. Enterrá-lo no fim da lista faria
-            // uma recomendação ficar sem resposta por não ter sido vista.
-            Obx(() {
-              final plano = myAdviceController();
-              final n = plano.aDecidir;
-              final proxima = plano.proxima;
-              return _SettingRow(
-                icon: PhosphorIconsLight.handshake,
-                label: 'Meu plano',
-                subtitle: proxima != null
-                    ? 'Conversa ${Fmt.dayMonthHour(proxima.scheduledAt)}'
-                    : (n == 0
-                        ? 'Recomendações e conversas'
-                        : 'Esperando sua resposta'),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (n > 0)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 9, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: AppColor.warning,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text('$n',
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700)),
-                      ),
-                    const SizedBox(width: 8),
-                    PhosphorIcon(PhosphorIconsLight.caretRight,
-                        size: 18, color: textMuted),
-                  ],
-                ),
-                textPrimary: textPrimary,
-                textMuted: textMuted,
-                divColor: divColor,
-                onTap: () => Get.to(() => const MyAdviceScreen()),
-              );
-            }),
-
-            // O relatório fecha a sequência: o que esperava o cliente, o que
-            // ele decidiu, e por fim o mês conferido. A tela se encarrega de
-            // dizer que ainda não está liberado — pôr a entrada só quando
-            // estivesse esconderia do cliente que o relatório existe.
-            _SettingRow(
-              icon: PhosphorIconsLight.fileText,
-              label: 'Relatório do mês',
-              subtitle: 'Liberado depois que seu profissional aprova',
-              trailing: PhosphorIcon(PhosphorIconsLight.caretRight,
-                  size: 18, color: textMuted),
-              textPrimary: textPrimary,
-              textMuted: textMuted,
-              divColor: divColor,
-              onTap: () => Get.to(() => const ReportScreen()),
-            ),
-
-            _SettingRow(
-              icon: PhosphorIconsLight.sealCheck,
-              label: 'Fechamento do mês',
-              subtitle: 'Encerrar e mandar revisar',
-              trailing: PhosphorIcon(PhosphorIconsLight.caretRight,
-                  size: 18, color: textMuted),
-              textPrimary: textPrimary,
-              textMuted: textMuted,
-              divColor: divColor,
-              onTap: () => Get.to(() => const ClosureScreen()),
-            ),
-
-            _SettingRow(
-              icon: PhosphorIconsLight.fileCsv,
-              label: 'Importar planilha',
-              subtitle: 'Extrato do banco em CSV',
-              trailing: PhosphorIcon(PhosphorIconsLight.caretRight,
-                  size: 18, color: textMuted),
-              textPrimary: textPrimary,
-              textMuted: textMuted,
-              divColor: divColor,
-              onTap: () => Get.to(() => const CsvImportScreen()),
-            ),
-
-            _SettingRow(
-              icon: PhosphorIconsLight.bank,
-              label: 'Contas',
-              subtitle: 'Saldos do mês, detalhamento e ordem',
-              trailing: PhosphorIcon(PhosphorIconsLight.caretRight, size: 18, color: textMuted),
-              textPrimary: textPrimary,
-              textMuted: textMuted,
-              divColor: divColor,
-              onTap: () => Get.to(() => const ContasScreen()),
-            ),
-
-            _SettingRow(
-              icon: PhosphorIconsLight.creditCard,
-              label: 'Cartões e faturas',
-              subtitle: 'Fechamento, vencimento e pagamento',
-              trailing: PhosphorIcon(PhosphorIconsLight.caretRight, size: 18, color: textMuted),
-              textPrimary: textPrimary,
-              textMuted: textMuted,
-              divColor: divColor,
-              onTap: () => Get.to(() => const CardsScreen()),
-            ),
-
-            _SettingRow(
-              icon: PhosphorIconsLight.handCoins,
-              label: 'Dívidas',
-              subtitle: 'Saldo devedor e parcelas',
-              trailing: PhosphorIcon(PhosphorIconsLight.caretRight, size: 18, color: textMuted),
-              textPrimary: textPrimary,
-              textMuted: textMuted,
-              divColor: divColor,
-              onTap: () => Get.to(() => const DebtsScreen()),
-            ),
-
-            _SettingRow(
-              icon: PhosphorIconsLight.arrowsClockwise,
-              label: 'Contas fixas',
-              subtitle: 'O que entra e sai todo mês',
-              trailing: PhosphorIcon(PhosphorIconsLight.caretRight, size: 18, color: textMuted),
-              textPrimary: textPrimary,
-              textMuted: textMuted,
-              divColor: divColor,
-              onTap: () => Get.to(() => const RecurrencesScreen()),
-            ),
-
             // ── Settings list ─────────────────────────────
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
@@ -297,6 +118,27 @@ class ProfileScreen extends StatelessWidget {
               textMuted: textMuted,
               divColor: divColor,
               onTap: () => Get.to(() => const EditProfileScreen()),
+            ),
+
+            _SettingRow(
+              icon: PhosphorIconsLight.bell,
+              label: 'Avisos',
+              subtitle: 'O que o app pode te lembrar',
+              textPrimary: textPrimary,
+              textMuted: textMuted,
+              divColor: divColor,
+              trailing: Icon(PhosphorIconsLight.caretRight, size: 16, color: textMuted),
+              onTap: () => Get.to(() => const NotificationPrefsScreen()),
+            ),
+            _SettingRow(
+              icon: PhosphorIconsLight.shieldCheck,
+              label: 'Privacidade e dados',
+              subtitle: 'Exportar, excluir e o que você aceitou',
+              textPrimary: textPrimary,
+              textMuted: textMuted,
+              divColor: divColor,
+              trailing: Icon(PhosphorIconsLight.caretRight, size: 16, color: textMuted),
+              onTap: () => Get.to(() => const PrivacyScreen()),
             ),
 
             Obx(() => _SettingRow(
