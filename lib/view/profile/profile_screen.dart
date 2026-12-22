@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:spendify/view/finance/report_screen.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/controller/home_controller/home_controller.dart';
 import 'package:spendify/controller/theme_controller.dart';
 import 'package:spendify/routes/app_pages.dart';
-import 'package:spendify/view/finance/accounts_screen.dart';
+import 'package:spendify/view/accounts/accounts_screen.dart';
 import 'package:spendify/view/finance/cards_screen.dart';
 import 'package:spendify/view/finance/debts_screen.dart';
 import 'package:spendify/controller/professional/advice_controller.dart';
@@ -197,6 +198,22 @@ class ProfileScreen extends StatelessWidget {
               );
             }),
 
+            // O relatório fecha a sequência: o que esperava o cliente, o que
+            // ele decidiu, e por fim o mês conferido. A tela se encarrega de
+            // dizer que ainda não está liberado — pôr a entrada só quando
+            // estivesse esconderia do cliente que o relatório existe.
+            _SettingRow(
+              icon: PhosphorIconsLight.fileText,
+              label: 'Relatório do mês',
+              subtitle: 'Liberado depois que seu profissional aprova',
+              trailing: PhosphorIcon(PhosphorIconsLight.caretRight,
+                  size: 18, color: textMuted),
+              textPrimary: textPrimary,
+              textMuted: textMuted,
+              divColor: divColor,
+              onTap: () => Get.to(() => const ReportScreen()),
+            ),
+
             _SettingRow(
               icon: PhosphorIconsLight.sealCheck,
               label: 'Fechamento do mês',
@@ -224,12 +241,12 @@ class ProfileScreen extends StatelessWidget {
             _SettingRow(
               icon: PhosphorIconsLight.bank,
               label: 'Contas',
-              subtitle: 'Saldos, transferências e arquivamento',
+              subtitle: 'Saldos do mês, detalhamento e ordem',
               trailing: PhosphorIcon(PhosphorIconsLight.caretRight, size: 18, color: textMuted),
               textPrimary: textPrimary,
               textMuted: textMuted,
               divColor: divColor,
-              onTap: () => Get.to(() => const AccountsScreen()),
+              onTap: () => Get.to(() => const ContasScreen()),
             ),
 
             _SettingRow(

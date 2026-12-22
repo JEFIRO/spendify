@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:spendify/view/finance/report_screen.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/config/formatters.dart';
 import 'package:spendify/controller/professional/professional_controller.dart';
@@ -57,6 +58,12 @@ class ClientDetailScreen extends StatelessWidget {
               _Resumo(c: c, cores: cores),
               const SizedBox(height: 14),
               _AtalhoPlano(c: c, cores: cores),
+              const SizedBox(height: 10),
+
+              // O mesmo relatório que o cliente vê. Não existe uma versão do
+              // profissional: se os dois lerem documentos diferentes, a
+              // conversa começa com os dois certos e discordando.
+              _AtalhoRelatorio(c: c, cores: cores),
               const SizedBox(height: 22),
               if (ctrl.categorias.isNotEmpty) ...[
                 _Titulo('Para onde foi o dinheiro este mês', cores),
@@ -591,4 +598,51 @@ class _Anotacoes extends StatelessWidget {
       onConfirmar: () => ctrl.anotar(texto.text),
     );
   }
+}
+
+
+/// Entrada para o relatório do cliente — o mesmo que ele lê.
+class _AtalhoRelatorio extends StatelessWidget {
+  final ClientOverview c;
+  final FinCores cores;
+  const _AtalhoRelatorio({required this.c, required this.cores});
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: () => Get.to(() =>
+            ReportScreen(clientId: c.clientId, nomeDoCliente: c.name)),
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: cores.card,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: cores.borda),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Relatório do mês',
+                        style: TextStyle(
+                            color: cores.texto,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 3),
+                    Text(
+                      c.closureStatus == 'approved'
+                          ? 'Liberado — o cliente também vê'
+                          : 'Sai quando você aprovar o mês',
+                      style: TextStyle(color: cores.apagado, fontSize: 12.5),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.arrow_forward, size: 18, color: cores.apagado),
+            ],
+          ),
+        ),
+      );
 }
