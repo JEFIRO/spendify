@@ -3,7 +3,7 @@ import 'package:get/get.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/controller/privacy_controller.dart';
-import 'package:spendify/routes/app_pages.dart';
+import 'package:spendify/services/sair_da_conta.dart';
 import 'package:spendify/view/profile/politica_privacidade.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
 
@@ -130,67 +130,91 @@ class PrivacyScreen extends StatelessWidget {
     );
   }
 
-  /// A confirmação pede para digitar EXCLUIR.
-  ///
-  /// Um "tem certeza?" com dois botões é descartado no reflexo; digitar uma
-  /// palavra obriga a ler. Para uma ação sem volta, o atrito é a função.
   Future<void> _confirmarExclusao(
       BuildContext context, PrivacyController ctrl, bool isDark) async {
-    final campo = TextEditingController();
-    final confirmado = ValueNotifier<bool>(false);
-    campo.addListener(
-        () => confirmado.value = campo.text.trim().toUpperCase() == 'EXCLUIR');
-
     final ok = await showDialog<bool>(
       context: context,
-      builder: (c) => AlertDialog(
-        backgroundColor: isDark ? AppColor.darkCard : Colors.white,
-        title: const Text('Excluir conta e dados'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-                'Isso apaga suas movimentações, contas, cartões, dívidas e '
-                'fechamentos. Não há como desfazer, e o suporte não consegue '
-                'recuperar.'),
-            const SizedBox(height: 16),
-            const Text('Para confirmar, escreva EXCLUIR:'),
-            const SizedBox(height: 8),
-            TextField(
-              controller: campo,
-              autofocus: true,
-              textCapitalization: TextCapitalization.characters,
-              decoration: const InputDecoration(
-                  border: OutlineInputBorder(), isDense: true),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(c, false),
-              child: const Text('Cancelar')),
-          ValueListenableBuilder<bool>(
-            valueListenable: confirmado,
-            builder: (_, pode, __) => TextButton(
-              onPressed: pode ? () => Navigator.pop(c, true) : null,
-              child: Text('Excluir',
-                  style: TextStyle(
-                      color: pode ? AppColor.expense : null)),
-            ),
-          ),
-        ],
-      ),
+      builder: (_) => _DialogoDeExclusao(isDark: isDark),
     );
-
-    campo.dispose();
     if (ok != true) return;
 
     final r = await ctrl.excluirConta();
     if (r == null) return;
 
+    // Só trocar de tela deixava o aparelho logado numa conta que não existe
+    // mais: ao reabrir, o app entrava nela.
+    await sairDaConta();
     CustomToast.successToast('Conta excluída', 'Seus dados foram apagados.');
-    Get.offAllNamed(Routes.LOGIN);
+  }
+}
+
+/// A confirmação pede para digitar EXCLUIR.
+///
+/// Um "tem certeza?" com dois botões é descartado no reflexo; digitar uma
+/// palavra obriga a ler. Para uma ação sem volta, o atrito é a função.
+///
+/// O campo de texto é do diálogo, e não de quem o abre: `showDialog` responde
+/// antes de a caixa terminar de sair da tela, e descartar o campo ali o tirava
+/// de um widget ainda visível.
+class _DialogoDeExclusao extends StatefulWidget {
+  final bool isDark;
+  const _DialogoDeExclusao({required this.isDark});
+
+  @override
+  State<_DialogoDeExclusao> createState() => _DialogoDeExclusaoState();
+}
+
+class _DialogoDeExclusaoState extends State<_DialogoDeExclusao> {
+  final _campo = TextEditingController();
+
+  @override
+  void dispose() {
+    _campo.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: widget.isDark ? AppColor.darkCard : Colors.white,
+      title: const Text('Excluir conta e dados'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+              'Isso apaga suas movimentações, contas, cartões, dívidas e '
+              'fechamentos. Não há como desfazer, e o suporte não consegue '
+              'recuperar.'),
+          const SizedBox(height: 16),
+          const Text('Para confirmar, escreva EXCLUIR:'),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _campo,
+            autofocus: true,
+            textCapitalization: TextCapitalization.characters,
+            decoration: const InputDecoration(
+                border: OutlineInputBorder(), isDense: true),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar')),
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: _campo,
+          builder: (_, valor, __) {
+            final pode = valor.text.trim().toUpperCase() == 'EXCLUIR';
+            return TextButton(
+              onPressed: pode ? () => Navigator.pop(context, true) : null,
+              child: Text('Excluir',
+                  style: TextStyle(color: pode ? AppColor.expense : null)),
+            );
+          },
+        ),
+      ],
+    );
   }
 }
 
