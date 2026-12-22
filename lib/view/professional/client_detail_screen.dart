@@ -632,7 +632,10 @@ class _AtalhoRelatorio extends StatelessWidget {
                             fontWeight: FontWeight.w600)),
                     const SizedBox(height: 3),
                     Text(
-                      c.closureStatus == 'approved'
+                      // Enum, não String. Comparado com texto, dava sempre
+                      // falso: o profissional via "Sai quando você aprovar o
+                      // mês" mesmo depois de ter aprovado.
+                      c.closureStatus == ClosureStatus.approved
                           ? 'Liberado — o cliente também vê'
                           : 'Sai quando você aprovar o mês',
                       style: TextStyle(color: cores.apagado, fontSize: 12.5),

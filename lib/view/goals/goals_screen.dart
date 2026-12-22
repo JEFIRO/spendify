@@ -71,7 +71,6 @@ class _GoalsScreenState extends State<GoalsScreen>
     return Scaffold(
       backgroundColor: bg,
       appBar: AppBar(
-        automaticallyImplyLeading: false,
         title: Text('Metas', style: AppTypography.heading2(textPrimary)),
         actions: [
           IconButton(
@@ -1307,7 +1306,10 @@ class _AddSavingsSheetState extends State<_AddSavingsSheet> {
       setState(() {
         // Só contas de poupança: o dinheiro guardado não deveria voltar para
         // a conta corrente, senão ele some de vista junto com o resto.
-        _poupancas = contas.where((a) => a.kind == 'savings').toList();
+        // `kind` é um enum, não String: comparar com 'savings' dava sempre
+        // falso e a lista de poupanças ficava vazia para todo mundo. O
+        // analisador avisava; passava como "info" no meio de 85 linhas.
+        _poupancas = contas.where((a) => a.kind == AccountKind.savings).toList();
       });
     } catch (e) {
       debugPrint('_AddSavingsSheet: falha ao carregar poupanças — $e');
