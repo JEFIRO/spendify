@@ -27,6 +27,11 @@ class Transaction {
   /// cabeçalho não bate com o saldo que o resto do app mostra.
   final bool afetaSaldoDeConta;
 
+  /// Compra em cartao (`card_id` preenchido). Nao da para deduzir isso da falta
+  /// de conta: uma conta fixa confirmada sem conta tambem nao tem
+  /// `account_id`, e nem por isso passou no cartao.
+  final bool noCartao;
+
   /// Transferencia entre contas (pagamento de fatura e aporte em meta
   /// incluidos). Nao e receita nem despesa: so move o dinheiro de lugar, e por
   /// isso fica fora dos totais do mes. E a regra n.2 do PRODUCT.md.
@@ -57,6 +62,7 @@ class Transaction {
     required this.categoria,
     this.pendente = false,
     this.afetaSaldoDeConta = true,
+    this.noCartao = false,
     this.ehTransferencia = false,
     this.contaId,
     this.consideraNaEconomia = true,

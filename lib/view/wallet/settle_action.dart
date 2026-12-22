@@ -25,6 +25,18 @@ Future<TransactionModel?> efetivar(
   required TransactionModel t,
   required TransactionType tipo,
 }) async {
+  // A mesma exigência da tela "A confirmar". Sem ela, a despesa entrava no mês
+  // sem sair de conta nenhuma e o saldo deixava de bater.
+  if (!t.temDestino) {
+    _avisar(
+      context,
+      tipo.ehReceita
+          ? 'Falta a conta. Toque em Editar e escolha onde isso entra.'
+          : 'Falta a conta. Toque em Editar e escolha de onde isso sai.',
+    );
+    return null;
+  }
+
   final plano = decidirEfetivacao(
     vencimento: t.dueDate ?? t.date,
     hoje: DateTime.now(),

@@ -38,7 +38,9 @@ class AutoSettleRunner {
               hoje: agora,
             ) ==
             Situacao.atrasada;
-        if (!venceu) continue;
+        // Sem conta nem cartão ninguém efetiva por ela: fica pendente até o
+        // cliente dizer de onde sai.
+        if (!venceu || !t.temDestino) continue;
         await _repo.efetivar(t.id!, ModoDeEfetivacao.vencimento);
         feitas++;
       }

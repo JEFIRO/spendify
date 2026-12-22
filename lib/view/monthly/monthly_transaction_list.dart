@@ -185,13 +185,15 @@ class LinhaDeTransacao extends StatelessWidget {
                         const SizedBox(width: 6),
                         const Selo(texto: 'previsto'),
                       ],
-                      // Compra no cartao nao tem ponto no grafico: ela so sai
-                      // da conta quando a fatura e paga. O selo e o que explica
-                      // a ausencia do ponto.
+                      // Sem conta, o lancamento nao tem ponto no grafico. O selo
+                      // explica a ausencia: ou foi no cartao (sai da conta quando
+                      // a fatura e paga), ou ficou mesmo sem conta.
                       if (!transacao.afetaSaldoDeConta &&
                           !transacao.pendente) ...[
                         const SizedBox(width: 6),
-                        const Selo(texto: 'no cartao'),
+                        Selo(
+                          texto: transacao.noCartao ? 'no cartão' : 'sem conta',
+                        ),
                       ],
                     ],
                   ),

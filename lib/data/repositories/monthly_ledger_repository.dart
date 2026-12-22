@@ -120,6 +120,7 @@ class MonthlyLedgerRepository implements MonthlySource {
       categoria: '${l['category'] ?? 'Outros'}',
       pendente: '${l['confirmation_status']}' == 'pending',
       afetaSaldoDeConta: l['account_id'] != null,
+      noCartao: l['card_id'] != null,
       ehTransferencia: tipo == 'transfer',
       contaId: l['account_id'] as String?,
       consideraNaEconomia: l['count_in_savings'] as bool? ?? true,

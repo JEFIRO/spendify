@@ -117,6 +117,10 @@ class TransactionModel {
 
   bool get isTransfer => type == 'transfer';
 
+  /// Tem de onde sair (ou onde entrar): conta ou cartão. Sem isso não se
+  /// confirma nem efetiva, porque o valor entraria no mês sem mexer em saldo.
+  bool get temDestino => accountId != null || cardId != null;
+
   /// Veio de uma conta fixa: tem uma série por trás.
   bool get ehFixa => recurrenceId != null;
   bool get isPending => confirmationStatus == 'pending';

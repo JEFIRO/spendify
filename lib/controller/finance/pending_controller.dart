@@ -62,8 +62,7 @@ class PendingController extends GetxController {
   /// Uma pendente sem conta nem cartão não pode ser confirmada: ela entraria
   /// no mês sem sair de lugar nenhum, e o saldo pararia de bater. Foi
   /// exatamente esse o bug do lançamento solto.
-  bool temDestino(TransactionModel t) =>
-      t.accountId != null || t.cardId != null;
+  bool temDestino(TransactionModel t) => t.temDestino;
 
   Future<bool> confirmar(TransactionModel t) async {
     if (t.id == null) return false;
