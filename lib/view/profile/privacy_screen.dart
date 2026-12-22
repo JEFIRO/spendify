@@ -4,6 +4,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/controller/privacy_controller.dart';
 import 'package:spendify/routes/app_pages.dart';
+import 'package:spendify/view/profile/politica_privacidade.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
 
 /// Privacidade e dados — a seção 10 do PRD, em uma tela.
@@ -53,6 +54,7 @@ class PrivacyScreen extends StatelessWidget {
                 titulo: 'Política de privacidade',
                 descricao:
                     'Como seus dados são guardados, por quanto tempo e quem pode vê-los.',
+                aoLer: () => Get.to(() => const PoliticaPrivacidadeScreen()),
                 textPrimary: textPrimary,
                 textMuted: textMuted,
                 divColor: divColor,
@@ -215,6 +217,11 @@ class _Consentimento extends StatelessWidget {
   final String tipo, titulo, descricao;
   final Color textPrimary, textMuted, divColor;
 
+  /// Abre o texto completo. Onde existe, "Ler" aparece ao lado de "Aceitar" —
+  /// e continua visível depois do aceite, porque consultar o que se aceitou
+  /// não pode depender de ainda não ter aceitado.
+  final VoidCallback? aoLer;
+
   const _Consentimento({
     required this.ctrl,
     required this.tipo,
@@ -223,6 +230,7 @@ class _Consentimento extends StatelessWidget {
     required this.textPrimary,
     required this.textMuted,
     required this.divColor,
+    this.aoLer,
   });
 
   @override
@@ -255,21 +263,45 @@ class _Consentimento extends StatelessWidget {
                     Text(descricao,
                         style: TextStyle(
                             color: textMuted, fontSize: 12, height: 1.4)),
-                    if (!aceito) ...[
+                    if (!aceito || aoLer != null) ...[
                       const SizedBox(height: 10),
-                      TextButton(
-                        onPressed: () => ctrl.aceitar(tipo),
-                        style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 6),
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            backgroundColor: AppColor.primary.withValues(alpha: 0.12)),
-                        child: Text('Aceitar',
-                            style: TextStyle(
-                                color: AppColor.primary,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600)),
+                      Row(
+                        children: [
+                          if (!aceito)
+                            TextButton(
+                              onPressed: () => ctrl.aceitar(tipo),
+                              style: TextButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 14, vertical: 6),
+                                  minimumSize: Size.zero,
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                  backgroundColor:
+                                      AppColor.primary.withValues(alpha: 0.12)),
+                              child: Text('Aceitar',
+                                  style: TextStyle(
+                                      color: AppColor.primary,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600)),
+                            ),
+                          if (aoLer != null) ...[
+                            if (!aceito) const SizedBox(width: 8),
+                            TextButton(
+                              onPressed: aoLer,
+                              style: TextButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 14, vertical: 6),
+                                  minimumSize: Size.zero,
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap),
+                              child: Text('Ler a política',
+                                  style: TextStyle(
+                                      color: textMuted,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600)),
+                            ),
+                          ],
+                        ],
                       ),
                     ],
                   ],

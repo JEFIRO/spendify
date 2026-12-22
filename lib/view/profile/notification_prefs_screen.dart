@@ -149,7 +149,12 @@ class _Alerta extends StatelessWidget {
               const SizedBox(width: 8),
               Switch.adaptive(
                 value: ligado,
-                activeThumbColor: AppColor.primary,
+                // O trilho é roxo, o botão é branco. Eu tinha pintado os dois
+                // de roxo e, ligado, o controle virava uma pílula sólida sem
+                // indicador nenhum — só dava para saber o estado comparando
+                // com as outras linhas. Só apareceu no aparelho.
+                activeThumbColor: Colors.white,
+                activeTrackColor: AppColor.primary,
                 onChanged: (v) => ctrl.alternar(campo, v),
               ),
             ],
