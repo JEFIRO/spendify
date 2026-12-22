@@ -9,17 +9,31 @@ import 'package:spendify/config/app_color.dart';
 class ConnectivityService extends GetxService {
   final isOnline = true.obs;
   StreamSubscription? _sub;
+  Timer? _revalidacao;
+  AppLifecycleListener? _ciclo;
+  bool _avisando = false;
+
+  /// Enquanto estiver fora do ar, pergunta de novo nesse intervalo.
+  ///
+  /// O evento do sistema só chega quando a rede muda de estado. Se o wi-fi
+  /// nunca caiu — o que falhou foi uma consulta de DNS no arranque — esse
+  /// evento não vem nunca, e sem isto o aviso ficava na tela o dia inteiro.
+  static const _deQuantoEmQuanto = Duration(seconds: 8);
 
   @override
   void onInit() {
     super.onInit();
     _checkNow();
     _sub = Connectivity().onConnectivityChanged.listen((_) => _checkNow());
+    // Voltar para o app é o momento em que o cliente mais repara no aviso.
+    _ciclo = AppLifecycleListener(onResume: _checkNow);
   }
 
   @override
   void onClose() {
     _sub?.cancel();
+    _revalidacao?.cancel();
+    _ciclo?.dispose();
     super.onClose();
   }
 
@@ -29,22 +43,43 @@ class ConnectivityService extends GetxService {
       _setOffline();
       return;
     }
-    // Verify actual internet (connectivity_plus only checks network, not internet)
-    try {
-      final lookup = await InternetAddress.lookup('google.com')
-          .timeout(const Duration(seconds: 4));
-      _setOnline(lookup.isNotEmpty);
-    } catch (_) {
-      _setOffline();
+    _setOnline(await _temSaida());
+  }
+
+  /// Uma consulta que falha não prova que não há internet.
+  ///
+  /// No arranque a rede do aparelho ainda está subindo, e o DNS costuma
+  /// falhar na primeira tentativa. Declarar o cliente offline por causa
+  /// disso foi o que pôs um aviso falso na frente da tela.
+  Future<bool> _temSaida() async {
+    for (final host in const ['google.com', 'cloudflare.com']) {
+      try {
+        final r = await InternetAddress.lookup(host)
+            .timeout(const Duration(seconds: 4));
+        if (r.isNotEmpty) return true;
+      } catch (_) {
+        // Tenta o próximo.
+      }
     }
+    return false;
   }
 
   void _setOnline(bool online) {
-    final wasOffline = !isOnline.value;
+    final estavaFora = !isOnline.value;
     isOnline.value = online;
+
     if (!online) {
-      _showBanner();
-    } else if (wasOffline) {
+      // O aviso aparece uma vez por queda, não a cada nova pergunta.
+      if (!estavaFora) _showBanner();
+      _avisando = true;
+      _revalidacao ??= Timer.periodic(_deQuantoEmQuanto, (_) => _checkNow());
+      return;
+    }
+
+    _revalidacao?.cancel();
+    _revalidacao = null;
+    if (estavaFora || _avisando) {
+      _avisando = false;
       Get.closeCurrentSnackbar();
       _showReconnected();
     }
@@ -56,7 +91,8 @@ class ConnectivityService extends GetxService {
     final isDark = Get.isDarkMode;
     final bg = isDark ? AppColor.darkCard : Colors.white;
     final textColor = isDark ? AppColor.textPrimary : const Color(0xFF09090B);
-    final mutedColor = isDark ? AppColor.textSecondary : const Color(0xFF71717A);
+    final mutedColor =
+        isDark ? AppColor.textSecondary : const Color(0xFF71717A);
 
     Get.closeCurrentSnackbar();
     Get.snackbar(
@@ -64,7 +100,8 @@ class ConnectivityService extends GetxService {
       '',
       titleText: Row(
         children: [
-          const PhosphorIcon(PhosphorIconsLight.wifiX, color: AppColor.expense, size: 16),
+          const PhosphorIcon(PhosphorIconsLight.wifiX,
+              color: AppColor.expense, size: 16),
           const SizedBox(width: 8),
           Text(
             'Sem conexão com a internet',
@@ -89,8 +126,11 @@ class ConnectivityService extends GetxService {
           offset: const Offset(0, 4),
         ),
       ],
+      // Fica enquanto durar a queda, mas o cliente consegue tirar da
+      // frente: ele cobre o topo da tela, onde fica o botão da gaveta.
       duration: const Duration(days: 1),
-      isDismissible: false,
+      isDismissible: true,
+      dismissDirection: DismissDirection.horizontal,
       icon: const SizedBox.shrink(),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
     );
@@ -106,7 +146,8 @@ class ConnectivityService extends GetxService {
       '',
       titleText: Row(
         children: [
-          const PhosphorIcon(PhosphorIconsLight.wifiHigh, color: AppColor.income, size: 16),
+          const PhosphorIcon(PhosphorIconsLight.wifiHigh,
+              color: AppColor.income, size: 16),
           const SizedBox(width: 8),
           Text(
             'Conexão restabelecida',
