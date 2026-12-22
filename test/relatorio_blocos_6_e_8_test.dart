@@ -53,7 +53,12 @@ void main() {
       pontos: 'Mercado virou o maior gasto do mes.',
       plano: 'Guardar duzentos reais por mes ate marco.',
     ));
-    final bytes = await PdfReportService.gerar(r, nomeDoCliente: 'Teste');
+    final bytes = await PdfReportService.gerar(
+      r: r,
+      transacoes: const [],
+      nomeDoCliente: 'Teste',
+      revisado: true,
+    );
     expect(bytes, isNotEmpty);
     // O conteúdo do PDF é comprimido, então aqui só se verifica que gerar com
     // os dois blocos não quebra o layout. A conferência visual do texto foi
