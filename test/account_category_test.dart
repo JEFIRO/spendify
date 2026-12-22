@@ -55,7 +55,7 @@ void main() {
 
     test('sem category_name, a linha cai na categoria do kind', () {
       final lida = AccountCategory.fromRow(
-          <String, dynamic>{}, AccountKind.checking);
+          const <String, dynamic>{}, AccountKind.checking);
       expect(lida, AccountCategory.contaCorrente);
     });
 

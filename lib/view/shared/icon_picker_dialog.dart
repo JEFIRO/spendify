@@ -79,7 +79,20 @@ class _DialogoDeIconesState extends State<_DialogoDeIcones> {
     }
   }
 
-  void _buscar(String termo) => setState(() => _secoes = buscarIcones(termo));
+  void _buscar(String termo) {
+    // A rolagem volta ao topo ANTES da lista encolher.
+    //
+    // O motivo direto é de leitura: o diálogo abre rolado até o ícone atual,
+    // e um resultado de dois ícones não deve aparecer no meio da lista.
+    //
+    // Havia uma segunda razão, essa não confirmada: digitar nesta busca
+    // travou o aparelho uma vez (ANR de 12s, CPU em 100%, sem exceção no
+    // log), e um deslocamento além do fim da lista nova era a suspeita. Não
+    // consegui reproduzir o travamento em teste, então isto não está provado
+    // — se ele voltar, o problema é outro e começa a investigação de novo.
+    if (_rolagem.hasClients) _rolagem.jumpTo(0);
+    setState(() => _secoes = buscarIcones(termo));
+  }
 
   @override
   Widget build(BuildContext context) {
