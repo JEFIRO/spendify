@@ -1015,7 +1015,25 @@ class HomeController extends GetxController {
   ///
   /// Nunca lança: um aviso que não pôde ser agendado não pode impedir a home
   /// de abrir.
+  /// Quando os avisos foram reagendados pela última vez.
+  ///
+  /// `onInit` chama `fetchTotalBalanceData`, e `getTransactions` chama de
+  /// novo — então toda abertura reagendava tudo duas vezes. Não duplicava
+  /// aviso nenhum, porque o id vem do evento e substitui, mas eram duas
+  /// idas ao banco e dois agendamentos à toa no aparelho fraco.
+  ///
+  /// O guard fica aqui e não no fluxo do saldo: reordenar aquele caminho
+  /// mexeria em quem lê `totalBalance`, e isso é bem maior que o problema.
+  DateTime? _ultimoAgendamento;
+
   Future<void> _agendarAvisosDoPrd() async {
+    final agora = DateTime.now();
+    final ultimo = _ultimoAgendamento;
+    if (ultimo != null && agora.difference(ultimo) < const Duration(minutes: 5)) {
+      return;
+    }
+    _ultimoAgendamento = agora;
+
     try {
       final repo = FinanceRepository();
       final uid = supabaseC.auth.currentUser?.id;

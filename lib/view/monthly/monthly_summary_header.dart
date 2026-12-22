@@ -69,9 +69,32 @@ class MonthlySummaryBody extends StatelessWidget {
 
   /// Altura natural do corpo. A app bar precisa dela para saber de quanto ate
   /// quanto encolher, e nenhum widget sabe a propria altura antes de medir.
-  /// Medida no aparelho: um valor menor que o real faz o corpo estourar os
-  /// 22 pixels do rodape do grafico assim que a app bar abre.
-  static const double altura = 238;
+  ///
+  /// Era 238 e o conteudo pede 242: no Galaxy A11 (450 px logicos de largura)
+  /// isso dava a faixa "BOTTOM OVERFLOWED BY 4.0 PIXELS" sobre o grafico, em
+  /// toda abertura do app. Medido com getMaxIntrinsicHeight no proprio
+  /// aparelho, nao estimado.
+  ///
+  /// Um numero fixo aqui sempre vai depender do aparelho e da escala de fonte
+  /// do sistema. Por isso o corpo tambem deixou de ser espremido contra este
+  /// valor (ver _CabecalhoQueEncolhe): se um dia o conteudo pedir mais, ele e
+  /// cortado em silencio em vez de pintar a faixa listrada, e o aviso abaixo
+  /// aparece no log de debug para quem estiver olhando.
+  static const double altura = 242;
+
+  /// Avisa, so em debug, quando a constante acima ficar defasada.
+  ///
+  /// Isto existe porque a faixa amarela so aparecia para quem rodasse o app
+  /// no aparelho certo: no emulador largo, passava.
+  static void conferirAltura(double natural) {
+    assert(() {
+      if ((natural - altura).abs() > 0.5) {
+        debugPrint('MonthlySummaryBody.altura = $altura, mas o conteudo pede '
+            '$natural. Ajuste a constante.');
+      }
+      return true;
+    }());
+  }
 
   const MonthlySummaryBody({
     super.key,
@@ -83,7 +106,8 @@ class MonthlySummaryBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pal = MonthlyPalette.of(context);
-    return Column(
+    return _MedeUmaVez(
+      child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         const SizedBox(height: 4),
@@ -93,8 +117,32 @@ class MonthlySummaryBody extends StatelessWidget {
         const SizedBox(height: 12),
         Container(height: 1, color: pal.divisor),
       ],
-    );
+    ));
   }
+}
+
+/// Mede o corpo uma vez, depois do primeiro frame, so para conferir a
+/// constante. Nao muda layout nenhum.
+class _MedeUmaVez extends StatefulWidget {
+  final Widget child;
+  const _MedeUmaVez({required this.child});
+  @override
+  State<_MedeUmaVez> createState() => _MedeUmaVezState();
+}
+
+class _MedeUmaVezState extends State<_MedeUmaVez> {
+  final _k = GlobalKey();
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final b = _k.currentContext?.findRenderObject() as RenderBox?;
+      if (b == null) return;
+      MonthlySummaryBody.conferirAltura(b.getMaxIntrinsicHeight(b.size.width));
+    });
+  }
+  @override
+  Widget build(BuildContext context) => KeyedSubtree(key: _k, child: widget.child);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

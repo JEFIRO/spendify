@@ -7,6 +7,7 @@ import 'package:showcaseview/showcaseview.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/config/app_theme.dart';
 import 'package:spendify/controller/home_controller/home_controller.dart';
+import 'package:spendify/controller/finance/accounts_month_controller.dart';
 import 'package:spendify/controller/monthly/selected_month_controller.dart';
 import 'package:spendify/view/monthly/monthly_summary_header.dart';
 import 'package:spendify/view/monthly/monthly_tokens.dart';
@@ -17,6 +18,7 @@ import 'package:spendify/controller/wallet_controller/wallet_controller.dart';
 import 'package:spendify/controller/walkthrough_controller.dart';
 import 'package:spendify/model/monthly/month_totals.dart';
 import 'package:spendify/model/wallet/entry_form.dart';
+import 'package:spendify/view/accounts/accounts_screen.dart';
 import 'package:spendify/view/wallet/entry_list_screen.dart';
 import 'package:spendify/view/wallet/new_entry_screen.dart';
 import 'package:spendify/model/savings_goal_model.dart';
@@ -27,6 +29,12 @@ import 'package:spendify/config/formatters.dart';
 import 'package:spendify/config/feature_flags.dart';
 import 'package:spendify/widgets/app_shell_keys.dart';
 import 'package:spendify/widgets/estica_no_overscroll.dart';
+import 'package:spendify/controller/home_controller/resumo_cards_controller.dart';
+import 'package:spendify/view/home/components/accounts_card.dart';
+import 'package:spendify/view/home/components/back_to_top_button.dart';
+import 'package:spendify/view/home/components/category_expenses_card.dart';
+import 'package:spendify/view/home/components/latest_expenses_card.dart';
+import 'package:spendify/view/home/components/savings_card.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -38,6 +46,11 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   late final HomeController ctrl;
   late final SelectedMonthController mes;
+  late final ResumoCardsController cards;
+
+  /// Âncora do primeiro sliver. O botão "voltar ao topo" rola até ela — a home
+  /// não tem ScrollController, pelo motivo explicado em `_deslocamento`.
+  final GlobalKey _topo = GlobalKey();
 
   /// Uma chave por transação, para o toque num ponto do gráfico rolar até a
   /// linha correspondente da lista.
@@ -65,6 +78,9 @@ class _HomeScreenState extends State<HomeScreen> {
     mes = Get.isRegistered<SelectedMonthController>()
         ? Get.find<SelectedMonthController>()
         : Get.put(SelectedMonthController(), permanent: true);
+    // Preferências dos cards do Resumo (quais estão visíveis, quais estão
+    // recolhidos) e as categorias de onde a rosca tira cor e ícone.
+    cards = ResumoCardsController.instancia;
   }
 
   @override
@@ -145,6 +161,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     physics: const ClampingScrollPhysics(),
                     slivers: [
                       SliverToBoxAdapter(
+                        key: _topo,
                         child: SizedBox(height: alturaDoCabecalho),
                       ),
 
@@ -157,6 +174,43 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: _BudgetAlertsBanner(isDark: isDark)),
                       SliverToBoxAdapter(
                           child: _UrgentGoalsBanner(isDark: isDark)),
+
+                      // ── Os quatro cards do mês selecionado ─────────────
+                      // Na ordem combinada, e todos lendo o MESMO mês do
+                      // cabeçalho: nenhum recebe mês por parâmetro, de modo
+                      // que não há como um deles mostrar outro.
+                      //
+                      // Cada um é um sliver próprio, e não um Column dentro de
+                      // um: assim o Flutter reconstrói só o card cujo Obx
+                      // mudou, em vez dos quatro juntos.
+                      SliverToBoxAdapter(
+                        child: Obx(
+                          () => CardDeContas(
+                            valoresVisiveis: ctrl.isAmountVisible.value,
+                          ),
+                        ),
+                      ),
+                      SliverToBoxAdapter(
+                        child: Obx(
+                          () => CardDeEconomiaMensal(
+                            valoresVisiveis: ctrl.isAmountVisible.value,
+                          ),
+                        ),
+                      ),
+                      SliverToBoxAdapter(
+                        child: Obx(
+                          () => CardDeUltimasDespesas(
+                            valoresVisiveis: ctrl.isAmountVisible.value,
+                          ),
+                        ),
+                      ),
+                      SliverToBoxAdapter(
+                        child: Obx(
+                          () => CardDeDespesasPorCategoria(
+                            valoresVisiveis: ctrl.isAmountVisible.value,
+                          ),
+                        ),
+                      ),
 
                       // De volta ao mês selecionado: os lançamentos
                       Obx(() {
@@ -178,10 +232,14 @@ class _HomeScreenState extends State<HomeScreen> {
                         );
                       }),
 
-                      // Folga para o botão flutuante nunca cobrir o último card.
+                      // Folga para o FAB "+" e para o botão de voltar ao topo
+                      // nunca cobrirem o último card.
                       SliverToBoxAdapter(
                         child: SizedBox(
-                          height: 80 + MediaQuery.of(context).padding.bottom,
+                          height: 80 +
+                              BotaoVoltarAoTopo.tamanho +
+                              12 +
+                              MediaQuery.of(context).padding.bottom,
                         ),
                       ),
                     ],
@@ -205,6 +263,16 @@ class _HomeScreenState extends State<HomeScreen> {
               onTocarPonto: _irAte,
               valoresVisiveis: ctrl.isAmountVisible,
             ),
+          ),
+
+          // ── Voltar ao topo ───────────────────────────────────────────────
+          // Acima do FAB "+", nunca sobre ele: 16 da borda + 56 do FAB + 12 de
+          // respiro, mais o recuo do sistema.
+          BotaoVoltarAoTopo(
+            deslocamento: _deslocamento,
+            chaveDoTopo: _topo,
+            recuoDeBaixo:
+                16 + 56 + 12 + MediaQuery.of(context).padding.bottom,
           ),
         ],
       ),
@@ -300,7 +368,13 @@ class _CabecalhoFixo extends StatelessWidget {
                   child: OverflowBox(
                     alignment: Alignment.topCenter,
                     minHeight: 0,
-                    maxHeight: corpo,
+                    // Sem teto: o corpo assume a altura que pedir e o
+                    // ClipRect acima corta o que nao couber. Com teto, um
+                    // conteudo 4 px mais alto que a constante virava a faixa
+                    // listrada de overflow em cima do grafico — era assim no
+                    // Galaxy A11. Cortar em silencio e feio; pintar a faixa
+                    // amarela na home do cliente e pior.
+                    maxHeight: double.infinity,
                     child: Opacity(
                       // Some mais depressa do que encolhe, para não ficar uma
                       // faixa de gráfico cortada pendurada na barra.
@@ -390,11 +464,26 @@ class _MonthSummary extends StatelessWidget {
       // Tudo vem do mês do cabeçalho, nunca de DateTime.now(): trocar o mês lá
       // em cima recalcula estes cinco cards. O cálculo mora numa função pura,
       // testada em test/month_totals_test.dart.
+      //
+      // O card "Contas" sai de `computeAccountMonth`, a mesma função das telas
+      // de conta — é o que faz o número daqui bater com o de lá. Só as contas
+      // com "Exibir na tela de Resumo" entram.
+      final contas = AccountsMonthController.instancia;
+      contas.geracao.value; // o Obx precisa reagir à carga das contas
+      final resumoDasContas = contas.totaisDoResumo;
+
+      // Sem nenhuma conta cadastrada não há o que somar: aí vale o saldo
+      // consolidado do ledger, que é o que a home mostrava antes de existir
+      // conta nenhuma.
+      final semContas = resumoDasContas.registros == 0;
+
       final t = computeTotals(
         mes.transacoes,
         mes.mesSelecionado.value,
-        saldoDasContas: mes.saldoFinal.value,
-        saldoPrevistoDasContas: mes.previsto.value,
+        saldoDasContas:
+            semContas ? mes.saldoFinal.value : resumoDasContas.saldoAtual,
+        saldoPrevistoDasContas:
+            semContas ? mes.previsto.value : resumoDasContas.saldoPrevisto,
       );
 
       final visivel = ctrl.isAmountVisible.value;
@@ -431,7 +520,13 @@ class _MonthSummary extends StatelessWidget {
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  onSelected: (_) => ctrl.toggleVisibility(),
+                  onSelected: (valor) {
+                    if (valor == 'cards') {
+                      ResumoCardsController.instancia.mostrarTodos();
+                    } else {
+                      ctrl.toggleVisibility();
+                    }
+                  },
                   itemBuilder: (_) => [
                     PopupMenuItem(
                       value: 'visibilidade',
@@ -452,6 +547,27 @@ class _MonthSummary extends StatelessWidget {
                         ],
                       ),
                     ),
+                    // Só aparece quando há o que trazer de volta. Sem esta
+                    // opção, "Ocultar card" seria um caminho sem volta.
+                    if (ResumoCardsController.instancia.temCardOculto)
+                      PopupMenuItem(
+                        value: 'cards',
+                        child: Row(
+                          children: [
+                            Icon(
+                              PhosphorIconsLight.squaresFour,
+                              size: 18,
+                              color: textPrimary,
+                            ),
+                            const SizedBox(width: 10),
+                            Text(
+                              'Mostrar cards ocultos',
+                              style:
+                                  TextStyle(color: textPrimary, fontSize: 14),
+                            ),
+                          ],
+                        ),
+                      ),
                   ],
                 ),
               ],
@@ -478,6 +594,7 @@ class _MonthSummary extends StatelessWidget {
                           fundo: card,
                           textoPrimario: textPrimary,
                           textoApagado: textMuted,
+                          aoTocar: () => Get.to(() => const ContasScreen()),
                         ),
                       ),
                       const SizedBox(width: _vaoCard),
