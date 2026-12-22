@@ -53,6 +53,13 @@ class TransactionModel {
   final DateTime? dueDate;
   final DateTime? settledDate;
 
+  /// Liga as linhas que nasceram de uma mesma divisão por categorias.
+  ///
+  /// Uma despesa dividida vira várias linhas — uma por categoria — porque é
+  /// assim que o total do mês, o gráfico e o saldo continuam somando sem
+  /// aprender nada novo. Isto é o que diz que elas são a mesma compra.
+  final String? splitGroup;
+
   /// Ajustes por linha (0022_settlement.sql). Os quatro "considerar" nascem
   /// ligados: o normal é a movimentação contar em tudo.
   final bool isRefund;
@@ -97,6 +104,7 @@ class TransactionModel {
     this.tags = const [],
     this.dueDate,
     this.settledDate,
+    this.splitGroup,
     this.isRefund = false,
     this.autoSettle = false,
     this.countInStats = true,
@@ -155,6 +163,7 @@ class TransactionModel {
       tags: (json['tags'] as List?)?.cast<String>() ?? const [],
       dueDate: _data(json['due_date']),
       settledDate: _data(json['settled_date']),
+      splitGroup: json['split_group'] as String?,
       isRefund: json['is_refund'] as bool? ?? false,
       autoSettle: json['auto_settle'] as bool? ?? false,
       countInStats: json['count_in_stats'] as bool? ?? true,
@@ -201,6 +210,7 @@ class TransactionModel {
     if (tags.isNotEmpty) m['tags'] = tags;
     put('due_date', _texto(dueDate));
     put('settled_date', _texto(settledDate));
+    put('split_group', splitGroup);
     // Os booleanos só viajam quando fogem do padrão: o banco já tem default.
     if (isRefund) m['is_refund'] = true;
     if (autoSettle) m['auto_settle'] = true;
@@ -261,6 +271,7 @@ class TransactionModel {
         tags: tags,
         dueDate: dueDate,
         settledDate: settledDate,
+        splitGroup: splitGroup,
         isRefund: isRefund,
         autoSettle: autoSettle,
         countInStats: countInStats,

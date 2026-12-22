@@ -16,7 +16,15 @@ import 'package:spendify/main.dart';
 import 'package:spendify/model/finance_models.dart';
 import 'package:spendify/model/transaction_model.dart';
 import 'package:spendify/data/repositories/finance_repository.dart';
+import 'package:spendify/model/finance/category.dart';
+import 'package:uuid/uuid.dart';
+
+import 'package:spendify/config/formatters.dart';
 import 'package:spendify/model/wallet/entry_form.dart';
+import 'package:spendify/model/wallet/split.dart';
+import 'package:spendify/view/shared/category_menu.dart';
+import 'package:spendify/view/shared/category_picker_field.dart';
+import 'package:spendify/view/shared/new_category_sheet.dart';
 import 'package:spendify/model/wallet/series_edit.dart';
 import 'package:spendify/view/wallet/entry_menu.dart';
 import 'package:spendify/view/wallet/new_entry_sheets.dart';
@@ -202,30 +210,57 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
       // a mesma distância vale para cada ocorrência da recorrência.
       final adianto = f.vencimento.value.difference(base).inDays;
 
+      // Com a divisão ligada, cada parte vira uma linha. É o que mantém o
+      // total do mês, o gráfico e o saldo somando do jeito de sempre; só o
+      // `split_group` lembra que elas são a mesma compra.
+      final pedacos = f.multicategoria.value
+          ? [
+              for (final p in f.partes)
+                (p.categoria.nome, p.subcategoria, p.valor)
+            ]
+          : [
+              (
+                f.categoria.value?.nome ?? 'Outros',
+                f.subcategoria.value,
+                valor,
+              )
+            ];
+
       for (var i = 0; i < total; i++) {
-        await _repo.add(TransactionModel(
-          userId: userId,
-          amount: valor,
-          description: descricao,
-          type: widget.tipo.valorNoBanco,
-          category: f.categoria.value?.nome ?? 'Outros',
-          date: rep.proxima(base, i),
-          accountId: f.contaId.value,
-          // Só a primeira ocorrência nasce efetivada: as seguintes ainda não
-          // aconteceram, e entrar como realizadas inflaria o saldo.
-          confirmationStatus:
-              f.efetivada.value && i == 0 ? 'confirmed' : 'pending',
-          source: 'manual',
-          installmentNumber: rep.ehParcelada ? i + 1 : null,
-          installmentsTotal: rep.ehParcelada ? total : null,
-          subcategory: f.subcategoria.value,
-          notes: observacoes.isEmpty ? null : observacoes,
-          tags: marcadores,
-          dueDate: rep.proxima(base, i).add(Duration(days: adianto)),
-          // Só a ocorrência que nasce efetivada tem data de efetivação; as
-          // outras recebem a sua quando forem confirmadas.
-          settledDate: f.efetivada.value && i == 0 ? f.efetivacao.value : null,
-        ));
+        // Um grupo por ocorrência: a divisão de janeiro não é a de fevereiro.
+        final grupo = pedacos.length > 1 ? const Uuid().v4() : null;
+
+        for (final (categoria, subcategoria, quanto) in pedacos) {
+          await _repo.add(TransactionModel(
+            userId: userId,
+            // Em parcelada, o valor digitado é o total; a divisão já veio em
+            // cima dele, então cada parte se divide pelas parcelas junto.
+            amount: f.multicategoria.value && rep.ehParcelada && total > 1
+                ? quanto / total
+                : quanto,
+            description: descricao,
+            type: widget.tipo.valorNoBanco,
+            category: categoria,
+            date: rep.proxima(base, i),
+            accountId: f.contaId.value,
+            // Só a primeira ocorrência nasce efetivada: as seguintes ainda
+            // não aconteceram, e entrar como realizadas inflaria o saldo.
+            confirmationStatus:
+                f.efetivada.value && i == 0 ? 'confirmed' : 'pending',
+            source: 'manual',
+            installmentNumber: rep.ehParcelada ? i + 1 : null,
+            installmentsTotal: rep.ehParcelada ? total : null,
+            subcategory: subcategoria,
+            notes: observacoes.isEmpty ? null : observacoes,
+            tags: marcadores,
+            dueDate: rep.proxima(base, i).add(Duration(days: adianto)),
+            // Só a ocorrência que nasce efetivada tem data de efetivação; as
+            // outras recebem a sua quando forem confirmadas.
+            settledDate:
+                f.efetivada.value && i == 0 ? f.efetivacao.value : null,
+            splitGroup: grupo,
+          ));
+        }
       }
 
       await _lembrarConta(f.contaId.value!);
@@ -405,13 +440,25 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
                   _linhaDeVezes(destaque),
                   const _Divisor(),
                 ],
+                _linhaMulticategorias(destaque),
+                const _Divisor(),
                 _linhaVencimento(),
                 const _Divisor(),
                 _linhaEfetivada(destaque),
                 const _Divisor(),
-                _linhaCategoria(destaque),
-                const _Divisor(),
-                _linhaSubcategoria(destaque),
+                // Com a divisão ligada, categoria e subcategoria dão lugar
+                // à lista: uma despesa dividida não tem uma categoria só, e
+                // mostrar as duas coisas ao mesmo tempo faria o cliente
+                // preencher um campo que não vale mais.
+                Obx(() => f.multicategoria.value
+                    ? _blocoDaDivisao(destaque)
+                    : Column(
+                        children: [
+                          _linhaCategoria(destaque),
+                          const _Divisor(),
+                          _linhaSubcategoria(destaque),
+                        ],
+                      )),
                 const _Divisor(),
                 _linhaConta(destaque),
                 const _Divisor(),
@@ -530,8 +577,8 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
     }
     f.definirValor(ultima.valor.abs());
     f.descricao.text = ultima.descricao;
-    final cat = f.categoriasDisponiveis
-        .firstWhereOrNull((c) => c.nome == ultima.categoria);
+    final cat =
+        f.categorias.firstWhereOrNull((c) => c.nome == ultima.categoria);
     if (cat != null) f.escolherCategoria(cat);
     setState(() {});
   }
@@ -729,36 +776,91 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
         ));
   }
 
-  Widget _linhaCategoria(Color destaque) {
+  /// A linha de Categoria.
+  ///
+  /// A seta abre o menu com as que existem; o "+" cria uma nova. São dois
+  /// alvos de toque separados porque são duas ações diferentes, e um toque
+  /// perto da borda não pode disparar a outra.
+  /// A chave que liga a divisão por categorias.
+  ///
+  /// Fica junto da repetição, antes das datas, porque é uma decisão sobre o
+  /// que este lançamento é — e não sobre quando ele acontece.
+  Widget _linhaMulticategorias(Color destaque) {
+    return Obx(() => _Linha(
+          icone: PhosphorIconsLight.shapes,
+          rotuloSemantico: 'Multicategorias',
+          aoTocar: () => f.alternarDivisao(!f.multicategoria.value),
+          conteudo: Row(
+            children: [
+              const Expanded(
+                child: Text('Multicategorias',
+                    style: TextStyle(color: Colors.white, fontSize: 17)),
+              ),
+              Switch(
+                value: f.multicategoria.value,
+                onChanged: f.alternarDivisao,
+                activeTrackColor: destaque,
+                activeThumbColor: const Color(0xFF0A0A0A),
+              ),
+            ],
+          ),
+        ));
+  }
+
+  /// A lista de partes, com o quanto ainda falta.
+  ///
+  /// O "restante" fica visível o tempo todo, e não só quando dá erro: quem
+  /// está dividindo R$ 312,47 precisa saber a cada linha quanto sobrou, ou
+  /// vai somar de cabeça e errar.
+  Widget _blocoDaDivisao(Color destaque) {
     return Obx(() {
-      final c = f.categoria.value;
-      return _LinhaRotulada(
-        rotulo: 'Categoria',
-        valor: c?.nome ?? 'Escolher',
-        erro: f.errosVisiveis.contains('categoria'),
-        inicio: c == null ? null : DiscoDeCategoria(cor: c.cor, icone: c.icone),
-        aoTocar: () => escolherCategoria(context, f),
-        fim: Row(
-          mainAxisSize: MainAxisSize.min,
+      final falta = restante(f.centavos.value, f.partes);
+      final fechada = falta == 0 && f.partes.isNotEmpty;
+
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Icon(Icons.keyboard_arrow_down, color: _iconeCinza, size: 24),
-            IconButton(
-              tooltip: 'Criar categoria',
-              onPressed: () async {
-                final nome = await criarCategoria(
-                  context,
-                  titulo: 'Nova categoria',
-                  destaque: destaque,
-                );
-                if (nome != null) {
-                  f.escolherCategoria(CategoriaDeLancamento(
-                    nome,
-                    PhosphorIconsLight.tag,
-                    destaque,
-                  ));
-                }
-              },
-              icon: const Icon(Icons.add, color: _iconeCinza, size: 22),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text('Divisão por categorias',
+                        style: TextStyle(color: Colors.white, fontSize: 15)),
+                  ),
+                  Text(
+                    fechada
+                        ? 'Fechou'
+                        : falta > 0
+                            ? 'Restante: ${Fmt.money(falta / 100)}'
+                            : 'Passou: ${Fmt.money(-falta / 100)}',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: fechada ? destaque : const Color(0xFFE57373),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            for (var i = 0; i < f.partes.length; i++)
+              _ItemDaDivisao(
+                parte: f.partes[i],
+                destaque: destaque,
+                aoTrocarCategoria: () => _trocarCategoriaDaParte(i),
+                aoTrocarValor: () => _trocarValorDaParte(i, destaque),
+                aoFechar: falta == 0 ? null : () => _fecharNaParte(i),
+                aoRemover: f.partes.length > 1 ? () => _removerParte(i) : null,
+              ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => _adicionarParte(destaque),
+                icon: Icon(Icons.add, size: 20, color: destaque),
+                label: Text('Adicionar categoria',
+                    style: TextStyle(color: destaque, fontSize: 15)),
+              ),
             ),
           ],
         ),
@@ -766,35 +868,154 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
     });
   }
 
+  Future<void> _adicionarParte(Color destaque) async {
+    if (f.categorias.isEmpty) return;
+    final escolha = await abrirMenuDeCategorias(
+      context,
+      categorias: f.categorias,
+    );
+    if (escolha == null) return;
+    f.partes.add(ParteDaDivisao(
+      categoria: escolha,
+      subcategoria: _subPadrao(escolha),
+      // Nasce com o que falta: é quase sempre o que o cliente ia digitar, e
+      // quando não é, ele corrige um número em vez de somar dois.
+      centavos: restante(f.centavos.value, f.partes).clamp(0, 999999999),
+    ));
+  }
+
+  /// A subcategoria com que uma categoria entra numa parte da divisão.
+  /// Mesma regra do formulário: "Outros" na frente.
+  String _subPadrao(Categoria c) {
+    for (final s in c.subcategorias) {
+      if (s.nome.toLowerCase().trim() == 'outros') return s.nome;
+    }
+    return c.subcategorias.isEmpty ? 'Outros' : c.subcategorias.first.nome;
+  }
+
+  Future<void> _trocarCategoriaDaParte(int i) async {
+    final escolha = await abrirMenuDeCategorias(
+      context,
+      categorias: f.categorias,
+      selecionadaId: f.partes[i].categoria.id,
+    );
+    if (escolha == null) return;
+    f.partes[i] = f.partes[i].copyWith(
+      categoria: escolha,
+      subcategoria: _subPadrao(escolha),
+    );
+  }
+
+  Future<void> _trocarValorDaParte(int i, Color destaque) async {
+    final novo = await abrirCalculadora(
+      context,
+      inicial: f.partes[i].valor,
+      destaque: destaque,
+    );
+    if (novo == null) return;
+    f.partes[i] = f.partes[i].copyWith(centavos: (novo * 100).round().abs());
+  }
+
+  void _fecharNaParte(int i) =>
+      f.partes.assignAll(fecharNaParte(f.centavos.value, f.partes, i));
+
+  void _removerParte(int i) => f.partes.removeAt(i);
+
+  Widget _linhaCategoria(Color destaque) {
+    return Obx(() {
+      final c = f.categoria.value;
+      return Builder(
+        builder: (ctx) => CampoDeCategoria(
+          categoria: c,
+          aoAbrirMenu: () async {
+            final escolha = await abrirMenuDeCategorias(
+              ctx,
+              categorias: f.categorias,
+              selecionadaId: c?.id,
+            );
+            if (escolha != null) f.escolherCategoria(escolha);
+          },
+          aoCriar: () => _criarCategoria(destaque),
+        ),
+      );
+    });
+  }
+
+  Future<void> _criarCategoria(Color destaque) async {
+    final rascunho = await criarCategoria(
+      context,
+      tipo: widget.tipo.ehReceita
+          ? TipoDeCategoria.receita
+          : TipoDeCategoria.despesa,
+      destaque: destaque,
+      jaUsados: f.categorias.map((c) => c.nome),
+    );
+    if (rascunho == null || !mounted) return;
+    try {
+      await f.adicionarCategoria(Categoria(
+        nome: rascunho.nome,
+        corValor: rascunho.cor.toARGB32(),
+        iconeNome: rascunho.iconeNome,
+        tipo: widget.tipo.ehReceita
+            ? TipoDeCategoria.receita
+            : TipoDeCategoria.despesa,
+        mostrarNoResumo: rascunho.mostrarNoResumo,
+      ));
+    } catch (e) {
+      if (mounted) _avisar('Não deu para criar a categoria: $e');
+    }
+  }
+
   Widget _linhaSubcategoria(Color destaque) {
-    return Obx(() => _LinhaRotulada(
-          rotulo: 'Subcategoria',
-          valor: f.subcategoria.value,
-          inicio: const DiscoDeCategoria(
-            cor: Color(0xFFB39DDB),
-            icone: PhosphorIconsLight.shapes,
-          ),
-          aoTocar: () => escolherSubcategoria(context, f),
-          fim: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.keyboard_arrow_down,
-                  color: _iconeCinza, size: 24),
-              IconButton(
-                tooltip: 'Criar subcategoria',
-                onPressed: () async {
-                  final nome = await criarCategoria(
-                    context,
-                    titulo: 'Nova subcategoria',
-                    destaque: destaque,
-                  );
-                  if (nome != null) f.subcategoria.value = nome;
-                },
-                icon: const Icon(Icons.add, color: _iconeCinza, size: 22),
-              ),
-            ],
-          ),
-        ));
+    return Obx(() {
+      final mae = f.categoria.value;
+      return Builder(
+        builder: (ctx) => CampoDeSubcategoria(
+          mae: mae,
+          nome: f.subcategoria.value,
+          aoAbrirMenu: () async {
+            if (mae == null) return;
+            final escolha = await abrirMenuDeSubcategorias(
+              ctx,
+              categoria: mae,
+              selecionadaNome: f.subcategoria.value,
+            );
+            if (escolha != null) f.subcategoria.value = escolha.nome;
+          },
+          aoCriar: () => _criarSubcategoria(destaque),
+        ),
+      );
+    });
+  }
+
+  Future<void> _criarSubcategoria(Color destaque) async {
+    final mae = f.categoria.value;
+    if (mae == null || mae.id == null) return;
+    final rascunho = await criarSubcategoria(
+      context,
+      mae: mae,
+      candidatas: f.categorias.where((c) => c.id != null).toList(),
+      destaque: destaque,
+    );
+    if (rascunho == null || !mounted) return;
+    final destino = rascunho.mae ?? mae;
+    try {
+      await f.adicionarSubcategoria(Subcategoria(
+        categoriaId: destino.id!,
+        nome: rascunho.nome,
+        // Cor igual à da mãe é herança, não escolha: guardar nulo deixa a
+        // subcategoria acompanhar a mãe se ela mudar de cor depois.
+        corValor: rascunho.cor.toARGB32() == destino.cor.toARGB32()
+            ? null
+            : rascunho.cor.toARGB32(),
+        iconeNome: rascunho.iconeNome,
+      ));
+      // Criou dentro de outra categoria: a tela vai junto, senão a
+      // subcategoria escolhida não seria a de quem está no campo acima.
+      if (destino.id != mae.id) f.categoria.value = destino;
+    } catch (e) {
+      if (mounted) _avisar('Não deu para criar a subcategoria: $e');
+    }
   }
 
   Widget _linhaConta(Color destaque) {
@@ -1387,6 +1608,103 @@ class _Chip extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(color: cor, fontSize: 13),
+      ),
+    );
+  }
+}
+
+/// Uma parte da divisão: categoria, subcategoria e valor.
+///
+/// O valor fica à direita e abre a mesma calculadora do campo principal —
+/// quem divide uma nota costuma somar itens, e digitar "12+8,50" é o que ele
+/// faria no papel.
+class _ItemDaDivisao extends StatelessWidget {
+  final ParteDaDivisao parte;
+  final Color destaque;
+  final VoidCallback aoTrocarCategoria;
+  final VoidCallback aoTrocarValor;
+
+  /// Joga o que falta nesta parte. Nulo quando já fechou.
+  final VoidCallback? aoFechar;
+
+  /// Nulo na última parte: uma divisão sem nenhuma categoria não é divisão.
+  final VoidCallback? aoRemover;
+
+  const _ItemDaDivisao({
+    required this.parte,
+    required this.destaque,
+    required this.aoTrocarCategoria,
+    required this.aoTrocarValor,
+    this.aoFechar,
+    this.aoRemover,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: InkWell(
+              onTap: aoTrocarCategoria,
+              borderRadius: BorderRadius.circular(12),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: parte.categoria.cor,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Center(
+                        child: PhosphorIcon(parte.categoria.icone,
+                            size: 17, color: const Color(0xFF1A1A1A)),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(parte.categoria.nome,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  color: Colors.white, fontSize: 15)),
+                          Text(parte.subcategoria,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  color: _iconeCinza, fontSize: 12)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: aoTrocarValor,
+            child: Text(Fmt.money(parte.valor),
+                style: const TextStyle(color: Colors.white, fontSize: 15)),
+          ),
+          if (aoFechar != null)
+            IconButton(
+              onPressed: aoFechar,
+              tooltip: 'Jogar o restante aqui',
+              icon:
+                  Icon(Icons.vertical_align_bottom, size: 20, color: destaque),
+            ),
+          if (aoRemover != null)
+            IconButton(
+              onPressed: aoRemover,
+              tooltip: 'Tirar da divisão',
+              icon: const Icon(Icons.close, size: 20, color: _iconeCinza),
+            ),
+        ],
       ),
     );
   }

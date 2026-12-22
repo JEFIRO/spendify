@@ -11,9 +11,12 @@
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:spendify/config/app_color.dart';
+import 'package:spendify/data/repositories/categories_repository.dart';
+import 'package:spendify/model/finance/category.dart';
 import 'package:spendify/model/transaction_model.dart';
+import 'package:spendify/model/wallet/split.dart';
+import 'package:spendify/view/shared/icon_catalog.dart';
 
 enum TransactionType { income, expense }
 
@@ -108,47 +111,11 @@ DateTime _somaMeses(DateTime base, int meses) {
   return DateTime(ano, mes, base.day < ultimoDia ? base.day : ultimoDia);
 }
 
-/// Categoria com a cara dela: nome, ícone e cor.
-class CategoriaDeLancamento {
-  final String nome;
-  final PhosphorIconData icone;
-  final Color cor;
-  final List<String> subcategorias;
+// As categorias fixas que moravam aqui viraram tabela: lib/model/finance/
+// category.dart guarda o modelo, category_seed.dart a lista com que cada
+// cliente começa, e CategoriesRepository busca as dele. Enquanto eram
+// constantes, o "+" criava uma categoria que sumia ao fechar a tela.
 
-  const CategoriaDeLancamento(
-    this.nome,
-    this.icone,
-    this.cor, {
-    this.subcategorias = const ['Outros'],
-  });
-}
-
-/// As categorias de receita não existiam no app — ele só tinha as de despesa.
-/// Estas ficam aqui até virarem tabela; a de despesa continua vindo de
-/// `categoryList`, para as duas telas não divergirem.
-const List<CategoriaDeLancamento> categoriasDeReceita = [
-  CategoriaDeLancamento('Salário', PhosphorIconsLight.wallet, Color(0xFF81C995),
-      subcategorias: ['Mensal', '13º', 'Férias', 'Adiantamento', 'Outros']),
-  CategoriaDeLancamento(
-      'Pagamentos', PhosphorIconsLight.handCoins, Color(0xFF4DB6AC),
-      subcategorias: ['Cliente', 'Freelance', 'Comissão', 'Outros']),
-  CategoriaDeLancamento(
-      'Investimentos', PhosphorIconsLight.trendUp, Color(0xFF64B5F6),
-      subcategorias: ['Rendimento', 'Dividendos', 'Resgate', 'Outros']),
-  CategoriaDeLancamento('Aluguéis', PhosphorIconsLight.house, Color(0xFFBA9BE8),
-      subcategorias: ['Imóvel', 'Equipamento', 'Outros']),
-  CategoriaDeLancamento(
-      'Reembolsos', PhosphorIconsLight.arrowUDownLeft, Color(0xFFFFB74D),
-      subcategorias: ['Despesa adiantada', 'Estorno', 'Outros']),
-  CategoriaDeLancamento('Presentes', PhosphorIconsLight.gift, Color(0xFFF06292),
-      subcategorias: ['Outros']),
-  CategoriaDeLancamento('Vendas', PhosphorIconsLight.tag, Color(0xFF9FA8DA),
-      subcategorias: ['Produto', 'Usado', 'Outros']),
-  CategoriaDeLancamento(
-      'Outros', PhosphorIconsLight.dotsThree, Color(0xFF90A4AE)),
-];
-
-/// Estado do formulário. GetX, como o resto do app.
 class EntryFormController extends GetxController {
   EntryFormController(this.tipo);
 
@@ -169,8 +136,21 @@ class EntryFormController extends GetxController {
   final efetivacao = Rx<DateTime>(_hoje());
   final lancamento = Rx<DateTime>(DateTime.now());
 
-  final categoria = Rxn<CategoriaDeLancamento>();
+  final categoria = Rxn<Categoria>();
   final subcategoria = 'Outros'.obs;
+
+  /// As categorias do cliente, deste tipo, vindas do banco.
+  ///
+  /// Começa vazia e enche sozinha: a tela abre na hora e as categorias
+  /// chegam logo depois, em vez de o cliente esperar o servidor para ver o
+  /// campo de descrição.
+  final categorias = <Categoria>[].obs;
+  final carregandoCategorias = true.obs;
+
+  /// Divisão do lançamento em várias categorias. Desligada, vale a dupla
+  /// categoria/subcategoria de sempre.
+  final multicategoria = false.obs;
+  final partes = <ParteDaDivisao>[].obs;
   final contaId = Rxn<String>();
   final tags = <String>[].obs;
 
@@ -207,7 +187,41 @@ class EntryFormController extends GetxController {
   DateTime get dataDoMes =>
       efetivada.value ? efetivacao.value : vencimento.value;
 
-  bool get podeSalvar => centavos.value > 0;
+  bool get podeSalvar => centavos.value > 0 && problemaNaDivisao == null;
+
+  /// Por que a divisão por categorias ainda não fecha — nulo quando fecha,
+  /// e nulo também quando a divisão está desligada.
+  ///
+  /// Enquanto houver sobra ou excesso, salvar fica bloqueado: um lançamento
+  /// que custa 300 e só explica 250 esconde cinquenta reais do relatório
+  /// por categoria.
+  String? get problemaNaDivisao =>
+      multicategoria.value ? oQueFaltaNaDivisao(centavos.value, partes) : null;
+
+  /// Liga e desliga a divisão.
+  ///
+  /// Ao ligar, a primeira parte já nasce com a categoria que estava na tela
+  /// e com o valor inteiro: o estado de partida é o lançamento de sempre,
+  /// e dividir é tirar dali. Ao desligar, a categoria volta a ser a da
+  /// primeira parte — a que o cliente tinha antes de ligar.
+  void alternarDivisao(bool ligada) {
+    multicategoria.value = ligada;
+    if (ligada) {
+      if (partes.isEmpty && categoria.value != null) {
+        partes.add(ParteDaDivisao(
+          categoria: categoria.value!,
+          subcategoria: subcategoria.value,
+          centavos: centavos.value,
+        ));
+      }
+      return;
+    }
+    final volta = aoDesligarDivisao(partes);
+    if (volta != null) {
+      categoria.value = volta.categoria;
+      subcategoria.value = volta.subcategoria;
+    }
+  }
 
   /// Mexeu em alguma coisa? Decide se o X pede confirmação.
   bool get temAlteracoes => ehEdicao
@@ -220,86 +234,79 @@ class EntryFormController extends GetxController {
           // A categoria já nasce escolhida; só conta como alteração quando o
           // usuário troca. Sem isso, fechar a tela recém-aberta, sem ter tocado
           // em nada, pedia confirmação para descartar.
-          categoria.value != categoriasDisponiveis.first ||
+          categoria.value?.id != _primeira?.id ||
           subcategoria.value != 'Outros' ||
           vencimento.value != _hoje();
 
-  List<CategoriaDeLancamento> get categoriasDisponiveis =>
-      tipo.ehReceita ? categoriasDeReceita : _categoriasDeDespesa;
+  /// A primeira da lista — "Outros", pela ordem da semente. É com ela que o
+  /// formulário nasce, e é contra ela que "tem alterações?" compara.
+  Categoria? get _primeira => categorias.isEmpty ? null : categorias.first;
 
-  static final List<CategoriaDeLancamento> _categoriasDeDespesa = [
-    for (final c in _despesaBase)
-      CategoriaDeLancamento(c.$1, c.$2, AppColor.categoryColor(c.$1),
-          subcategorias: c.$3),
-  ];
+  final _categorias = CategoriesRepository();
 
-  /// Espelha `categoryList` de utils.dart, com as subcategorias que a tela
-  /// precisa. Quando as categorias virarem tabela, as duas somem juntas.
-  static const List<(String, PhosphorIconData, List<String>)> _despesaBase = [
-    (
-      'Alimentação',
-      PhosphorIconsLight.forkKnife,
-      ['Restaurante', 'Delivery', 'Lanche', 'Outros']
-    ),
-    (
-      'Mercado',
-      PhosphorIconsLight.shoppingCart,
-      ['Supermercado', 'Feira', 'Açougue', 'Outros']
-    ),
-    (
-      'Transporte',
-      PhosphorIconsLight.bus,
-      ['Aplicativo', 'Ônibus', 'Combustível', 'Outros']
-    ),
-    (
-      'Carro',
-      PhosphorIconsLight.car,
-      ['Combustível', 'Manutenção', 'Seguro', 'IPVA', 'Outros']
-    ),
-    (
-      'Compras',
-      PhosphorIconsLight.bag,
-      ['Roupas', 'Casa', 'Eletrônicos', 'Outros']
-    ),
-    (
-      'Contas',
-      PhosphorIconsLight.lightning,
-      ['Luz', 'Água', 'Internet', 'Telefone', 'Aluguel', 'Outros']
-    ),
-    (
-      'Saúde',
-      PhosphorIconsLight.pill,
-      ['Farmácia', 'Consulta', 'Plano', 'Exames', 'Outros']
-    ),
-    (
-      'Lazer',
-      PhosphorIconsLight.filmSlate,
-      ['Cinema', 'Bar', 'Streaming', 'Outros']
-    ),
-    (
-      'Viagem',
-      PhosphorIconsLight.airplane,
-      ['Passagem', 'Hospedagem', 'Passeio', 'Outros']
-    ),
-    ('Investimentos', PhosphorIconsLight.trendUp, ['Aporte', 'Outros']),
-    (
-      'Educação',
-      PhosphorIconsLight.graduationCap,
-      ['Curso', 'Material', 'Mensalidade', 'Outros']
-    ),
-    (
-      'Assinaturas',
-      PhosphorIconsLight.receipt,
-      ['Streaming', 'Software', 'Outros']
-    ),
-    ('Presentes', PhosphorIconsLight.gift, ['Outros']),
-    ('Outros', PhosphorIconsLight.tag, ['Outros']),
-  ];
+  /// Busca as categorias do cliente. Na primeira vez de cada tipo, o
+  /// repositório semeia a lista que o app já mostrava.
+  Future<void> carregarCategorias() async {
+    carregandoCategorias.value = true;
+    try {
+      final lista = await _categorias.doTipo(
+          tipo.ehReceita ? TipoDeCategoria.receita : TipoDeCategoria.despesa);
+      categorias.assignAll(lista);
+      // Numa edição a categoria já veio da linha, e trocá-la aqui apagaria
+      // a escolha do cliente por causa do tempo de resposta do servidor.
+      if (categoria.value == null) {
+        categoria.value = _primeira;
+        subcategoria.value = _primeiraSub(_primeira);
+      } else if (categoria.value!.id == null) {
+        // Veio de `carregarDe` só com o nome: agora que a lista chegou, dá
+        // para reencontrá-la de verdade, com id, cor, ícone e filhas.
+        categoria.value = _acharCategoria(categoria.value!.nome);
+      }
+    } catch (_) {
+      // Sem rede a tela continua utilizável: o cliente digita e salva, e a
+      // categoria é a que já estava. Travar o formulário seria pior.
+    } finally {
+      carregandoCategorias.value = false;
+    }
+  }
+
+  /// Guarda uma categoria recém-criada e a deixa escolhida.
+  Future<void> adicionarCategoria(Categoria nova) async {
+    final criada = await _categorias.criar(nova);
+    categorias.add(criada);
+    escolherCategoria(criada);
+  }
+
+  /// Guarda uma subcategoria nova dentro da mãe e a deixa escolhida.
+  Future<void> adicionarSubcategoria(Subcategoria nova) async {
+    final criada = await _categorias.criarSubcategoria(nova);
+    final i = categorias.indexWhere((c) => c.id == criada.categoriaId);
+    if (i < 0) return;
+    final mae = categorias[i];
+    categorias[i] = mae.copyWith(
+      subcategorias: [...mae.subcategorias, criada],
+    );
+    if (categoria.value?.id == mae.id) categoria.value = categorias[i];
+    subcategoria.value = criada.nome;
+  }
+
+  /// Com que subcategoria a categoria entra na tela.
+  ///
+  /// "Outros" na frente de propósito: é o que o cliente escolheria se não
+  /// quisesse detalhar. Abrir "Mercado" já marcando "Açougue" — a primeira
+  /// em ordem alfabética — seria o app afirmando algo que ele não disse.
+  String _primeiraSub(Categoria? c) {
+    if (c == null || c.subcategorias.isEmpty) return 'Outros';
+    for (final s in c.subcategorias) {
+      if (s.nome.toLowerCase().trim() == 'outros') return s.nome;
+    }
+    return c.subcategorias.first.nome;
+  }
 
   @override
   void onInit() {
     super.onInit();
-    categoria.value = categoriasDisponiveis.first;
+    carregarCategorias();
     // Efetivada começa ligada, então a data de efetivação acompanha o
     // vencimento enquanto o usuário não mexer nela à mão.
     ever<DateTime>(vencimento, (d) {
@@ -350,12 +357,15 @@ class EntryFormController extends GetxController {
   /// estar entre as de hoje. Em vez de trocá-la por outra sem avisar — o
   /// cliente perderia a categoria só por abrir a tela —, ela entra com o
   /// nome que tem.
-  CategoriaDeLancamento _acharCategoria(String nome) {
-    for (final c in categoriasDisponiveis) {
-      if (c.nome.toLowerCase() == nome.toLowerCase()) return c;
+  Categoria _acharCategoria(String nome) {
+    for (final c in categorias) {
+      if (semAcento(c.nome) == semAcento(nome)) return c;
     }
-    final ultima = categoriasDisponiveis.last;
-    return CategoriaDeLancamento(nome, ultima.icone, ultima.cor);
+    return Categoria(
+      nome: nome,
+      corValor: AppColor.categoryColor(nome).toARGB32(),
+      tipo: tipo.ehReceita ? TipoDeCategoria.receita : TipoDeCategoria.despesa,
+    );
   }
 
   String _retrato = '';
@@ -374,9 +384,9 @@ class EntryFormController extends GetxController {
       ].join('|');
 
   /// Trocar de categoria zera a subcategoria: a lista dela é outra.
-  void escolherCategoria(CategoriaDeLancamento c) {
+  void escolherCategoria(Categoria c) {
     categoria.value = c;
-    subcategoria.value = c.subcategorias.first;
+    subcategoria.value = _primeiraSub(c);
     errosVisiveis.remove('categoria');
   }
 
@@ -409,8 +419,10 @@ class EntryFormController extends GetxController {
     _efetivacaoTocada = false;
     efetivacao.value = _hoje();
     lancamento.value = DateTime.now();
-    categoria.value = categoriasDisponiveis.first;
-    subcategoria.value = 'Outros';
+    categoria.value = _primeira;
+    subcategoria.value = _primeiraSub(_primeira);
+    multicategoria.value = false;
+    partes.clear();
     tags.clear();
     errosVisiveis.clear();
   }
@@ -421,6 +433,7 @@ class EntryFormController extends GetxController {
     if (centavos.value <= 0) f.add('valor');
     if (contaId.value == null) f.add('conta');
     if (categoria.value == null) f.add('categoria');
+    if (problemaNaDivisao != null) f.add('divisao');
     return f;
   }
 

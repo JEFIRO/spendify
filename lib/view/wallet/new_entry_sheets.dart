@@ -350,125 +350,10 @@ class _TeclaDaCalculadora extends StatelessWidget {
 
 // ─────────────────────────────────────────────────────────── categoria
 
-Future<void> escolherCategoria(
-  BuildContext context,
-  EntryFormController f,
-) async {
-  final escolha = await abrirSheet<CategoriaDeLancamento>(
-    context,
-    titulo: 'Categoria',
-    construir: (ctx) => _ListaPesquisavel<CategoriaDeLancamento>(
-      itens: f.categoriasDisponiveis,
-      nomeDe: (c) => c.nome,
-      hint: 'Buscar categoria',
-      construirItem: (ctx, c) => _ItemDeLista(
-        titulo: c.nome,
-        selecionado: c.nome == f.categoria.value?.nome,
-        destaque: f.tipo.destaque,
-        inicio: _Disco(cor: c.cor, icone: c.icone),
-        aoTocar: () => Navigator.of(ctx).pop(c),
-      ),
-    ),
-  );
-  if (escolha != null) f.escolherCategoria(escolha);
-}
-
-Future<void> escolherSubcategoria(
-  BuildContext context,
-  EntryFormController f,
-) async {
-  final cat = f.categoria.value;
-  if (cat == null) return;
-  final escolha = await abrirSheet<String>(
-    context,
-    titulo: 'Subcategoria',
-    construir: (ctx) => _ListaPesquisavel<String>(
-      itens: cat.subcategorias,
-      nomeDe: (s) => s,
-      hint: 'Buscar subcategoria',
-      construirItem: (ctx, s) => _ItemDeLista(
-        titulo: s,
-        selecionado: s == f.subcategoria.value,
-        destaque: f.tipo.destaque,
-        inicio: const _Disco(
-          cor: Color(0xFFB39DDB),
-          icone: PhosphorIconsLight.shapes,
-        ),
-        aoTocar: () => Navigator.of(ctx).pop(s),
-      ),
-    ),
-  );
-  if (escolha != null) f.subcategoria.value = escolha;
-}
-
-/// Cria uma categoria (ou subcategoria) nova. Devolve o nome criado.
-///
-/// As categorias ainda não são tabela: a criada vale para esta sessão da
-/// tela. Está dito no sheet, para ninguém achar que ficou guardada.
-Future<String?> criarCategoria(
-  BuildContext context, {
-  required String titulo,
-  required Color destaque,
-}) {
-  final nome = TextEditingController();
-  return abrirSheet<String>(
-    context,
-    titulo: titulo,
-    construir: (ctx) => Padding(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          TextField(
-            controller: nome,
-            autofocus: true,
-            textCapitalization: TextCapitalization.sentences,
-            style: const TextStyle(color: Colors.white, fontSize: 17),
-            decoration: const InputDecoration(
-              hintText: 'Nome',
-              hintStyle: TextStyle(color: cinzaTexto),
-              filled: false,
-              border: UnderlineInputBorder(
-                borderSide: BorderSide(color: linhaDivisoria),
-              ),
-              enabledBorder: UnderlineInputBorder(
-                borderSide: BorderSide(color: linhaDivisoria),
-              ),
-              focusedBorder: UnderlineInputBorder(
-                borderSide: BorderSide(color: Colors.white24),
-              ),
-            ),
-            onSubmitted: (v) => Navigator.of(ctx).pop(v.trim()),
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'Vale para este lançamento. As categorias do app ainda são uma '
-            'lista fixa; quando virarem cadastro, esta fica guardada.',
-            style: TextStyle(color: cinzaTexto, fontSize: 13, height: 1.4),
-          ),
-          const SizedBox(height: 20),
-          FilledButton(
-            onPressed: () {
-              final v = nome.text.trim();
-              Navigator.of(ctx).pop(v.isEmpty ? null : v);
-            },
-            style: FilledButton.styleFrom(
-              backgroundColor: destaque,
-              foregroundColor: const Color(0xFF0A0A0A),
-              minimumSize: const Size.fromHeight(48),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24),
-              ),
-            ),
-            child: const Text('Criar',
-                style: TextStyle(fontWeight: FontWeight.w600)),
-          ),
-        ],
-      ),
-    ),
-  );
-}
+// As escolhas de categoria e subcategoria saíram daqui: viraram componentes
+// em lib/view/shared/, compartilhados com a tela de Conta. Ter três cópias
+// era o que fazia o sheet da subcategoria herdar o título "Nova categoria" —
+// o conserto num lugar não chegava nos outros.
 
 // ─────────────────────────────────────────────────────────── conta
 
@@ -835,24 +720,6 @@ class _ItemDeLista extends StatelessWidget {
   }
 }
 
-class _Disco extends StatelessWidget {
-  final Color cor;
-  final PhosphorIconData icone;
-  const _Disco({required this.cor, required this.icone});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 36,
-      height: 36,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(color: cor, shape: BoxShape.circle),
-      child: Icon(icone, size: 19, color: const Color(0xFF0A0A0A)),
-    );
-  }
-}
-
-/// Exportado: a tela usa o mesmo disco nas linhas de categoria.
 class DiscoDeCategoria extends StatelessWidget {
   final Color cor;
   final PhosphorIconData icone;
