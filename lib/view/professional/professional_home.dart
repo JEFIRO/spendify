@@ -8,6 +8,9 @@ import 'package:spendify/controller/professional/professional_controller.dart';
 import 'package:spendify/model/month_closure_model.dart';
 import 'package:spendify/model/professional_models.dart';
 import 'package:spendify/view/finance/finance_widgets.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:spendify/main.dart';
+import 'package:spendify/services/sair_da_conta.dart';
 import 'package:spendify/view/professional/client_detail_screen.dart';
 
 class ProfessionalHome extends StatelessWidget {
@@ -26,6 +29,7 @@ class ProfessionalHome extends StatelessWidget {
         title: Text('Meus clientes',
             style: TextStyle(
                 color: cores.texto, fontSize: 17, fontWeight: FontWeight.w600)),
+        actions: [_MenuDaConta(cores: cores)],
       ),
       body: Obx(() {
         if (ctrl.carregando.value && ctrl.clientes.isEmpty) {
@@ -161,8 +165,8 @@ class _Cartao extends StatelessWidget {
             if (c.nextMeetingAt != null) ...[
               const SizedBox(height: 10),
               Text('Conversa ${Fmt.dayMonthHour(c.nextMeetingAt!)}',
-                  style: const TextStyle(
-                      color: AppColor.primary, fontSize: 12.5)),
+                  style:
+                      const TextStyle(color: AppColor.primary, fontSize: 12.5)),
             ],
             if (c.totalDebt > 0 ||
                 c.openInvoices > 0 ||
@@ -224,8 +228,7 @@ class _Metrica extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(rotulo,
-                style: TextStyle(color: cores.apagado, fontSize: 11)),
+            Text(rotulo, style: TextStyle(color: cores.apagado, fontSize: 11)),
             const SizedBox(height: 2),
             Text(valor,
                 style: TextStyle(
@@ -251,4 +254,88 @@ class _Pastilha extends StatelessWidget {
         ),
         child: Text(texto, style: TextStyle(color: cor, fontSize: 11.5)),
       );
+}
+
+/// A conta em que se está, e a porta para sair.
+///
+/// Esta tela é a raiz do profissional: não tem gaveta, e o voltar fecha o
+/// app. Sem isto não havia como sair da conta nem saber em qual se está.
+/// O perfil não entra aqui: aquela tela é da carteira pessoal — contas,
+/// cartões, dívidas — e nada disso é do profissional.
+class _MenuDaConta extends StatelessWidget {
+  final FinCores cores;
+
+  const _MenuDaConta({required this.cores});
+
+  @override
+  Widget build(BuildContext context) {
+    final email = supabaseC.auth.currentUser?.email;
+
+    return PopupMenuButton<String>(
+      icon: Icon(Icons.more_vert, color: cores.texto),
+      tooltip: 'Conta',
+      color: cores.card,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      onSelected: (v) {
+        if (v == 'sair') _confirmarSaida(context);
+      },
+      itemBuilder: (_) => [
+        if (email != null)
+          PopupMenuItem<String>(
+            enabled: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Conectado como',
+                    style: TextStyle(color: cores.apagado, fontSize: 12)),
+                const SizedBox(height: 2),
+                Text(email, style: TextStyle(color: cores.texto, fontSize: 14)),
+              ],
+            ),
+          ),
+        if (email != null) const PopupMenuDivider(),
+        const PopupMenuItem<String>(
+          value: 'sair',
+          child: Row(
+            children: [
+              Icon(PhosphorIconsLight.signOut,
+                  color: AppColor.expense, size: 20),
+              SizedBox(width: 12),
+              Text('Sair',
+                  style: TextStyle(color: AppColor.expense, fontSize: 15)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _confirmarSaida(BuildContext context) async {
+    final sair = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: cores.card,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: Text('Sair da conta?',
+            style: TextStyle(color: cores.texto, fontSize: 18)),
+        content: Text(
+          'Você volta para a tela de entrada. Seus dados continuam salvos.',
+          style: TextStyle(color: cores.apagado, fontSize: 15, height: 1.4),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text('Cancelar', style: TextStyle(color: cores.apagado)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child:
+                const Text('Sair', style: TextStyle(color: AppColor.expense)),
+          ),
+        ],
+      ),
+    );
+    if (sair == true) await sairDaConta();
+  }
 }

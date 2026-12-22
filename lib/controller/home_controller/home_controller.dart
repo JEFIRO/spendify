@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:spendify/services/sair_da_conta.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -21,7 +22,8 @@ class HomeController extends GetxController {
   RxDouble newBalance = RxDouble(0.0);
   var imageUrl = ''.obs;
   var transactions = <Map<String, dynamic>>[].obs;
-  var allTransactions = <Map<String, dynamic>>[].obs; // All transactions without pagination limit
+  var allTransactions =
+      <Map<String, dynamic>>[].obs; // All transactions without pagination limit
   var transactionsList = <TransactionModel>[].obs;
   var incomeTransactions = <Map<String, dynamic>>[];
   var expenseTransactions = <Map<String, dynamic>>[];
@@ -97,7 +99,8 @@ class HomeController extends GetxController {
       try {
         final profile = await supabaseC
             .from('user_profiles')
-            .select('currency_symbol, monthly_budget, selected_categories, occupation')
+            .select(
+                'currency_symbol, monthly_budget, selected_categories, occupation')
             .eq('user_id', user.id)
             .maybeSingle();
         if (profile != null) {
@@ -118,22 +121,9 @@ class HomeController extends GetxController {
     }
   }
 
-  Future<void> signOut() async {
-    final prefs = await SharedPreferences.getInstance();
-    try {
-      await supabaseC.auth.signOut();
-      CustomToast.successToast("Success", "Signed out successfully");
-    } on AuthException catch (error) {
-      CustomToast.errorToast("Error", error.message);
-    } catch (error) {
-      CustomToast.errorToast("Error", 'Ocorreu um erro inesperado');
-    } finally {
-      await prefs.remove('name');
-      await prefs.remove('email');
-      await prefs.remove('walkthrough_shown_v1');
-      Get.offAllNamed(Routes.LOGIN);
-    }
-  }
+  /// A regra mora em sair_da_conta.dart: o painel do profissional precisa
+  /// da mesma saída, e lá não há HomeController.
+  Future<void> signOut() => sairDaConta();
 
   Future<void> getTransactions() async {
     isLoading.value = true;
@@ -166,8 +156,12 @@ class HomeController extends GetxController {
       groupedTransactions.value = groupTransactionsByMonth();
 
       // Filter income and expense transactions (for display only)
-      incomeTransactions = transactions.where((transaction) => transaction['type'] == 'income').toList();
-      expenseTransactions = transactions.where((transaction) => transaction['type'] == 'expense').toList();
+      incomeTransactions = transactions
+          .where((transaction) => transaction['type'] == 'income')
+          .toList();
+      expenseTransactions = transactions
+          .where((transaction) => transaction['type'] == 'expense')
+          .toList();
 
       // Don't recalculate balance here since we want the total from all transactions
       // calculateBalance();
@@ -183,12 +177,16 @@ class HomeController extends GetxController {
   // Unified method to calculate balance based on income and expenses
   void calculateBalance() {
     // Calculate total income
-    totalIncome.value =
-        incomeTransactions.fold(0.0, (double sum, transaction) => sum + ((transaction['amount'] as num?)?.toDouble() ?? 0.0));
+    totalIncome.value = incomeTransactions.fold(
+        0.0,
+        (double sum, transaction) =>
+            sum + ((transaction['amount'] as num?)?.toDouble() ?? 0.0));
 
     // Calculate total expense
     totalExpense.value = expenseTransactions.fold(
-        0.0, (double sum, transaction) => sum + ((transaction['amount'] as num?)?.toDouble() ?? 0.0));
+        0.0,
+        (double sum, transaction) =>
+            sum + ((transaction['amount'] as num?)?.toDouble() ?? 0.0));
 
     // Set total balance as income - expense
     totalBalance.value = totalIncome.value - totalExpense.value;
@@ -217,7 +215,8 @@ class HomeController extends GetxController {
 
           filteredTransactions.value = yearFiltered.where((transaction) {
             final transDate = DateTime.parse(transaction['date']);
-            return transDate.isAfter(startOfMonth.subtract(const Duration(days: 1))) &&
+            return transDate
+                    .isAfter(startOfMonth.subtract(const Duration(days: 1))) &&
                 transDate.isBefore(endOfMonth.add(const Duration(days: 1)));
           }).toList();
           break;
@@ -233,7 +232,8 @@ class HomeController extends GetxController {
       }
 
       // Sort transactions by date
-      filteredTransactions.sort((a, b) => DateTime.parse(b['date']).compareTo(DateTime.parse(a['date'])));
+      filteredTransactions.sort((a, b) =>
+          DateTime.parse(b['date']).compareTo(DateTime.parse(a['date'])));
     } catch (e) {
       debugPrint('Error filtering transactions: $e');
       filteredTransactions.value = [];
@@ -252,8 +252,9 @@ class HomeController extends GetxController {
   void filterTransactionsByCategory(String category) {
     isSelected.value = true;
     selectedChip.value = category;
-    filteredTransactionsByCategoryList
-        .assignAll(transactions.where((transaction) => transaction['category'] == category).toList());
+    filteredTransactionsByCategoryList.assignAll(transactions
+        .where((transaction) => transaction['category'] == category)
+        .toList());
   }
 
   // Method to get the start of the current week (Monday)
@@ -270,15 +271,18 @@ class HomeController extends GetxController {
 
   // Function to parse and format date time string
   String formatDateTime(String dateTimeString) {
-    final dateTime = DateTime.parse(dateTimeString); // Parse the date time string
+    final dateTime =
+        DateTime.parse(dateTimeString); // Parse the date time string
     return Fmt.fullDate(dateTime);
   }
 
   // Function to get the category icon based on the category name
-  IconData getCategoryIcon(String category, List<CategoriesModel> categoryList) {
+  IconData getCategoryIcon(
+      String category, List<CategoriesModel> categoryList) {
     var matchingCategory = categoryList.firstWhere(
       (element) => element.name == category,
-      orElse: () => CategoriesModel(name: category, icon: PhosphorIconsLight.tag),
+      orElse: () =>
+          CategoriesModel(name: category, icon: PhosphorIconsLight.tag),
     );
 
     return matchingCategory.icon;
@@ -337,12 +341,14 @@ class HomeController extends GetxController {
 
       filteredTransactions.value = transactions.where((transaction) {
         final transDate = DateTime.parse(transaction['date']);
-        return transDate.isAfter(startOfMonth.subtract(const Duration(days: 1))) &&
+        return transDate
+                .isAfter(startOfMonth.subtract(const Duration(days: 1))) &&
             transDate.isBefore(endOfMonth.add(const Duration(days: 1)));
       }).toList();
 
       // Sort transactions by date
-      filteredTransactions.sort((a, b) => DateTime.parse(b['date']).compareTo(DateTime.parse(a['date'])));
+      filteredTransactions.sort((a, b) =>
+          DateTime.parse(b['date']).compareTo(DateTime.parse(a['date'])));
     } catch (e) {
       debugPrint('Error filtering transactions by month: $e');
       filteredTransactions.value = [];
@@ -394,17 +400,25 @@ class HomeController extends GetxController {
           .toList();
 
       // Split into income and expense
-      final allIncomeTransactions = response.where((transaction) => transaction['type'] == 'income').toList();
+      final allIncomeTransactions = response
+          .where((transaction) => transaction['type'] == 'income')
+          .toList();
 
-      final allExpenseTransactions = response.where((transaction) => transaction['type'] == 'expense').toList();
+      final allExpenseTransactions = response
+          .where((transaction) => transaction['type'] == 'expense')
+          .toList();
 
       // Calculate total income
       totalIncome.value = allIncomeTransactions.fold(
-          0.0, (double sum, transaction) => sum + ((transaction['amount'] as num?)?.toDouble() ?? 0.0));
+          0.0,
+          (double sum, transaction) =>
+              sum + ((transaction['amount'] as num?)?.toDouble() ?? 0.0));
 
       // Calculate total expense
       totalExpense.value = allExpenseTransactions.fold(
-          0.0, (double sum, transaction) => sum + ((transaction['amount'] as num?)?.toDouble() ?? 0.0));
+          0.0,
+          (double sum, transaction) =>
+              sum + ((transaction['amount'] as num?)?.toDouble() ?? 0.0));
 
       // Set total balance as income - expense
       totalBalance.value = totalIncome.value - totalExpense.value;
@@ -413,12 +427,10 @@ class HomeController extends GetxController {
       // Compute this month's spending for the widget
       final now = DateTime.now();
       final monthStart = DateTime(now.year, now.month, 1);
-      final monthSpent = allTransactions
-          .where((t) {
-            final d = DateTime.tryParse(t['date'] ?? '');
-            return d != null && !d.isBefore(monthStart) && t['type'] == 'expense';
-          })
-          .fold(0.0, (s, t) => s + ((t['amount'] as num?)?.toDouble() ?? 0.0));
+      final monthSpent = allTransactions.where((t) {
+        final d = DateTime.tryParse(t['date'] ?? '');
+        return d != null && !d.isBefore(monthStart) && t['type'] == 'expense';
+      }).fold(0.0, (s, t) => s + ((t['amount'] as num?)?.toDouble() ?? 0.0));
 
       WidgetService.update(
         balance: totalBalance.value,
@@ -459,15 +471,18 @@ class HomeController extends GetxController {
 
       if (transaction['type'] == 'income') {
         monthlyTotals[monthKey]!['income'] =
-            (monthlyTotals[monthKey]!['income'] ?? 0.0) + ((transaction['amount'] as num?)?.toDouble() ?? 0.0);
+            (monthlyTotals[monthKey]!['income'] ?? 0.0) +
+                ((transaction['amount'] as num?)?.toDouble() ?? 0.0);
       } else if (transaction['type'] == 'expense') {
         monthlyTotals[monthKey]!['expense'] =
-            (monthlyTotals[monthKey]!['expense'] ?? 0.0) + ((transaction['amount'] as num?)?.toDouble() ?? 0.0);
+            (monthlyTotals[monthKey]!['expense'] ?? 0.0) +
+                ((transaction['amount'] as num?)?.toDouble() ?? 0.0);
       }
 
       // Calculate savings
       monthlyTotals[monthKey]!['savings'] =
-          (monthlyTotals[monthKey]!['income'] ?? 0.0) - (monthlyTotals[monthKey]!['expense'] ?? 0.0);
+          (monthlyTotals[monthKey]!['income'] ?? 0.0) -
+              (monthlyTotals[monthKey]!['expense'] ?? 0.0);
     }
 
     return monthlyTotals;
@@ -482,7 +497,9 @@ class HomeController extends GetxController {
     double previousIncome = previousPeriodIncome['amount'] ?? 0.0;
 
     if (previousIncome == 0) {
-      return currentIncome > 0 ? 100.0 : 0.0; // If previous was 0 and current is > 0, it's a 100% increase
+      return currentIncome > 0
+          ? 100.0
+          : 0.0; // If previous was 0 and current is > 0, it's a 100% increase
     }
 
     return ((currentIncome - previousIncome) / previousIncome) * 100;
@@ -508,8 +525,10 @@ class HomeController extends GetxController {
     Map<String, dynamic> currentPeriodExpense = getCurrentPeriodExpense();
     Map<String, dynamic> previousPeriodExpense = getPreviousPeriodExpense();
 
-    double currentSavings = (currentPeriodIncome['amount'] ?? 0.0) - (currentPeriodExpense['amount'] ?? 0.0);
-    double previousSavings = (previousPeriodIncome['amount'] ?? 0.0) - (previousPeriodExpense['amount'] ?? 0.0);
+    double currentSavings = (currentPeriodIncome['amount'] ?? 0.0) -
+        (currentPeriodExpense['amount'] ?? 0.0);
+    double previousSavings = (previousPeriodIncome['amount'] ?? 0.0) -
+        (previousPeriodExpense['amount'] ?? 0.0);
 
     if (previousSavings == 0) {
       return currentSavings > 0 ? 100.0 : 0.0;
@@ -528,7 +547,8 @@ class HomeController extends GetxController {
     switch (selectedFilter.value) {
       case 'weekly':
         // Current week
-        final startOfWeek = DateTime(now.year, now.month, now.day - now.weekday + 1);
+        final startOfWeek =
+            DateTime(now.year, now.month, now.day - now.weekday + 1);
         final endOfWeek = startOfWeek.add(const Duration(days: 6));
         periodName = 'Esta semana';
 
@@ -537,7 +557,8 @@ class HomeController extends GetxController {
           return t['type'] == 'income' &&
               date.isAfter(startOfWeek.subtract(const Duration(days: 1))) &&
               date.isBefore(endOfWeek.add(const Duration(days: 1)));
-        }).fold(0.0, (sum, t) => sum + ((t['amount'] as num?)?.toDouble() ?? 0.0));
+        }).fold(
+            0.0, (sum, t) => sum + ((t['amount'] as num?)?.toDouble() ?? 0.0));
         break;
 
       case 'monthly':
@@ -551,7 +572,8 @@ class HomeController extends GetxController {
           return t['type'] == 'income' &&
               date.isAfter(startOfMonth.subtract(const Duration(days: 1))) &&
               date.isBefore(endOfMonth.add(const Duration(days: 1)));
-        }).fold(0.0, (sum, t) => sum + ((t['amount'] as num?)?.toDouble() ?? 0.0));
+        }).fold(
+            0.0, (sum, t) => sum + ((t['amount'] as num?)?.toDouble() ?? 0.0));
         break;
 
       default:
@@ -565,7 +587,8 @@ class HomeController extends GetxController {
           return t['type'] == 'income' &&
               date.isAfter(startOfYear.subtract(const Duration(days: 1))) &&
               date.isBefore(endOfYear.add(const Duration(days: 1)));
-        }).fold(0.0, (sum, t) => sum + ((t['amount'] as num?)?.toDouble() ?? 0.0));
+        }).fold(
+            0.0, (sum, t) => sum + ((t['amount'] as num?)?.toDouble() ?? 0.0));
         break;
     }
 
@@ -580,7 +603,8 @@ class HomeController extends GetxController {
 
     switch (selectedFilter.value) {
       case 'weekly':
-        final startOfLastWeek = DateTime(now.year, now.month, now.day - now.weekday + 1 - 7);
+        final startOfLastWeek =
+            DateTime(now.year, now.month, now.day - now.weekday + 1 - 7);
         final endOfLastWeek = startOfLastWeek.add(const Duration(days: 6));
         periodName = 'Semana passada';
 
@@ -589,7 +613,8 @@ class HomeController extends GetxController {
           return t['type'] == 'income' &&
               date.isAfter(startOfLastWeek.subtract(const Duration(days: 1))) &&
               date.isBefore(endOfLastWeek.add(const Duration(days: 1)));
-        }).fold(0.0, (sum, t) => sum + ((t['amount'] as num?)?.toDouble() ?? 0.0));
+        }).fold(
+            0.0, (sum, t) => sum + ((t['amount'] as num?)?.toDouble() ?? 0.0));
         break;
 
       case 'monthly':
@@ -600,9 +625,11 @@ class HomeController extends GetxController {
         amount = allTransactions.where((t) {
           final date = DateTime.parse(t['date']);
           return t['type'] == 'income' &&
-              date.isAfter(startOfLastMonth.subtract(const Duration(days: 1))) &&
+              date.isAfter(
+                  startOfLastMonth.subtract(const Duration(days: 1))) &&
               date.isBefore(endOfLastMonth.add(const Duration(days: 1)));
-        }).fold(0.0, (sum, t) => sum + ((t['amount'] as num?)?.toDouble() ?? 0.0));
+        }).fold(
+            0.0, (sum, t) => sum + ((t['amount'] as num?)?.toDouble() ?? 0.0));
         break;
 
       default:
@@ -615,7 +642,8 @@ class HomeController extends GetxController {
           return t['type'] == 'income' &&
               date.isAfter(startOfLastYear.subtract(const Duration(days: 1))) &&
               date.isBefore(endOfLastYear.add(const Duration(days: 1)));
-        }).fold(0.0, (sum, t) => sum + ((t['amount'] as num?)?.toDouble() ?? 0.0));
+        }).fold(
+            0.0, (sum, t) => sum + ((t['amount'] as num?)?.toDouble() ?? 0.0));
         break;
     }
 
@@ -630,7 +658,8 @@ class HomeController extends GetxController {
 
     switch (selectedFilter.value) {
       case 'weekly':
-        final startOfWeek = DateTime(now.year, now.month, now.day - now.weekday + 1);
+        final startOfWeek =
+            DateTime(now.year, now.month, now.day - now.weekday + 1);
         final endOfWeek = startOfWeek.add(const Duration(days: 6));
         periodName = 'Esta semana';
 
@@ -639,7 +668,8 @@ class HomeController extends GetxController {
           return t['type'] == 'expense' &&
               date.isAfter(startOfWeek.subtract(const Duration(days: 1))) &&
               date.isBefore(endOfWeek.add(const Duration(days: 1)));
-        }).fold(0.0, (sum, t) => sum + ((t['amount'] as num?)?.toDouble() ?? 0.0));
+        }).fold(
+            0.0, (sum, t) => sum + ((t['amount'] as num?)?.toDouble() ?? 0.0));
         break;
 
       case 'monthly':
@@ -652,7 +682,8 @@ class HomeController extends GetxController {
           return t['type'] == 'expense' &&
               date.isAfter(startOfMonth.subtract(const Duration(days: 1))) &&
               date.isBefore(endOfMonth.add(const Duration(days: 1)));
-        }).fold(0.0, (sum, t) => sum + ((t['amount'] as num?)?.toDouble() ?? 0.0));
+        }).fold(
+            0.0, (sum, t) => sum + ((t['amount'] as num?)?.toDouble() ?? 0.0));
         break;
 
       default:
@@ -665,7 +696,8 @@ class HomeController extends GetxController {
           return t['type'] == 'expense' &&
               date.isAfter(startOfYear.subtract(const Duration(days: 1))) &&
               date.isBefore(endOfYear.add(const Duration(days: 1)));
-        }).fold(0.0, (sum, t) => sum + ((t['amount'] as num?)?.toDouble() ?? 0.0));
+        }).fold(
+            0.0, (sum, t) => sum + ((t['amount'] as num?)?.toDouble() ?? 0.0));
         break;
     }
 
@@ -680,7 +712,8 @@ class HomeController extends GetxController {
 
     switch (selectedFilter.value) {
       case 'weekly':
-        final startOfLastWeek = DateTime(now.year, now.month, now.day - now.weekday + 1 - 7);
+        final startOfLastWeek =
+            DateTime(now.year, now.month, now.day - now.weekday + 1 - 7);
         final endOfLastWeek = startOfLastWeek.add(const Duration(days: 6));
         periodName = 'Semana passada';
 
@@ -689,7 +722,8 @@ class HomeController extends GetxController {
           return t['type'] == 'expense' &&
               date.isAfter(startOfLastWeek.subtract(const Duration(days: 1))) &&
               date.isBefore(endOfLastWeek.add(const Duration(days: 1)));
-        }).fold(0.0, (sum, t) => sum + ((t['amount'] as num?)?.toDouble() ?? 0.0));
+        }).fold(
+            0.0, (sum, t) => sum + ((t['amount'] as num?)?.toDouble() ?? 0.0));
         break;
 
       case 'monthly':
@@ -700,9 +734,11 @@ class HomeController extends GetxController {
         amount = allTransactions.where((t) {
           final date = DateTime.parse(t['date']);
           return t['type'] == 'expense' &&
-              date.isAfter(startOfLastMonth.subtract(const Duration(days: 1))) &&
+              date.isAfter(
+                  startOfLastMonth.subtract(const Duration(days: 1))) &&
               date.isBefore(endOfLastMonth.add(const Duration(days: 1)));
-        }).fold(0.0, (sum, t) => sum + ((t['amount'] as num?)?.toDouble() ?? 0.0));
+        }).fold(
+            0.0, (sum, t) => sum + ((t['amount'] as num?)?.toDouble() ?? 0.0));
         break;
 
       default:
@@ -715,7 +751,8 @@ class HomeController extends GetxController {
           return t['type'] == 'expense' &&
               date.isAfter(startOfLastYear.subtract(const Duration(days: 1))) &&
               date.isBefore(endOfLastYear.add(const Duration(days: 1)));
-        }).fold(0.0, (sum, t) => sum + ((t['amount'] as num?)?.toDouble() ?? 0.0));
+        }).fold(
+            0.0, (sum, t) => sum + ((t['amount'] as num?)?.toDouble() ?? 0.0));
         break;
     }
 
@@ -739,7 +776,8 @@ class HomeController extends GetxController {
     List<Map<String, dynamic>> result = [];
     final days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     final now = DateTime.now();
-    final startOfWeek = DateTime(now.year, now.month, now.day - now.weekday + 1);
+    final startOfWeek =
+        DateTime(now.year, now.month, now.day - now.weekday + 1);
 
     for (int i = 0; i < 7; i++) {
       final day = startOfWeek.add(Duration(days: i));
@@ -748,17 +786,21 @@ class HomeController extends GetxController {
       // Filter transactions for this day
       final dayTransactions = allTransactions.where((t) {
         final date = DateTime.parse(t['date']);
-        return date.year == day.year && date.month == day.month && date.day == day.day;
+        return date.year == day.year &&
+            date.month == day.month &&
+            date.day == day.day;
       }).toList();
 
       // Calculate income and expense for this day
       double dayIncome = dayTransactions
           .where((t) => t['type'] == 'income')
-          .fold(0.0, (sum, t) => sum + ((t['amount'] as num?)?.toDouble() ?? 0.0));
+          .fold(0.0,
+              (sum, t) => sum + ((t['amount'] as num?)?.toDouble() ?? 0.0));
 
       double dayExpense = dayTransactions
           .where((t) => t['type'] == 'expense')
-          .fold(0.0, (sum, t) => sum + ((t['amount'] as num?)?.toDouble() ?? 0.0));
+          .fold(0.0,
+              (sum, t) => sum + ((t['amount'] as num?)?.toDouble() ?? 0.0));
 
       result.add({
         'period': dayName,
@@ -773,7 +815,20 @@ class HomeController extends GetxController {
 // Get monthly income/expense data
   List<Map<String, dynamic>> getMonthlyIncomeExpenseData() {
     List<Map<String, dynamic>> result = [];
-    final months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    final months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec'
+    ];
     final year = selectedYear.value;
 
     for (int month = 1; month <= 12; month++) {
@@ -791,11 +846,13 @@ class HomeController extends GetxController {
       // Calculate income and expense for this month
       double monthIncome = monthTransactions
           .where((t) => t['type'] == 'income')
-          .fold(0.0, (sum, t) => sum + ((t['amount'] as num?)?.toDouble() ?? 0.0));
+          .fold(0.0,
+              (sum, t) => sum + ((t['amount'] as num?)?.toDouble() ?? 0.0));
 
       double monthExpense = monthTransactions
           .where((t) => t['type'] == 'expense')
-          .fold(0.0, (sum, t) => sum + ((t['amount'] as num?)?.toDouble() ?? 0.0));
+          .fold(0.0,
+              (sum, t) => sum + ((t['amount'] as num?)?.toDouble() ?? 0.0));
 
       result.add({
         'period': monthName,
@@ -828,11 +885,13 @@ class HomeController extends GetxController {
       // Calculate income and expense for this year
       double yearIncome = yearTransactions
           .where((t) => t['type'] == 'income')
-          .fold(0.0, (sum, t) => sum + ((t['amount'] as num?)?.toDouble() ?? 0.0));
+          .fold(0.0,
+              (sum, t) => sum + ((t['amount'] as num?)?.toDouble() ?? 0.0));
 
       double yearExpense = yearTransactions
           .where((t) => t['type'] == 'expense')
-          .fold(0.0, (sum, t) => sum + ((t['amount'] as num?)?.toDouble() ?? 0.0));
+          .fold(0.0,
+              (sum, t) => sum + ((t['amount'] as num?)?.toDouble() ?? 0.0));
 
       result.add({
         'period': year.toString(),
@@ -853,7 +912,8 @@ class HomeController extends GetxController {
       final sym = currencySymbol.value;
 
       // ── Week data ──────────────────────────────────────────────────────────
-      final startOfWeek = DateTime(now.year, now.month, now.day - now.weekday + 1);
+      final startOfWeek =
+          DateTime(now.year, now.month, now.day - now.weekday + 1);
       final startOfLastWeek = startOfWeek.subtract(const Duration(days: 7));
 
       double thisWeekSpent = txs.where((t) {
@@ -873,9 +933,12 @@ class HomeController extends GetxController {
       final catWeekSpend = <String, double>{};
       for (final t in txs) {
         final d = t['parsedDate'] as DateTime?;
-        if (d == null || d.isBefore(startOfWeek) || t['type'] != 'expense') continue;
+        if (d == null || d.isBefore(startOfWeek) || t['type'] != 'expense')
+          continue;
         final cat = t['category'] as String? ?? '';
-        if (cat.isNotEmpty) catWeekSpend[cat] = (catWeekSpend[cat] ?? 0) + ((t['amount'] as num?)?.toDouble() ?? 0);
+        if (cat.isNotEmpty)
+          catWeekSpend[cat] = (catWeekSpend[cat] ?? 0) +
+              ((t['amount'] as num?)?.toDouble() ?? 0);
       }
       final topWeekCat = catWeekSpend.isNotEmpty
           ? catWeekSpend.entries.reduce((a, b) => a.value > b.value ? a : b).key
@@ -892,12 +955,17 @@ class HomeController extends GetxController {
       final catMonthSpend = <String, double>{};
       for (final t in txs) {
         final d = t['parsedDate'] as DateTime?;
-        if (d == null || d.isBefore(monthStart) || t['type'] != 'expense') continue;
+        if (d == null || d.isBefore(monthStart) || t['type'] != 'expense')
+          continue;
         final cat = t['category'] as String? ?? '';
-        if (cat.isNotEmpty) catMonthSpend[cat] = (catMonthSpend[cat] ?? 0) + ((t['amount'] as num?)?.toDouble() ?? 0);
+        if (cat.isNotEmpty)
+          catMonthSpend[cat] = (catMonthSpend[cat] ?? 0) +
+              ((t['amount'] as num?)?.toDouble() ?? 0);
       }
       final topMonthCat = catMonthSpend.isNotEmpty
-          ? catMonthSpend.entries.reduce((a, b) => a.value > b.value ? a : b).key
+          ? catMonthSpend.entries
+              .reduce((a, b) => a.value > b.value ? a : b)
+              .key
           : '';
 
       // ── Schedule digest & recap ────────────────────────────────────────────
@@ -923,7 +991,8 @@ class HomeController extends GetxController {
         final remainingDays = (daysInMonth - now.day + 1).clamp(1, daysInMonth);
         final remaining = monthlyBudget.value - thisMonthSpent;
         final safePerDay = remaining > 0 ? remaining / remainingDays : 0.0;
-        NotificationService.scheduleDailySafeToSpend(safeAmount: safePerDay, sym: sym);
+        NotificationService.scheduleDailySafeToSpend(
+            safeAmount: safePerDay, sym: sym);
       }
     } catch (e) {
       debugPrint('_scheduleSmartNotifications error: $e');
