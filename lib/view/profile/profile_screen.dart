@@ -22,8 +22,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void initState() {
     super.initState();
-    // Lançar ou efetivar em outra tela muda o saldo sem passar por aqui.
-    Get.find<HomeController>().atualizarSaldo();
+    // Lançar ou efetivar em outra tela muda os dois números sem passar por
+    // aqui.
+    Get.find<HomeController>()
+      ..atualizarSaldo()
+      ..contarLancamentos();
   }
 
   @override
@@ -95,11 +98,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
             // ── Stats row ─────────────────────────────────
             Obx(() {
               final saldo = ctrl.totalBalance.value;
+              final lancamentos =
+                  ctrl.totalDeLancamentos.value ?? ctrl.allTransactions.length;
               return Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
                 child: Row(
                   children: [
-                    _StatBox(label: 'Lançamentos', value: '${ctrl.transactions.length}', color: AppColor.primary, isDark: isDark),
+                    _StatBox(label: 'Lançamentos', value: '$lancamentos', color: AppColor.primary, isDark: isDark),
                     const SizedBox(width: 10),
                     _StatBox(
                       label: 'Saldo',

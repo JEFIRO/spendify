@@ -3,6 +3,9 @@
 // A conta ignorava o saldo inicial e as transferências, e ainda somava o que
 // está pendente. O saldo do app é um só, o da view `user_balances`.
 //
+// A contagem de lançamentos tinha defeito parecido: parava em 10, que é
+// quantos a home carrega por vez.
+//
 // O Supabase daqui é de mentira: responde o que o banco responderia, com
 // dados fictícios, para o caminho inteiro do controlador ser exercitado.
 
@@ -24,6 +27,9 @@ const _uid = '00000000-0000-0000-0000-000000000001';
 
 /// O que a view devolve agora. Nulo é o banco fora do ar.
 num? _saldoNoBanco = 443;
+
+/// Mais do que os 10 que a home carrega.
+const _totalNoBanco = 37;
 
 final _hoje = DateTime.now().toIso8601String();
 
@@ -55,6 +61,11 @@ Future<http.Response> _banco(http.Request r) async {
         headers: {'content-type': 'application/json; charset=utf-8'},
       );
   final tabela = r.url.pathSegments.last;
+  // Contar é um HEAD: o total vem no cabeçalho, sem linha nenhuma.
+  if (r.method == 'HEAD') {
+    return http.Response('', 200,
+        request: r, headers: {'content-range': '*/$_totalNoBanco'});
+  }
   if (tabela == 'user_balances') {
     return _saldoNoBanco == null
         ? json({'message': 'fora do ar'}, 500)
@@ -119,6 +130,22 @@ class _Tema extends ThemeController {
   void onInit() {}
 }
 
+/// Abre o Perfil e devolve os textos da tela.
+Future<List<String>> _abrirPerfil(WidgetTester tester) async {
+  tester.view.devicePixelRatio = 2;
+  tester.view.physicalSize = const Size(720, 1536);
+  addTearDown(tester.view.reset);
+  await tester.runAsync(() async {
+    await tester.pumpWidget(const GetMaterialApp(home: ProfileScreen()));
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+  });
+  await tester.pump();
+  return tester
+      .widgetList<Text>(find.byType(Text))
+      .map((t) => (t.data ?? '').replaceAll('\u00A0', ' '))
+      .toList();
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -159,29 +186,25 @@ void main() {
 
   testWidgets('o Perfil mostra o saldo do banco e o relê ao abrir',
       (tester) async {
-    tester.view.devicePixelRatio = 2;
-    tester.view.physicalSize = const Size(720, 1536);
-    addTearDown(tester.view.reset);
-
     Get.put<ThemeController>(_Tema());
     final home = Get.put<HomeController>(_Home());
     await tester.runAsync(home.fetchTotalBalanceData);
 
     // Um lançamento feito em outra tela mudou o saldo depois da carga.
     _saldoNoBanco = -1343.57;
-    await tester.runAsync(() async {
-      await tester.pumpWidget(const GetMaterialApp(home: ProfileScreen()));
-      await Future<void>.delayed(const Duration(milliseconds: 200));
-    });
-    await tester.pump();
-
-    String limpo(String s) => s.replaceAll('\u00A0', ' ');
-    final textos = tester
-        .widgetList<Text>(find.byType(Text))
-        .map((t) => limpo(t.data ?? ''))
-        .toList();
+    final textos = await _abrirPerfil(tester);
     expect(textos, contains('-R\$ 1.343,57'));
     expect(textos.where((t) => t.contains('57') && !t.contains('1.343')),
         isEmpty);
+  });
+
+  testWidgets('"Lançamentos" conta todos, não só os que a home carregou',
+      (tester) async {
+    Get.put<ThemeController>(_Tema());
+    final home = Get.put<HomeController>(_Home());
+    home.transactions.value = List.generate(10, (_) => <String, dynamic>{});
+
+    final textos = await _abrirPerfil(tester);
+    expect(textos[textos.indexOf('Lançamentos') + 1], '$_totalNoBanco');
   });
 }

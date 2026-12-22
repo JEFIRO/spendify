@@ -22,6 +22,9 @@ class HomeController extends GetxController {
   var userEmail = ''.obs;
   var userName = ''.obs;
   var totalBalance = 0.0.obs;
+
+  /// Quantos lançamentos o cliente tem ao todo. Nulo até a primeira contagem.
+  final totalDeLancamentos = RxnInt();
   RxDouble newBalance = RxDouble(0.0);
   var imageUrl = ''.obs;
   var transactions = <Map<String, dynamic>>[].obs;
@@ -360,6 +363,21 @@ class HomeController extends GetxController {
       totalBalance.value = ((row?['balance'] as num?) ?? 0).toDouble();
     } catch (e) {
       debugPrint('HomeController: falha ao ler user_balances — $e');
+    }
+  }
+
+  /// Conta os lançamentos no banco. `transactions` não serve para isso: ela só
+  /// tem a página que a home carregou, de 10 em 10.
+  Future<void> contarLancamentos() async {
+    try {
+      final userId = supabaseC.auth.currentUser?.id;
+      if (userId == null) return;
+      totalDeLancamentos.value = await supabaseC
+          .from('transactions')
+          .count()
+          .eq('user_id', userId);
+    } catch (e) {
+      debugPrint('HomeController: falha ao contar lançamentos — $e');
     }
   }
 
