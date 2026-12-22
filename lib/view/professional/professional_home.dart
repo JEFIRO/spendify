@@ -32,11 +32,12 @@ class ProfessionalHome extends StatelessWidget {
           return const Center(child: CircularProgressIndicator());
         }
         if (ctrl.clientes.isEmpty) {
-          return FinCartaoVazio(
+          return FinVazioPuxavel(
             emoji: '🧑‍🤝‍🧑',
             texto: 'Nenhum cliente vinculado ainda.\n'
                 'Quando houver, eles aparecem aqui com o mês deles.',
             cores: cores,
+            aoPuxar: ctrl.carregar,
           );
         }
 

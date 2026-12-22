@@ -188,3 +188,41 @@ class FinCartaoVazio extends StatelessWidget {
     );
   }
 }
+
+/// Cartão de vazio que ainda assim recarrega quando se puxa.
+///
+/// Existe porque a versão ingênua — `if (lista.isEmpty) return
+/// FinCartaoVazio(...)` antes do RefreshIndicator — cria uma tela que não tem
+/// como sair do vazio: puxar não faz nada, porque o RefreshIndicator ficou no
+/// outro ramo do if, e um Container não rola. Justamente a tela que precisa
+/// recarregar é a que não recarrega, porque o cliente a abre esperando algo
+/// que ainda não chegou.
+///
+/// O ListView com AlwaysScrollableScrollPhysics é o que permite o gesto numa
+/// tela que não tem conteúdo suficiente para rolar.
+class FinVazioPuxavel extends StatelessWidget {
+  final String emoji;
+  final String texto;
+  final FinCores cores;
+  final Future<void> Function() aoPuxar;
+
+  const FinVazioPuxavel({
+    super.key,
+    required this.emoji,
+    required this.texto,
+    required this.cores,
+    required this.aoPuxar,
+  });
+
+  @override
+  Widget build(BuildContext context) => RefreshIndicator(
+        onRefresh: aoPuxar,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: [
+            SizedBox(height: MediaQuery.of(context).size.height * 0.18),
+            FinCartaoVazio(emoji: emoji, texto: texto, cores: cores),
+          ],
+        ),
+      );
+}

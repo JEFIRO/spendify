@@ -8,8 +8,26 @@ import 'package:spendify/controller/professional/advice_controller.dart';
 import 'package:spendify/model/advice_models.dart';
 import 'package:spendify/view/finance/finance_widgets.dart';
 
-class MyAdviceScreen extends StatelessWidget {
+/// Stateful de propósito, e não por capricho.
+///
+/// O controller é único (o contador do Perfil o observa), então `onInit` roda
+/// uma vez na vida do app. Numa StatelessWidget, reabrir esta tela não
+/// recarregaria nada: uma recomendação que chegasse depois só apareceria se o
+/// cliente fechasse e abrisse o app — e esta é exatamente a tela que ele abre
+/// para ver o que chegou. O `initState` daqui é o que a mantém viva.
+class MyAdviceScreen extends StatefulWidget {
   const MyAdviceScreen({super.key});
+
+  @override
+  State<MyAdviceScreen> createState() => _MyAdviceScreenState();
+}
+
+class _MyAdviceScreenState extends State<MyAdviceScreen> {
+  @override
+  void initState() {
+    super.initState();
+    myAdviceController().carregar();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -30,12 +48,13 @@ class MyAdviceScreen extends StatelessWidget {
           return const Center(child: CircularProgressIndicator());
         }
         if (ctrl.recomendacoes.isEmpty && ctrl.reunioes.isEmpty) {
-          return FinCartaoVazio(
+          return FinVazioPuxavel(
             emoji: '🤝',
             texto: 'Nada por aqui ainda.\n'
-                'Quando seu profissional recomendar algo ou marcar uma '
-                'conversa, aparece nesta tela.',
+                'Quando seu profissional recomendar algo\n'
+                'ou marcar uma conversa, aparece aqui.',
             cores: cores,
+            aoPuxar: ctrl.carregar,
           );
         }
 

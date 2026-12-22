@@ -15,8 +15,23 @@ PendingController pendingController() => Get.isRegistered<PendingController>()
     ? Get.find<PendingController>()
     : Get.put(PendingController());
 
-class PendingScreen extends StatelessWidget {
+/// Stateful pelo mesmo motivo de MyAdviceScreen: o controller é único, para
+/// o contador do Perfil observar um só, então `onInit` roda uma vez na vida
+/// do app. Sem o `initState` daqui, uma pendente criada depois — por um SMS,
+/// por uma conta fixa gerada hoje — não apareceria até o app reiniciar.
+class PendingScreen extends StatefulWidget {
   const PendingScreen({super.key});
+
+  @override
+  State<PendingScreen> createState() => _PendingScreenState();
+}
+
+class _PendingScreenState extends State<PendingScreen> {
+  @override
+  void initState() {
+    super.initState();
+    pendingController().carregar();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -62,11 +77,12 @@ class PendingScreen extends StatelessWidget {
           return const Center(child: CircularProgressIndicator());
         }
         if (ctrl.pendentes.isEmpty) {
-          return FinCartaoVazio(
+          return FinVazioPuxavel(
             emoji: '✅',
             texto: 'Nada esperando confirmação.\n'
                 'O que o app adivinhar aparece aqui antes de valer.',
             cores: cores,
+            aoPuxar: ctrl.carregar,
           );
         }
         return RefreshIndicator(

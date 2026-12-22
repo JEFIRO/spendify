@@ -39,11 +39,12 @@ class ClientDetailScreen extends StatelessWidget {
           return const Center(child: CircularProgressIndicator());
         }
         if (c == null) {
-          return FinCartaoVazio(
+          return FinVazioPuxavel(
             emoji: '🔒',
             texto: 'Não consegui abrir este cliente.\n'
                 'O vínculo pode ter sido encerrado.',
             cores: cores,
+            aoPuxar: ctrl.carregar,
           );
         }
 
