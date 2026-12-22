@@ -6,6 +6,15 @@ import 'package:spendify/config/app_theme.dart';
 class ThemeController extends GetxController {
   static ThemeController get to => Get.find();
 
+  /// O tema claro ainda tem telas quebradas (auditoria de 22/12/2026: 20 de 45
+  /// itens). Enquanto for falso, o app fica no escuro e a opção some do Perfil.
+  /// Quem já tinha escolhido o claro não perde a escolha: ela só não é lida.
+  static bool temaClaroLiberado = false;
+
+  /// O tema com que o app abre, dado o que o aparelho tinha guardado.
+  static bool abreNoEscuro(bool? guardado) =>
+      !temaClaroLiberado || (guardado ?? true);
+
   final _isDarkMode = true.obs;
 
   bool get isDarkMode => _isDarkMode.value;
@@ -29,7 +38,7 @@ class ThemeController extends GetxController {
 
   Future<void> _loadTheme() async {
     final prefs = await SharedPreferences.getInstance();
-    _isDarkMode.value = prefs.getBool('isDarkMode') ?? true;
+    _isDarkMode.value = abreNoEscuro(prefs.getBool('isDarkMode'));
     Get.changeTheme(
       _isDarkMode.value ? AppTheme.darkTheme() : AppTheme.lightTheme(),
     );

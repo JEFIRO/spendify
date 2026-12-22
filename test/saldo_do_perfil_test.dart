@@ -207,4 +207,27 @@ void main() {
     final textos = await _abrirPerfil(tester);
     expect(textos[textos.indexOf('Lançamentos') + 1], '$_totalNoBanco');
   });
+
+  group('tema claro fora do piloto', () {
+    tearDown(() => ThemeController.temaClaroLiberado = false);
+
+    test('quem tinha escolhido o claro abre no escuro', () {
+      expect(ThemeController.abreNoEscuro(false), isTrue);
+      expect(ThemeController.abreNoEscuro(null), isTrue);
+      ThemeController.temaClaroLiberado = true;
+      expect(ThemeController.abreNoEscuro(false), isFalse);
+      expect(ThemeController.abreNoEscuro(null), isTrue);
+    });
+
+    for (final liberado in [false, true]) {
+      testWidgets('"Aparência" no Perfil: $liberado', (tester) async {
+        ThemeController.temaClaroLiberado = liberado;
+        Get.put<ThemeController>(_Tema());
+        Get.put<HomeController>(_Home());
+        final textos = await _abrirPerfil(tester);
+        expect(textos.contains('Aparência'), liberado);
+        expect(textos, contains('Sair'));
+      });
+    }
+  });
 }

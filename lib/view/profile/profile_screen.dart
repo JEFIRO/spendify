@@ -157,22 +157,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
               onTap: () => Get.to(() => const PrivacyScreen()),
             ),
 
-            Obx(() => _SettingRow(
-              icon: themeCtrl.isDarkMode ? PhosphorIconsLight.moon : PhosphorIconsLight.sun,
-              label: 'Aparência',
-              trailing: Switch(
-                value: themeCtrl.isDarkMode,
-                onChanged: (_) => themeCtrl.toggleTheme(),
-                activeThumbColor: Colors.white,
-                activeTrackColor: AppColor.primary,
-                inactiveThumbColor: Colors.white,
-                inactiveTrackColor: isDark ? AppColor.darkElevated : const Color(0xFFE4E4E7),
-                trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
-              ),
-              textPrimary: textPrimary,
-              textMuted: textMuted,
-              divColor: divColor,
-            )),
+            if (ThemeController.temaClaroLiberado)
+              Obx(() => _SettingRow(
+                icon: themeCtrl.isDarkMode ? PhosphorIconsLight.moon : PhosphorIconsLight.sun,
+                label: 'Aparência',
+                trailing: Switch(
+                  value: themeCtrl.isDarkMode,
+                  onChanged: (_) => themeCtrl.toggleTheme(),
+                  activeThumbColor: Colors.white,
+                  activeTrackColor: AppColor.primary,
+                  inactiveThumbColor: Colors.white,
+                  inactiveTrackColor: isDark ? AppColor.darkElevated : const Color(0xFFE4E4E7),
+                  trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+                ),
+                textPrimary: textPrimary,
+                textMuted: textMuted,
+                divColor: divColor,
+              )),
 
             _SettingRow(
               icon: PhosphorIconsLight.headset,
