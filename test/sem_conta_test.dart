@@ -8,6 +8,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:spendify/model/monthly/monthly_transaction.dart';
 import 'package:spendify/model/transaction_model.dart';
 import 'package:spendify/model/wallet/entry_form.dart';
+import 'package:spendify/view/home/components/latest_expenses_card.dart';
 import 'package:spendify/view/monthly/monthly_transaction_list.dart';
 import 'package:spendify/view/wallet/settle_action.dart';
 
@@ -94,5 +95,11 @@ void main() {
     await _lista(tester, _doMes(noCartao: true));
     expect(find.text('no cartão'), findsOneWidget);
     expect(find.text('sem conta'), findsNothing);
+  });
+
+  test('"Últimas despesas" só diz Cartão para compra no cartão', () {
+    expect(rotuloDeOrigem(_doMes(noCartao: false), null), 'Sem conta');
+    expect(rotuloDeOrigem(_doMes(noCartao: true), null), 'Cartão');
+    expect(rotuloDeOrigem(_doMes(noCartao: false), 'Nubank'), 'Nubank');
   });
 }

@@ -125,13 +125,22 @@ class _LinhaDoTempo extends StatelessWidget {
       t: t,
       corDaCategoria: categoria?.cor,
       iconeDaCategoria: categoria?.icone ?? iconeDaCategoria(t.categoria),
-      // Sem conta é compra no cartão: ela é despesa no dia da compra, mas o
-      // dinheiro só sai quando a fatura é paga.
-      nomeDaConta: conta?.nome ?? (t.contaId == null ? 'Cartão' : '—'),
+      nomeDaConta: rotuloDeOrigem(t, conta?.nome),
       valoresVisiveis: valoresVisiveis,
       ligaAbaixo: ligaAbaixo,
     );
   }
+}
+
+/// De onde a despesa saiu, na segunda linha do item.
+///
+/// Compra no cartão não tem conta: ela é despesa no dia da compra, mas o
+/// dinheiro só sai quando a fatura é paga. Já a conta fixa cadastrada sem
+/// conta também não tem, e não é cartão — por isso a regra olha `noCartao`.
+String rotuloDeOrigem(Transaction t, String? nomeDaConta) {
+  if (nomeDaConta != null) return nomeDaConta;
+  if (t.noCartao) return 'Cartão';
+  return t.contaId == null ? 'Sem conta' : '—';
 }
 
 /// Um item da linha do tempo. Público e sem controlador por dentro: tudo que
