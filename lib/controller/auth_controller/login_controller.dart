@@ -9,6 +9,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/routes/app_pages.dart';
+import 'package:spendify/view/professional/professional_home.dart';
 import 'package:spendify/widgets/bottom_navigation.dart';
 
 import 'package:spendify/widgets/toast/custom_toast.dart';
@@ -17,6 +18,42 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class LoginController extends GetxController {
   RxBool isGoogleLoading = false.obs;
   RxBool isAppleLoading = false.obs;
+  RxBool isPasswordLoading = false.obs;
+
+  /// Entrada por e-mail e senha.
+  ///
+  /// Sem isto, **o profissional não tem como entrar no app**: a conta dele é
+  /// criada por quem administra, não por um Google pessoal, e a tela só
+  /// oferecia os provedores sociais. O painel profissional inteiro ficava
+  /// inalcançável pela interface — existia no banco e não existia para
+  /// ninguém.
+  Future<void> signInWithEmail(String email, String senha) async {
+    if (email.trim().isEmpty || senha.isEmpty) {
+      CustomToast.errorToast('Faltou algo', 'Preencha e-mail e senha.');
+      return;
+    }
+    isPasswordLoading.value = true;
+    try {
+      await supabaseC.auth.signInWithPassword(
+        email: email.trim(),
+        password: senha,
+      );
+      await _navigateAfterAuth();
+    } on AuthException catch (e) {
+      debugPrint('LoginController.signInWithEmail: ${e.message}');
+      CustomToast.errorToast(
+        'Não entrou',
+        e.message.contains('Invalid login credentials')
+            ? 'E-mail ou senha não conferem.'
+            : e.message,
+      );
+    } catch (e) {
+      debugPrint('LoginController.signInWithEmail: $e');
+      CustomToast.errorToast('Não entrou', 'Tente de novo em instantes.');
+    } finally {
+      isPasswordLoading.value = false;
+    }
+  }
 
   Future<void> signInWithGoogle() async {
     isGoogleLoading.value = true;
@@ -95,6 +132,27 @@ class LoginController extends GetxController {
     final user = supabaseC.auth.currentUser;
     if (user == null) return;
     final userId = user.id;
+
+    // Profissional vai direto ao painel dele.
+    //
+    // Esta checagem é irmã da do splash, e as duas precisam existir: o splash
+    // cobre quem reabre o app já logado, esta cobre quem acabou de entrar.
+    // Sem ela, o profissional caía no onboarding logo após o login e só
+    // chegava ao painel se fechasse e abrisse o app — pedindo, no caminho, a
+    // renda de alguém que não lança dinheiro nenhum.
+    try {
+      final quem = await supabaseC
+          .from('users')
+          .select('role')
+          .eq('id', userId)
+          .maybeSingle();
+      if (quem != null && quem['role'] == 'professional') {
+        Get.offAll(() => const ProfessionalHome());
+        return;
+      }
+    } catch (e) {
+      debugPrint('LoginController: leitura de role falhou — $e');
+    }
 
     // Ensure user row exists in public.users (stores name, email, balance).
     // ignoreDuplicates keeps existing balance untouched for returning users.

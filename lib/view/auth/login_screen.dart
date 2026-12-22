@@ -12,6 +12,9 @@ class LoginScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = Get.put(LoginController());
+    final email = TextEditingController();
+    final senha = TextEditingController();
+    final mostrarSenha = false.obs;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bg = isDark ? AppColor.darkBg : Colors.white;
     final textPrimary = isDark ? AppColor.textPrimary : const Color(0xFF09090B);
@@ -80,6 +83,84 @@ class LoginScreen extends StatelessWidget {
                 ),
 
                 const Spacer(flex: 2),
+
+                // E-mail e senha.
+                //
+                // Vem antes do Google de propósito: quem usa este caminho são
+                // as contas criadas por quem administra — o profissional, que
+                // não tem um Google do app. Quem é cliente reconhece o botão
+                // colorido de longe e desce direto até ele.
+                _Campo(
+                  controller: email,
+                  label: 'E-mail',
+                  tipo: TextInputType.emailAddress,
+                  cardBg: cardBg,
+                  border: border,
+                  textPrimary: textPrimary,
+                  textMuted: textMuted,
+                ),
+                const SizedBox(height: 10),
+                Obx(() => _Campo(
+                      controller: senha,
+                      label: 'Senha',
+                      oculto: !mostrarSenha.value,
+                      cardBg: cardBg,
+                      border: border,
+                      textPrimary: textPrimary,
+                      textMuted: textMuted,
+                      sufixo: GestureDetector(
+                        onTap: () => mostrarSenha.toggle(),
+                        child: Icon(
+                          mostrarSenha.value
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                          size: 20,
+                          color: textMuted,
+                        ),
+                      ),
+                    )),
+                const SizedBox(height: 12),
+                Obx(() => SizedBox(
+                      width: double.infinity,
+                      height: 52,
+                      child: ElevatedButton(
+                        onPressed: controller.isPasswordLoading.isTrue
+                            ? null
+                            : () => controller.signInWithEmail(
+                                email.text, senha.text),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColor.primary,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14)),
+                        ),
+                        child: controller.isPasswordLoading.isTrue
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                    strokeWidth: 2, color: Colors.white),
+                              )
+                            : const Text('Entrar',
+                                style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600)),
+                      ),
+                    )),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    Expanded(child: Divider(color: border)),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Text('ou',
+                          style: TextStyle(color: textMuted, fontSize: 13)),
+                    ),
+                    Expanded(child: Divider(color: border)),
+                  ],
+                ),
+                const SizedBox(height: 18),
 
                 // Google button
                 Obx(() => _SocialButton(
@@ -271,4 +352,66 @@ class _GooglePainter extends CustomPainter {
   @override
   bool shouldRepaint(_GooglePainter oldDelegate) =>
       oldDelegate.cutoutColor != cutoutColor;
+}
+
+
+/// Campo de texto da tela de entrada, no mesmo tom dos botões sociais.
+class _Campo extends StatelessWidget {
+  final TextEditingController controller;
+  final String label;
+  final bool oculto;
+  final TextInputType tipo;
+  final Widget? sufixo;
+  final Color cardBg;
+  final Color border;
+  final Color textPrimary;
+  final Color textMuted;
+
+  const _Campo({
+    required this.controller,
+    required this.label,
+    required this.cardBg,
+    required this.border,
+    required this.textPrimary,
+    required this.textMuted,
+    this.oculto = false,
+    this.tipo = TextInputType.text,
+    this.sufixo,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    OutlineInputBorder borda(Color c, [double w = 1]) => OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: c, width: w),
+        );
+
+    return TextField(
+      controller: controller,
+      obscureText: oculto,
+      keyboardType: tipo,
+      autocorrect: false,
+      enableSuggestions: false,
+      style: TextStyle(color: textPrimary, fontSize: 15),
+      decoration: InputDecoration(
+        labelText: label,
+        labelStyle: TextStyle(color: textMuted, fontSize: 14),
+        filled: true,
+        fillColor: cardBg,
+        suffixIcon: sufixo == null
+            ? null
+            : Padding(
+                padding: const EdgeInsets.only(right: 14),
+                child: sufixo,
+              ),
+        suffixIconConstraints:
+            const BoxConstraints(minWidth: 0, minHeight: 0),
+        border: borda(border),
+        enabledBorder: borda(border),
+        focusedBorder: borda(AppColor.primary, 2),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      ),
+    );
+  }
 }
