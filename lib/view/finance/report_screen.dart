@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/config/formatters.dart';
+import 'package:spendify/controller/finance/export_controller.dart';
 import 'package:spendify/controller/finance/report_controller.dart';
+import 'package:spendify/controller/plan_controller.dart';
 import 'package:spendify/model/month_report_model.dart';
 import 'package:spendify/view/finance/finance_widgets.dart';
 
@@ -30,6 +32,13 @@ class ReportScreen extends StatelessWidget {
             nomeDoCliente == null ? 'Relatório' : 'Relatório de $nomeDoCliente',
             style: TextStyle(
                 color: cores.texto, fontSize: 17, fontWeight: FontWeight.w600)),
+        actions: [
+          _BotaoExportar(
+              ctrl: ctrl,
+              cores: cores,
+              clientId: clientId,
+              nome: nomeDoCliente ?? 'Meu relatório'),
+        ],
       ),
       body: Obx(() {
         final r = ctrl.relatorio.value;
@@ -82,6 +91,56 @@ class ReportScreen extends StatelessWidget {
 }
 
 // ── peças comuns ────────────────────────────────────────────────────────────
+
+/// O botão de exportar.
+///
+/// Só aparece quando há relatório liberado E o plano permite. Some — não fica
+/// cinza — porque um botão desligado em cima de um relatório pronto parece
+/// defeito do app, e não é: é o plano. Quem não tem o plano descobre isso na
+/// tela de plano, com a frase inteira, não por um botão que não responde.
+class _BotaoExportar extends StatelessWidget {
+  final ReportController ctrl;
+  final FinCores cores;
+  final String? clientId;
+  final String nome;
+
+  const _BotaoExportar(
+      {required this.ctrl,
+      required this.cores,
+      required this.clientId,
+      required this.nome});
+
+  @override
+  Widget build(BuildContext context) {
+    final exp = Get.put(ExportController(), tag: clientId ?? 'eu');
+    final planos = planoAtual();
+
+    return Obx(() {
+      final r = ctrl.relatorio.value;
+      if (r == null || !r.liberado) return const SizedBox.shrink();
+      if (!planos.podeExportar) return const SizedBox.shrink();
+
+      if (exp.exportando.value) {
+        return const Padding(
+          padding: EdgeInsets.only(right: 18),
+          child: Center(
+            child: SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2)),
+          ),
+        );
+      }
+
+      return IconButton(
+        tooltip: 'Exportar em PDF',
+        icon: Icon(Icons.ios_share_rounded, color: cores.texto, size: 21),
+        onPressed: () =>
+            exp.exportar(relatorio: r, nome: nome, clientId: clientId),
+      );
+    });
+  }
+}
 
 class _Navegador extends StatelessWidget {
   final ReportController ctrl;

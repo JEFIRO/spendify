@@ -51,6 +51,30 @@ class TransactionRepository {
   }
 
   /// Movimentações de um tipo num mês, pela data que manda (`date`).
+  /// Todas as movimentações do mês, de qualquer tipo.
+  ///
+  /// Existe separado de [doMes] porque aquele filtra por tipo, e o anexo do
+  /// PDF precisa da lista inteira — receitas e despesas na mesma ordem
+  /// cronológica em que aconteceram. [userId] serve ao profissional lendo o
+  /// mês de um cliente vinculado; a RLS decide se ele pode.
+  Future<List<TransactionModel>> todasDoMes({
+    required DateTime mes,
+    String? userId,
+  }) async {
+    final inicio = DateTime(mes.year, mes.month, 1);
+    final fim = DateTime(mes.year, mes.month + 1, 0);
+    final rows = await supabaseC
+        .from('transactions')
+        .select()
+        .eq('user_id', userId ?? _uid)
+        .gte('date', _ymd(inicio))
+        .lte('date', _ymd(fim))
+        .order('date', ascending: true);
+    return rows
+        .map<TransactionModel>((r) => TransactionModel.fromJson(r))
+        .toList();
+  }
+
   Future<List<TransactionModel>> doMes({
     required DateTime mes,
     required String tipo,

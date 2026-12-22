@@ -8,6 +8,7 @@ import 'package:spendify/main.dart';
 import 'package:spendify/model/finance_models.dart';
 import 'package:spendify/services/csv_import_service.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
+import 'package:spendify/controller/plan_controller.dart';
 
 class CsvImportController extends GetxController {
   final _fin = FinanceRepository();
@@ -36,8 +37,16 @@ class CsvImportController extends GetxController {
       validas.where((l) => !_jaImportados.contains(l.hash)).toList();
   int get repetidas => validas.length - novas.length;
 
-  /// No plano grátis é uma importação por mês (critério 5 do PRD).
-  bool get limiteAtingido => importacoesNoMes.value >= 1;
+  /// O limite de importações do mês vem do plano, não de um número aqui.
+  ///
+  /// Antes era `>= 1` fixo: o critério 5 passava por coincidência, porque
+  /// todo mundo era tratado como plano grátis — inclusive quem paga. Agora
+  /// `null` quer dizer ilimitado, e é diferente de zero.
+  bool get limiteAtingido {
+    final limite = planoAtual().limiteCsvMes;
+    if (limite == null) return false;
+    return importacoesNoMes.value >= limite;
+  }
 
   @override
   void onInit() {
@@ -146,8 +155,12 @@ class CsvImportController extends GetxController {
     if (uid == null) return;
 
     if (limiteAtingido) {
-      CustomToast.errorToast('Limite do plano grátis',
-          'Você já importou uma planilha este mês.');
+      final p = planoAtual().plano.value;
+      CustomToast.errorToast(
+          'Limite do plano ${p.nome}',
+          p.limiteCsvMes == 1
+              ? 'Você já importou uma planilha este mês.'
+              : 'Você já importou ${p.limiteCsvMes} planilhas este mês.');
       return;
     }
 
