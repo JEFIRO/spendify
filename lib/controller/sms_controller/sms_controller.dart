@@ -19,6 +19,9 @@ class _SmsPayload {
 List<SmsTransaction> _parseInIsolate(List<_SmsPayload> payloads) {
   final results = <SmsTransaction>[];
   for (final p in payloads) {
+    // Mensagem de pessoa não é extrato. O filtro vem antes do parser para
+    // que o corpo de uma conversa pessoal nem chegue a ser analisado.
+    if (!SmsParserService.remetenteDeServico(p.sender)) continue;
     final parsed = SmsParserService.parseAll([p.body], sender: p.sender);
     for (final tx in parsed) {
       results.add(SmsTransaction(

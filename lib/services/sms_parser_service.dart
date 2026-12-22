@@ -62,6 +62,52 @@ class SmsParserService {
     caseSensitive: false,
   );
 
+  // ── Operacao que NAO aconteceu ──────────────────────────────────────────
+  // O caso que motivou esta lista: "sua transacao nao foi concluida, verifique
+  // se ha saldo suficiente" virava uma despesa de R$ 8,00. A mensagem tem
+  // valor, tem "transacao", e o parser lia o valor e o verbo — mas o dinheiro
+  // nunca saiu da conta. Aviso de recusa nao e lancamento, e e por isso que
+  // estas mensagens sao DESCARTADAS inteiras, nao convertidas em outro tipo.
+  //
+  // Comparadas contra o texto sem acento (`_semAcento`): o mesmo banco manda
+  // "nao concluida" e "não concluída" conforme o canal.
+  static const _recusaKeywords = [
+    'nao foi concluida', 'nao foi concluido', 'nao concluida',
+    'nao concluido', 'nao foi efetivada', 'nao foi realizada',
+    'nao foi processada', 'nao foi possivel concluir',
+    'nao foi possivel realizar', 'nao foi possivel processar',
+    'nao autorizada', 'nao autorizado', 'nao aprovada', 'nao aprovado',
+    'recusada', 'recusado', 'negada', 'negado',
+    'cancelada', 'cancelado', 'cancelamento',
+    'saldo insuficiente', 'saldo e insuficiente', 'sem saldo',
+    'saldo suficiente', 'limite insuficiente', 'fundos insuficientes',
+    'transacao invalida', 'falha na transacao', 'nao efetivada',
+  ];
+
+  /// Operacao revertida. Ela nunca pode virar despesa, mesmo quando a
+  /// mensagem tambem fala em "compra" ou "pagamento": o dinheiro voltou.
+  ///
+  /// Sem esta regra, "Compra de R$ 25,90 estornada" caía em `isDebit` por
+  /// causa de "compra" e `isCredit` por causa de "estornada", e o desempate
+  /// do parser escolhia despesa — lançando de novo o gasto que o banco
+  /// acabara de devolver.
+  static const _estornoKeywords = [
+    'estorno', 'estornada', 'estornado', 'reembolso', 'reembolsada',
+    'reembolsado', 'devolucao', 'devolvida', 'devolvido',
+  ];
+
+  /// Sem acento e em caixa baixa, para as duas listas acima.
+  static String _semAcento(String s) {
+    const de = 'áàâãäéèêëíìîïóòôõöúùûüç';
+    const para = 'aaaaaeeeeiiiiooooouuuuc';
+    final sb = StringBuffer();
+    for (final ch in s.toLowerCase().split('')) {
+      final i = de.indexOf(ch);
+      sb.write(i == -1 ? ch : para[i]);
+    }
+    return sb.toString();
+  }
+
   // ── Natureza da operacao ────────────────────────────────────────────────
   static const _debitKeywords = [
     'compra aprovada', 'compra', 'debitado', 'debitada', 'debito', 'débito',
@@ -214,6 +260,37 @@ class SmsParserService {
   }
 
   // ── API ─────────────────────────────────────────────────────────────────
+  /// A mensagem veio de um remetente de serviço, e não de uma pessoa?
+  ///
+  /// O PRD manda processar só remetentes reconhecidos, e a razão não é só
+  /// acerto do parser: é minimização. Ler a conversa da família com a escola
+  /// ou com o médico para procurar "R$" é varrer a vida inteira da pessoa
+  /// atrás de uma compra.
+  ///
+  /// Banco no Brasil manda de nome ("Nubank") ou de código curto ("24040").
+  /// Pessoa manda de telefone com DDD. Então a regra é: nome conhecido passa;
+  /// código curto passa; telefone NÃO passa, mesmo que a mensagem fale em
+  /// dinheiro. Um Pix que um parente avisou por SMS não é extrato.
+  ///
+  /// Isto deixa passar o SMS de um banco que não está na lista e manda de um
+  /// remetente longo e desconhecido — fica registrado como limitação, e o
+  /// conserto é acrescentar o nome, não afrouxar a regra.
+  static bool remetenteDeServico(String sender) {
+    if (sender.trim().isEmpty) return false;
+    if (_bankFromSender(sender) != null) return true;
+
+    final so = sender.replaceAll(RegExp(r'[^0-9]'), '');
+    final soDigitos = so.length == sender.replaceAll(RegExp(r'[\s\+\-\(\)]'), '').length;
+
+    // Código curto de serviço: até 6 dígitos. Telefone brasileiro tem 10 ou
+    // mais (com DDD), 12 ou 13 com o código do país.
+    if (soDigitos && so.isNotEmpty) return so.length <= 6;
+
+    // Remetente alfanumérico (nome de serviço), sem espaço: aceita. Operadora
+    // e banco usam isso; pessoa, não.
+    return !sender.trim().contains(' ');
+  }
+
   static List<SmsTransaction> parseAll(List<String> messages, {String sender = ''}) {
     final results = <SmsTransaction>[];
     final seen = <String>{};
@@ -254,8 +331,48 @@ class SmsParserService {
     return double.tryParse(s);
   }
 
+  /// Indícios de que a mensagem é golpe ou propaganda, não extrato.
+  ///
+  /// Descoberto por teste: "ATENCAO: debito de R$ 890,00 nao reconhecido.
+  /// Cancele em www.banco-seguro.net" e "Voce ganhou R$ 500,00! Resgate
+  /// agora: http://premio.co/abc" viravam lançamento. O primeiro sujava o mês
+  /// do cliente com uma despesa que não existiu; e, pior que o valor errado,
+  /// um golpe que entra como lançamento ganha a aparência de algo que o app
+  /// reconheceu como legítimo.
+  ///
+  /// A regra mais forte é o link: aviso de transação de banco NÃO traz link.
+  /// Golpe sempre traz, porque o link é o objetivo dele. O custo de errar é
+  /// assimétrico e decide o desenho: deixar de lançar uma compra real é
+  /// chato e a pessoa corrige à mão; lançar um golpe não tem conserto do
+  /// lado de cá. Então na dúvida o parser recusa.
+  static final _linkRegex = RegExp(
+    r'(https?://|www\.|bit\.ly|tinyurl|[a-z0-9\-]+\.(com|net|br|site|co|link|info|xyz|online|app)\b)',
+    caseSensitive: false,
+  );
+
+  /// Iscas: o que o golpe precisa dizer para a pessoa clicar, e o que a
+  /// propaganda diz para parecer dinheiro entrando.
+  static const _iscaKeywords = [
+    'voce ganhou', 'resgate', 'premio', 'premiado', 'sorteio',
+    'regularize', 'regularizar', 'nao reconhecido', 'nao reconhecida',
+    'sera encerrada', 'sera bloqueado', 'sera bloqueada', 'foi bloqueado',
+    'foi bloqueada', 'atualize seus dados', 'recadastr',
+    'clique', 'acesse o link', 'evite o bloqueio', 'urgente',
+    'cashback', 'aproveite', 'ate r\$', 'promocao', 'desconto de ate',
+  ];
+
+  static bool _pareceGolpeOuPropaganda(String message) {
+    if (_linkRegex.hasMatch(message)) return true;
+    final limpo = _semAcento(message);
+    return _iscaKeywords.any(limpo.contains);
+  }
+
   static SmsTransaction? _parse(String message, {String sender = ''}) {
     final lower = message.toLowerCase();
+
+    // Golpe e propaganda saem antes de tudo, inclusive antes de procurar
+    // valor: nada de bom vem de tentar interpretar essas mensagens.
+    if (_pareceGolpeOuPropaganda(message)) return null;
 
     // Descarta codigo de verificacao antes de qualquer coisa
     if (lower.contains('codigo') || lower.contains('código') ||
@@ -263,6 +380,12 @@ class SmsParserService {
         lower.contains('não compartilhe') || lower.contains('senha')) {
       return null;
     }
+
+    // Recusa, negativa ou cancelamento: a operacao nao aconteceu, e nenhum
+    // lancamento sai daqui. Antes de procurar valor, de proposito — o valor
+    // existe na mensagem e e justamente ele que nao pode virar despesa.
+    final semAcento = _semAcento(message);
+    if (_recusaKeywords.any(semAcento.contains)) return null;
 
     final amountMatch = _amountRegex.firstMatch(lower) ??
         _amountKeywordRegex.firstMatch(lower) ??
@@ -300,9 +423,13 @@ class SmsParserService {
     final isCredit = _creditKeywords.any((k) => lower.contains(k));
     if (!isDebit && !isCredit) return null;
 
+    // Estorno manda sobre debito: "compra estornada" tem as duas palavras, e
+    // sem esta linha o desempate abaixo a lancaria como despesa.
+    final ehEstorno = _estornoKeywords.any(semAcento.contains);
+
     // "Pix" sozinho nao diz o sentido; so entra se houver enviado/recebido,
     // o que os blocos acima ja cobrem.
-    final type = isCredit && !isDebit ? 'income' : 'expense';
+    final type = ehEstorno || (isCredit && !isDebit) ? 'income' : 'expense';
 
     String merchant = 'Desconhecido';
 

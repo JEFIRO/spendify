@@ -221,7 +221,17 @@ class VoiceParserService {
         r'\b(?:' + todas + r')(?:\s+(?:e\s+)?(?:' + todas + r'))*\b',
         caseSensitive: false,
       );
-      return input.replaceFirstMapped(padrao, (_) => total.toInt().toString());
+      final m = padrao.firstMatch(input);
+      if (m == null) return input;
+
+      // "2 mil" chegava aqui e saía "2 1000": o multiplicador era convertido
+      // sozinho e o regex de valor depois lia só o "2". Quando há algarismo
+      // imediatamente antes, a conversão por extenso não é da conta dele —
+      // o sufixo `mil` do regex de valor resolve, e melhor.
+      final antes = input.substring(0, m.start);
+      if (RegExp(r'\d\s*$').hasMatch(antes)) return input;
+
+      return input.replaceRange(m.start, m.end, total.toInt().toString());
     }
     return input;
   }
@@ -294,7 +304,11 @@ class VoiceParserService {
     double? amount;
     final amountRegex = RegExp(
       r'(?:r\$\s*|rs\.?\s*)?'
-      r'(\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)'
+      // A primeira alternativa exige PELO MENOS um grupo de milhar. Com
+      // `(?:\.\d{3})*` ela aceitava zero grupos e então `\d{1,3}` casava só
+      // os três primeiros dígitos: "1500" virava "150" e "dois mil reais"
+      // chegava como R$ 200,00 — dez vezes menos, sem nenhum aviso.
+      r'(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)'
       r'\s*(mil|k|milh(?:ao|ão|oes|ões))?'
       r'(?:\s*(?:reais|real|pila|conto|contos|pau|mangos?))?',
       caseSensitive: false,
