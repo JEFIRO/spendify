@@ -61,7 +61,7 @@ class ProfessionalController extends GetxController {
         userId: c.clientId,
         depois: {'status': 'approved', 'mes': mes.toIso8601String()},
       );
-      await carregar();
+      await _recarregar(c.clientId);
       CustomToast.successToast('Aprovado',
           'O mês de ${c.name} foi aprovado e o relatório liberado.');
     } catch (e) {
@@ -86,12 +86,21 @@ class ProfessionalController extends GetxController {
         mes: mes,
         nota: nota.trim(),
       );
-      await carregar();
+      await _recarregar(c.clientId);
       CustomToast.successToast('Pedido enviado',
           '${c.name} voltou a poder editar o mês.');
     } catch (e) {
       debugPrint('ProfessionalController.pedirComplementacao: $e');
       CustomToast.errorToast('Não consegui enviar', e.toString());
+    }
+  }
+
+  /// A lista e a ficha que está aberta por cima dela. Sem a segunda, "Esperando
+  /// sua revisão" continuava na tela depois de respondido.
+  Future<void> _recarregar(String clientId) async {
+    await carregar();
+    if (Get.isRegistered<ClientDetailController>(tag: clientId)) {
+      await Get.find<ClientDetailController>(tag: clientId).carregar();
     }
   }
 }
@@ -119,9 +128,10 @@ class ClientDetailController extends GetxController {
   Future<void> carregar() async {
     carregando.value = true;
     try {
-      final agora = DateTime.now();
-      cliente.value = await _repo.cliente(clientId);
-      categorias.value = await _repo.porCategoria(clientId, agora);
+      final c = await _repo.cliente(clientId);
+      cliente.value = c;
+      categorias.value =
+          await _repo.porCategoria(clientId, c?.mes ?? DateTime.now());
       historico.value = await _repo.comparacaoMensal(clientId);
       anotacoes.value = await _repo.anotacoes(clientId);
     } catch (e) {

@@ -10,7 +10,10 @@ import 'package:spendify/model/month_report_model.dart';
 /// leitura é permitida é a RLS, e quem decide se o relatório existe é a
 /// função no banco. Aqui não há nenhuma das duas regras repetida.
 class ReportController extends GetxController {
-  ReportController({this.clientId});
+  ReportController({this.clientId, DateTime? mes})
+      : mes = _primeiroDia(mes ?? DateTime.now()).obs;
+
+  static DateTime _primeiroDia(DateTime d) => DateTime(d.year, d.month);
 
   /// Nulo = o próprio usuário.
   final String? clientId;
@@ -19,7 +22,9 @@ class ReportController extends GetxController {
 
   final relatorio = Rxn<MonthReport>();
   final carregando = false.obs;
-  final mes = DateTime(DateTime.now().year, DateTime.now().month).obs;
+
+  /// Abre no corrente, a não ser que quem chamou peça outro.
+  final Rx<DateTime> mes;
 
   @override
   void onInit() {

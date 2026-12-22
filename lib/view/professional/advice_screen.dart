@@ -15,11 +15,16 @@ class AdviceScreen extends StatelessWidget {
     super.key,
     required this.clientId,
     required this.clientName,
+    this.mes,
   });
+
+  /// O mês em revisão, para a recomendação sair no relatório certo.
+  final DateTime? mes;
 
   @override
   Widget build(BuildContext context) {
-    final ctrl = Get.put(AdviceController(clientId), tag: 'advice_$clientId');
+    final ctrl = Get.put(AdviceController(clientId, mes: mes),
+        tag: 'advice_$clientId');
     final cores = FinCores(Theme.of(context).brightness == Brightness.dark);
 
     return Scaffold(

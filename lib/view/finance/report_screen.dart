@@ -15,11 +15,14 @@ class ReportScreen extends StatelessWidget {
   final String? clientId;
   final String? nomeDoCliente;
 
-  const ReportScreen({super.key, this.clientId, this.nomeDoCliente});
+  /// Em que mês abrir. Nulo = o corrente.
+  final DateTime? mes;
+
+  const ReportScreen({super.key, this.clientId, this.nomeDoCliente, this.mes});
 
   @override
   Widget build(BuildContext context) {
-    final ctrl = Get.put(ReportController(clientId: clientId),
+    final ctrl = Get.put(ReportController(clientId: clientId, mes: mes),
         tag: clientId ?? 'eu');
     final cores = FinCores(Theme.of(context).brightness == Brightness.dark);
 

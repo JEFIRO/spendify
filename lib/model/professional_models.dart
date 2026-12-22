@@ -21,6 +21,10 @@ class ClientOverview {
   final DateTime? nextMeetingAt;
   final int pendingRecommendations;
 
+  /// De que mês são o estado e os números daqui: o mais antigo que espera
+  /// revisão ou, sem nenhum, o corrente. Quem escolhe é a view.
+  final DateTime? closureMonth;
+
   const ClientOverview({
     required this.clientId,
     required this.name,
@@ -37,6 +41,7 @@ class ClientOverview {
     required this.pendingCount,
     this.nextMeetingAt,
     required this.pendingRecommendations,
+    this.closureMonth,
   });
 
   factory ClientOverview.fromJson(Map<String, dynamic> j) => ClientOverview(
@@ -60,14 +65,29 @@ class ClientOverview {
             : DateTime.parse(j['next_meeting_at'] as String).toLocal(),
         pendingRecommendations:
             (j['pending_recommendations'] as num?)?.toInt() ?? 0,
+        closureMonth: j['closure_month'] == null
+            ? null
+            : DateTime.parse(j['closure_month'] as String),
       );
 
   static double _num(dynamic v) => (v as num?)?.toDouble() ?? 0;
 
+  /// O mês em revisão. Aprovar "o mês de hoje" não servia: um mês se encerra
+  /// depois que acaba, e novembro enviado em dezembro nunca seria aprovado.
+  DateTime get mes {
+    final agora = DateTime.now();
+    return closureMonth ?? DateTime(agora.year, agora.month);
+  }
+
+  bool get mesJaPassou {
+    final agora = DateTime.now();
+    return mes.isBefore(DateTime(agora.year, agora.month));
+  }
+
   /// Está esperando o profissional olhar.
   bool get esperaRevisao => closureStatus == ClosureStatus.submitted;
 
-  /// Gastou mais do que entrou neste mês.
+  /// Gastou mais do que entrou no mês.
   bool get noVermelho => monthMargin < 0;
 }
 

@@ -28,12 +28,16 @@ class AdviceRepository {
     required String clientId,
     required String titulo,
     String? corpo,
+    DateTime? mes,
   }) async {
     await supabaseC.from('recommendations').insert({
       'professional_id': _uid,
       'client_id': clientId,
       'title': titulo,
       if (corpo != null && corpo.trim().isNotEmpty) 'body': corpo.trim(),
+      if (mes != null)
+        'reference_month':
+            DateTime(mes.year, mes.month).toIso8601String().split('T').first,
     });
   }
 

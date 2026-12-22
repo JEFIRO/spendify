@@ -66,7 +66,11 @@ class ClientDetailScreen extends StatelessWidget {
               _AtalhoRelatorio(c: c, cores: cores),
               const SizedBox(height: 22),
               if (ctrl.categorias.isNotEmpty) ...[
-                _Titulo('Para onde foi o dinheiro este mês', cores),
+                _Titulo(
+                    c.mesJaPassou
+                        ? 'Para onde foi o dinheiro em ${Fmt.monthName(c.mes)}'
+                        : 'Para onde foi o dinheiro este mês',
+                    cores),
                 const SizedBox(height: 10),
                 ...ctrl.categorias.take(8).map((e) => Padding(
                       padding: const EdgeInsets.only(bottom: 8),
@@ -112,7 +116,8 @@ class _AtalhoPlano extends StatelessWidget {
   @override
   Widget build(BuildContext context) => InkWell(
         onTap: () => Get.to(
-            () => AdviceScreen(clientId: c.clientId, clientName: c.name)),
+            () => AdviceScreen(
+                clientId: c.clientId, clientName: c.name, mes: c.mes)),
         borderRadius: BorderRadius.circular(14),
         child: Container(
           padding: const EdgeInsets.all(16),
@@ -172,7 +177,7 @@ class _Revisar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final mes = DateTime(DateTime.now().year, DateTime.now().month, 1);
+    final mes = c.mes;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 18),
@@ -185,7 +190,7 @@ class _Revisar extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Esperando sua revisão',
+          Text('Esperando sua revisão: ${Fmt.monthYear(mes)}',
               style: TextStyle(
                   color: cores.texto,
                   fontSize: 17,
@@ -377,7 +382,8 @@ class _DialogoDeAprovacaoState extends State<_DialogoDeAprovacao> {
 
     return AlertDialog(
       backgroundColor: cores.elevado,
-      title: Text('Aprovar o mês de ${widget.c.name}?',
+      title: Text(
+          'Aprovar ${Fmt.monthYear(widget.mes)} de ${widget.c.name}?',
           style: TextStyle(color: cores.texto, fontSize: 18)),
       content: SingleChildScrollView(
         child: Column(
@@ -724,7 +730,8 @@ class _AtalhoRelatorio extends StatelessWidget {
   @override
   Widget build(BuildContext context) => InkWell(
         onTap: () => Get.to(() =>
-            ReportScreen(clientId: c.clientId, nomeDoCliente: c.name)),
+            ReportScreen(
+                clientId: c.clientId, nomeDoCliente: c.name, mes: c.mes)),
         borderRadius: BorderRadius.circular(14),
         child: Container(
           padding: const EdgeInsets.all(16),

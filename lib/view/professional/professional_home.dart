@@ -151,7 +151,9 @@ class _Cartao extends StatelessWidget {
             Row(
               children: [
                 _Metrica(
-                    rotulo: 'Margem do mês',
+                    rotulo: c.mesJaPassou
+                        ? 'Margem de ${Fmt.monthName(c.mes)}'
+                        : 'Margem do mês',
                     valor: Fmt.money(c.monthMargin),
                     cor: c.noVermelho ? AppColor.expense : AppColor.income,
                     cores: cores),

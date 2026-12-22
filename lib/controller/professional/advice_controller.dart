@@ -8,7 +8,10 @@ import 'package:spendify/widgets/toast/custom_toast.dart';
 /// Recomendações e reuniões de um cliente, do lado do profissional.
 class AdviceController extends GetxController {
   final String clientId;
-  AdviceController(this.clientId);
+  AdviceController(this.clientId, {this.mes});
+
+  /// O mês em revisão: é no relatório dele que a recomendação aparece.
+  final DateTime? mes;
 
   final _repo = AdviceRepository();
 
@@ -43,7 +46,7 @@ class AdviceController extends GetxController {
     }
     try {
       await _repo.recomendar(
-          clientId: clientId, titulo: titulo, corpo: corpo);
+          clientId: clientId, titulo: titulo, corpo: corpo, mes: mes);
       await carregar();
       CustomToast.successToast(
           'Enviado', 'A recomendação foi para o cliente decidir.');
