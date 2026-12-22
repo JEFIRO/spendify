@@ -63,6 +63,76 @@ class NotificationService {
 
   // ── Budget alert (immediate) ───────────────────────────────────────────────
 
+  // ── Alertas do PRD (seção 6) ──────────────────────────────────────────────
+  //
+  // Dois métodos genéricos, usados por PrdAlertsService. O id vem de fora e é
+  // derivado do evento ("fatura do cartão X em dezembro"), nunca de um
+  // contador: reagendar o mesmo evento SUBSTITUI o aviso anterior em vez de
+  // empilhar um segundo. É o que impede o cliente de receber o mesmo
+  // vencimento três vezes porque abriu o app três vezes.
+  static const _prdChannelId = 'prd_alerts';
+
+  static const _detalhesPrd = NotificationDetails(
+    android: AndroidNotificationDetails(
+      _prdChannelId, 'Avisos do acompanhamento',
+      channelDescription:
+          'Vencimentos, fechamento de fatura, encerramento do mês, reunião e relatório',
+      importance: Importance.high,
+      priority: Priority.high,
+      icon: _icon,
+    ),
+    iOS: DarwinNotificationDetails(),
+  );
+
+  /// Mostra agora.
+  static Future<void> mostrarAgora({
+    required int id,
+    required String titulo,
+    required String corpo,
+  }) async {
+    if (!_initialized) return;
+    try {
+      await _plugin.show(id, titulo, corpo, _detalhesPrd);
+    } catch (e) {
+      debugPrint('mostrarAgora($id): $e');
+    }
+  }
+
+  /// Agenda para uma data. No passado, não agenda nada.
+  static Future<void> agendarPara({
+    required int id,
+    required String titulo,
+    required String corpo,
+    required DateTime quando,
+  }) async {
+    if (!_initialized) return;
+    if (quando.isBefore(DateTime.now())) return;
+    try {
+      await _plugin.zonedSchedule(
+        id,
+        titulo,
+        corpo,
+        tz.TZDateTime.from(quando, tz.local),
+        _detalhesPrd,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+      );
+    } catch (e) {
+      debugPrint('agendarPara($id): $e');
+    }
+  }
+
+  /// Cancela um aviso agendado.
+  static Future<void> cancelar(int id) async {
+    if (!_initialized) return;
+    try {
+      await _plugin.cancel(id);
+    } catch (e) {
+      debugPrint('cancelar($id): $e');
+    }
+  }
+
   static Future<void> showBudgetAlert({
     required String title,
     required String body,
