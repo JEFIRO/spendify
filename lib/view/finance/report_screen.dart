@@ -277,7 +277,11 @@ class _Categorias extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final maior = itens.first.total;
+    // O maior é calculado, não presumido. Tomar `itens.first` dava a barra
+    // certa só enquanto o banco mandasse a lista ordenada — e quando a
+    // ordenação dele estava errada, a barra mentia junto, sem avisar.
+    final maior =
+        itens.fold<double>(0, (m, c) => c.total > m ? c.total : m);
     return _Bloco(
       titulo: 'Para onde foi o dinheiro',
       cores: cores,
