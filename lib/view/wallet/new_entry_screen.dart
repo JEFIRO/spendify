@@ -38,6 +38,11 @@ const Color _iconeCinza = Color(0xFFB0B0B0);
 const Color _rotuloCinza = Color(0xFF9AA0A6);
 const double _colunaDoIcone = 64;
 
+/// O campo de categoria não traz margem própria, porque na tela de Conta quem
+/// dá a margem é a lista. Aqui quem dá é cada linha: sem isto o disco encostava
+/// na borda da tela, fora da coluna da Conta logo abaixo.
+const _margemDaCategoria = EdgeInsets.fromLTRB(_colunaDoIcone, 8, 16, 0);
+
 final NumberFormat _real =
     NumberFormat.currency(locale: 'pt_BR', symbol: r'R$');
 final DateFormat _dia = DateFormat('dd/MM/yyyy', 'pt_BR');
@@ -516,9 +521,15 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
                     ? _blocoDaDivisao(destaque)
                     : Column(
                         children: [
-                          _linhaCategoria(destaque),
+                          Padding(
+                            padding: _margemDaCategoria,
+                            child: _linhaCategoria(destaque),
+                          ),
                           const _Divisor(),
-                          _linhaSubcategoria(destaque),
+                          Padding(
+                            padding: _margemDaCategoria,
+                            child: _linhaSubcategoria(destaque),
+                          ),
                         ],
                       )),
                 const _Divisor(),
@@ -885,12 +896,14 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
       final fechada = falta == 0 && f.partes.isNotEmpty;
 
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        // Começa na coluna dos ícones, e não na do texto: a linha leva nome,
+        // valor e dois botões, e em 360 de largura o nome não caberia.
+        padding: const EdgeInsets.fromLTRB(24, 8, 8, 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+              padding: const EdgeInsets.only(right: 16, bottom: 8),
               child: Row(
                 children: [
                   const Expanded(

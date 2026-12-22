@@ -47,7 +47,7 @@ class CategoryPickerField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 2),
+          padding: const EdgeInsets.only(bottom: 2),
           child: Text(rotulo,
               style: const TextStyle(color: _cinzaTexto, fontSize: 12)),
         ),
@@ -71,7 +71,7 @@ class CategoryPickerField extends StatelessWidget {
                               size: 19, color: sobreODisco(cor)),
                         ),
                       ),
-                      const SizedBox(width: 14),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           nome,
