@@ -168,3 +168,15 @@ Contributions are welcome! Fork the repository and open a pull request with your
 ## License
 
 This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
+
+### Procedência
+
+Este repositório deriva do [Spendify](https://github.com/Ankit180898/spendify),
+de Ankit180898. O README do projeto original declara licença MIT, mas o arquivo
+`LICENSE` que ele cita não existe no repositório dele (o link responde 404). O
+arquivo `LICENSE` deste repositório foi escrito a partir daquela declaração, e
+preserva o aviso de copyright do autor original ao lado do das modificações.
+
+Antes de qualquer uso comercial, vale obter do autor original uma confirmação
+por escrito da licença — uma frase no README não é o mesmo que a concessão
+formalizada em arquivo.
