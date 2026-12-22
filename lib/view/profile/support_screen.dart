@@ -57,7 +57,7 @@ class _SupportScreenState extends State<SupportScreen> {
         'message': _messageCtrl.text.trim(),
       });
       if (mounted) {
-        CustomToast.successToast('Enviado!', 'We\'ll get back to you shortly');
+        CustomToast.successToast('Enviado!', 'Respondemos em breve');
         Get.back();
       }
     } catch (e) {
@@ -116,7 +116,7 @@ class _SupportScreenState extends State<SupportScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('We\'re here to help', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600)),
+                        const Text('Estamos aqui para ajudar', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600)),
                         const SizedBox(height: 3),
                         Text('Respondemos em até 24 horas', style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 12)),
                       ],

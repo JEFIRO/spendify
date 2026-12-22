@@ -649,7 +649,7 @@ class _TopSectionState extends State<_TopSection> {
             Row(
               children: [
                 Text(
-                  'Daily ${isExpense ? 'spend' : 'income'}',
+                  isExpense ? 'Gasto por dia' : 'Receita por dia',
                   style: TextStyle(
                     color: textDim,
                     fontSize: 11,
@@ -950,7 +950,7 @@ class _CategoryBreakdownState extends State<_CategoryBreakdown> {
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      'No ${isExpense ? 'expense' : 'income'} categories this month',
+                      'Nenhuma categoria de ${isExpense ? 'despesa' : 'receita'} neste mês',
                       style: TextStyle(color: textMuted, fontSize: 13),
                     ),
                   ],
@@ -1036,7 +1036,7 @@ class _CategoryBreakdownState extends State<_CategoryBreakdown> {
                 child: Padding(
                   padding: const EdgeInsets.only(top: 8, bottom: 4),
                   child: Text(
-                    '+ ${sorted.length - 5} more categories',
+                    '+ ${sorted.length - 5} categorias',
                     style: const TextStyle(
                       color: AppColor.primary,
                       fontSize: 12,
@@ -1285,7 +1285,7 @@ class _TransactionsSection extends StatelessWidget {
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      'No ${isExpense ? 'expenses' : 'income'} this month',
+                      'Nenhuma ${isExpense ? 'despesa' : 'receita'} neste mês',
                       style: TextStyle(color: textMuted, fontSize: 13),
                     ),
                   ],

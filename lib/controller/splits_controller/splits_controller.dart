@@ -178,7 +178,7 @@ class SplitsController extends GetxController {
 
               await NotificationService.showSplitAlert(
                 title: 'Novo participante',
-                body: '$name just joined this group.',
+                body: '$name entrou neste grupo.',
               );
             } catch (_) {}
           },
@@ -205,7 +205,7 @@ class SplitsController extends GetxController {
 
               await NotificationService.showSplitAlert(
                 title: 'Participante saiu',
-                body: '$name left this group.',
+                body: '$name saiu deste grupo.',
               );
             } catch (_) {}
 
@@ -383,7 +383,7 @@ class SplitsController extends GetxController {
         await supabaseC.from('transactions').insert({
           'user_id': uid,
           'amount': share.amountOwed,
-          'description': '$settlerName settled "${split.title}"',
+          'description': '$settlerName quitou "${split.title}"',
           'type': 'income',
           'category': split.category,
           'date': DateTime.now().toIso8601String().substring(0, 10),

@@ -137,7 +137,7 @@ class GroupsController extends GetxController {
       }
 
       await fetchGroups();
-      CustomToast.successToast('Entrou!', 'Welcome to ${res['name']}');
+      CustomToast.successToast('Entrou!', 'Você entrou em ${res['name']}');
       return true;
     } catch (e) {
       debugPrint('GroupsController.joinGroup error: $e');

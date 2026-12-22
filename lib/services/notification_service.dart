@@ -191,7 +191,7 @@ class NotificationService {
         await _plugin.zonedSchedule(
           goalId.hashCode.abs() % 2000000000,
           'Lembrete de meta',
-          '$goalName deadline is in 7 days!',
+          'O prazo de $goalName é daqui a 7 dias!',
           tz.TZDateTime.from(sevenDaysBefore, tz.local),
           details,
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
@@ -204,7 +204,7 @@ class NotificationService {
         await _plugin.zonedSchedule(
           (goalId.hashCode.abs() % 2000000000) + 1,
           'Último lembrete',
-          '$goalName deadline is tomorrow!',
+          'O prazo de $goalName é amanhã!',
           tz.TZDateTime.from(oneDayBefore, tz.local),
           details,
           androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
@@ -239,7 +239,7 @@ class NotificationService {
       await _plugin.zonedSchedule(
         _logReminderId,
         'Dá uma passada aqui 📝',
-        'You haven\'t logged in $afterDays days — tap to add a transaction.',
+        'Faz $afterDays dias que você não registra nada. Toque para lançar.',
         tz.TZDateTime.from(scheduled, tz.local),
         const NotificationDetails(
           android: AndroidNotificationDetails(
@@ -278,8 +278,8 @@ class NotificationService {
       final diff = thisWeekSpent - lastWeekSpent;
       final sign = diff >= 0 ? '+' : '-';
       final body = topCategory.isNotEmpty
-          ? '$topCategory was your top spend. $sign$sym${diff.abs().toStringAsFixed(0)} vs last week.'
-          : '$sign$sym${diff.abs().toStringAsFixed(0)} vs last week.';
+          ? 'Maior gasto: $topCategory. $sign$sym${diff.abs().toStringAsFixed(0)} em relação à semana passada.'
+          : '$sign$sym${diff.abs().toStringAsFixed(0)} em relação à semana passada.';
 
       await _plugin.cancel(_weeklyDigestId);
       await _plugin.zonedSchedule(
@@ -428,7 +428,7 @@ class NotificationService {
       await _plugin.show(
         _immediateId(),
         'Pico de gasto: $category',
-        '$sym${thisWeek.toStringAsFixed(0)} this week — $pct% above your average.',
+        '$sym${thisWeek.toStringAsFixed(0)} nesta semana, $pct% acima da sua média.',
         const NotificationDetails(
           android: AndroidNotificationDetails(
             _spikeChannelId, 'Picos de gasto',

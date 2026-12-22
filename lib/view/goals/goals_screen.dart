@@ -382,7 +382,7 @@ class _BudgetSummaryCard extends StatelessWidget {
           ),
           const SizedBox(height: AppDimens.spaceXS),
           Text(
-            '${(totalProgress * 100).toStringAsFixed(0)}% of total budget used',
+            '${(totalProgress * 100).toStringAsFixed(0)}% do limite total usado',
             style: AppTypography.label(textMuted),
           ),
         ],
@@ -518,7 +518,7 @@ class _MonthlyBudgetCard extends StatelessWidget {
           ),
           const SizedBox(height: AppDimens.spaceXS),
           Text(
-            '${(progress * 100).toStringAsFixed(0)}% of monthly budget used',
+            '${(progress * 100).toStringAsFixed(0)}% do orçamento do mês usado',
             style: AppTypography.label(textMuted),
           ),
         ],
@@ -640,8 +640,8 @@ class _BudgetRow extends StatelessWidget {
                   }),
                   const SizedBox(height: AppDimens.spaceXXS),
                   Text(
-                    '${(progress * 100).toStringAsFixed(0)}% used'
-                    '${isOver ? ' · Over limit' : isNear ? ' · Near limit' : ''}',
+                    '${(progress * 100).toStringAsFixed(0)}% usado'
+                    '${isOver ? ' · Acima do limite' : isNear ? ' · Perto do limite' : ''}',
                     style: AppTypography.label(
                       isOver
                           ? AppColor.expense
@@ -808,7 +808,7 @@ class _SavingsGoalCard extends StatelessWidget {
               ? 'Vence hoje'
               : days == 1
                   ? 'Vence amanhã'
-                  : '$days days left';
+                  : 'Faltam $days dias';
     }
 
     return Dismissible(
@@ -876,7 +876,7 @@ class _SavingsGoalCard extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                    '${Get.find<HomeController>().currencySymbol.value}${Fmt.integer(goal.savedAmount)} saved',
+                    '${Get.find<HomeController>().currencySymbol.value}${Fmt.integer(goal.savedAmount)} guardados',
                     style: AppTypography.bodySemiBoldTabular(textPrimary)),
                 Text(
                     'de ${Get.find<HomeController>().currencySymbol.value}${Fmt.integer(goal.targetAmount)}',
@@ -915,7 +915,7 @@ class _SavingsGoalCard extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  '${(progress * 100).toStringAsFixed(0)}% funded',
+                  '${(progress * 100).toStringAsFixed(0)}% guardado',
                   style: AppTypography.caption(textSecondary),
                 ),
                 if (!isComplete)

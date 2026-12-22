@@ -194,12 +194,12 @@ class TransactionController extends GetxController {
             if (prevSpent / budget < 1.0 && monthSpent / budget >= 1.0) {
               NotificationService.showBudgetAlert(
                 title: 'Orçamento do mês estourado!',
-                body: 'You\'ve gone over your $sym${budget.toStringAsFixed(0)} monthly budget.',
+                body: 'Você passou do orçamento do mês, de $sym${budget.toStringAsFixed(0)}.',
               );
             } else if (prevSpent / budget < 0.8 && monthSpent / budget >= 0.8) {
               NotificationService.showBudgetAlert(
-                title: '80% of monthly budget used',
-                body: '$sym${(budget - monthSpent).toStringAsFixed(0)} left for the rest of the month.',
+                title: '80% do orçamento do mês já foi',
+                body: 'Restam $sym${(budget - monthSpent).toStringAsFixed(0)} até o fim do mês.',
               );
             }
           }
@@ -230,7 +230,7 @@ class TransactionController extends GetxController {
 
       if (!silent) {
         // Show error message if transaction submission fails
-        CustomToast.errorToast('Falha', "Failed to submit transaction");
+        CustomToast.errorToast('Falha', "Não foi possível salvar o lançamento");
       }
       rethrow; // Let batch importers handle individual errors
     } finally {
@@ -270,9 +270,9 @@ class TransactionController extends GetxController {
       await homeC.getTransactions();
       await homeC.fetchTotalBalanceData();
 
-      CustomToast.successToast("Success", "Transaction deleted successfully");
+      CustomToast.successToast("Pronto", "Lançamento excluído");
     } catch (e) {
-      CustomToast.errorToast("Error", "Failed to delete transaction");
+      CustomToast.errorToast("Erro", "Não foi possível excluir o lançamento");
     } finally {
       isLoading.value = false;
     }
@@ -321,10 +321,10 @@ class TransactionController extends GetxController {
       await homeC.getTransactions();
       await homeC.fetchTotalBalanceData();
 
-      CustomToast.successToast("Success", "Transaction updated successfully");
+      CustomToast.successToast("Pronto", "Lançamento atualizado");
       Get.back(result: true);
     } catch (e) {
-      CustomToast.errorToast("Error", "Failed to update transaction");
+      CustomToast.errorToast("Erro", "Não foi possível atualizar o lançamento");
     } finally {
       isLoading.value = false;
     }

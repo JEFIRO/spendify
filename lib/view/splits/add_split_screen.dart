@@ -218,7 +218,7 @@ class _AddSplitScreenState extends State<AddSplitScreen> {
                 runSpacing: 8,
                 children: members.map((m) {
                   final isSelected = m.userId == _paidByUserId;
-                  final label = m.userId == myUid ? 'You' : m.displayName;
+                  final label = m.userId == myUid ? 'Você' : m.displayName;
                   return GestureDetector(
                     onTap: () => setState(() => _paidByUserId = m.userId),
                     child: Container(
@@ -332,7 +332,7 @@ class _AddSplitScreenState extends State<AddSplitScreen> {
 
     return members.map((m) {
       final isMe = m.userId == myUid;
-      final label = isMe ? 'You' : m.displayName;
+      final label = isMe ? 'Você' : m.displayName;
 
       return Container(
         margin: const EdgeInsets.only(bottom: 8),
@@ -478,8 +478,8 @@ class _AddSplitScreenState extends State<AddSplitScreen> {
       // Validate custom amounts sum
       if ((customTotal - total).abs() > 0.02) {
         _showError(
-          'Custom amounts (R\$${Fmt.number(customTotal)}) '
-          'must add up to R\$${Fmt.number(total)}',
+          'A soma dos valores (R\$${Fmt.number(customTotal)}) '
+          'precisa dar R\$${Fmt.number(total)}',
         );
         return;
       }

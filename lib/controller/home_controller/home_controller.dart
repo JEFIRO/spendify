@@ -86,7 +86,7 @@ class HomeController extends GetxController {
       final response = await supabaseC.from("users").select().eq('id', user.id);
 
       if (response.isEmpty) {
-        CustomToast.errorToast("Error", 'Error fetching user profile');
+        CustomToast.errorToast("Erro", 'Não foi possível carregar seu perfil');
         return;
       }
 
@@ -120,7 +120,7 @@ class HomeController extends GetxController {
         debugPrint('HomeController: failed to load user_profiles — $e');
       }
     } else {
-      CustomToast.errorToast("Error", 'Usuário não encontrado');
+      CustomToast.errorToast("Erro", 'Usuário não encontrado');
     }
   }
 
@@ -171,7 +171,7 @@ class HomeController extends GetxController {
       await fetchTotalBalanceData();
     } catch (e) {
       debugPrint('Error fetching transactions: $e');
-      CustomToast.errorToast("Error", "Failed to fetch transactions");
+      CustomToast.errorToast("Erro", "Não foi possível carregar os lançamentos");
     } finally {
       isLoading.value = false;
     }
@@ -778,7 +778,7 @@ class HomeController extends GetxController {
 // Get weekly income/expense data
   List<Map<String, dynamic>> getWeeklyIncomeExpenseData() {
     List<Map<String, dynamic>> result = [];
-    final days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final days = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
     final now = DateTime.now();
     final startOfWeek =
         DateTime(now.year, now.month, now.day - now.weekday + 1);
@@ -821,17 +821,17 @@ class HomeController extends GetxController {
     List<Map<String, dynamic>> result = [];
     final months = [
       'Jan',
-      'Feb',
+      'Fev',
       'Mar',
-      'Apr',
-      'May',
+      'Abr',
+      'Mai',
       'Jun',
       'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
+      'Ago',
+      'Set',
+      'Out',
       'Nov',
-      'Dec'
+      'Dez'
     ];
     final year = selectedYear.value;
 

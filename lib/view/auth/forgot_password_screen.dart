@@ -27,7 +27,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   Future<void> _sendReset() async {
     final email = _emailCtrl.text.trim();
     if (email.isEmpty || !email.contains('@')) {
-      CustomToast.errorToast('E-mail inválido', 'Please enter a valid email address');
+      CustomToast.errorToast('E-mail inválido', 'Digite um e-mail válido');
       return;
     }
     setState(() => _isLoading = true);
@@ -35,7 +35,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       await supabaseC.auth.resetPasswordForEmail(email);
       if (mounted) setState(() => _sent = true);
     } catch (e) {
-      CustomToast.errorToast('Error', e.toString());
+      CustomToast.errorToast('Erro', e.toString());
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -125,7 +125,7 @@ class _FormView extends StatelessWidget {
         Text('Esqueceu a senha?',
             style: TextStyle(color: textPrimary, fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.8)),
         const SizedBox(height: 6),
-        Text('Enter your email and we\'ll send you a reset link',
+        Text('Digite seu e-mail e mandamos um link para criar outra senha',
             style: TextStyle(color: textMuted, fontSize: 14)),
         const SizedBox(height: 36),
 
@@ -265,9 +265,9 @@ class _SuccessView extends StatelessWidget {
           text: TextSpan(
             style: TextStyle(color: textMuted, fontSize: 14, height: 1.5),
             children: [
-              const TextSpan(text: 'We sent a password reset link to\n'),
+              const TextSpan(text: 'Mandamos um link para criar outra senha para\n'),
               TextSpan(text: email, style: const TextStyle(color: AppColor.primary, fontWeight: FontWeight.w600)),
-              const TextSpan(text: '. Check your spam folder if you don\'t see it.'),
+              const TextSpan(text: '. Se não aparecer, olhe a caixa de spam.'),
             ],
           ),
         ),

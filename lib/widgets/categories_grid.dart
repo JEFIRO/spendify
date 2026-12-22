@@ -32,7 +32,7 @@ class CategoriesGrid extends StatelessWidget {
                   color: Colors.grey,
                 ),
                 const SizedBox(height: 16),
-                Text("No transactions found for this period",
+                Text("Nenhum lançamento neste período",
                     style: mediumTextStyle(16, Colors.white)),
               ],
             ),
@@ -57,7 +57,7 @@ class CategoriesGrid extends StatelessWidget {
         return Padding(
           padding: const EdgeInsets.all(50.0),
           child: Center(
-              child: Text("No transactions found for this period",
+              child: Text("Nenhum lançamento neste período",
                   style: mediumTextStyle(16, Colors.white))),
         );
       }

@@ -441,7 +441,7 @@ class _BalancesSection extends StatelessWidget {
                 final isOwed = e.value > 0;
                 final color = isOwed ? AppColor.income : AppColor.expense;
                 final label = isOwed
-                    ? '${ctrl.nameOf(e.key)} owes you'
+                    ? '${ctrl.nameOf(e.key)} deve a você'
                     : 'Você deve a ${ctrl.nameOf(e.key)}';
                 return Container(
                   margin: const EdgeInsets.only(bottom: 8),
@@ -925,7 +925,7 @@ class _ShareRowState extends State<_ShareRow> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  isMe ? 'You' : name,
+                  isMe ? 'Você' : name,
                   style: TextStyle(
                     color: widget.textPrimary,
                     fontSize: 13,

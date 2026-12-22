@@ -1111,7 +1111,7 @@ class _BudgetAlertsBanner extends StatelessWidget {
                           child: Text(
                             isOver
                                 ? 'Acima do limite'
-                                : '${(pct * 100).toInt()}% used',
+                                : '${(pct * 100).toInt()}% usado',
                             style: TextStyle(
                                 color: barColor,
                                 fontSize: 11,
@@ -1254,7 +1254,7 @@ class _UrgentGoalTile extends StatelessWidget {
         ? 'Vence hoje'
         : daysLeft == 1
             ? 'Vence amanhã'
-            : '$daysLeft days left';
+            : 'Faltam $daysLeft dias';
 
     final pct = (goal.savedAmount / goal.targetAmount).clamp(0.0, 1.0);
     final remaining = goal.targetAmount - goal.savedAmount;
@@ -1311,10 +1311,10 @@ class _UrgentGoalTile extends StatelessWidget {
             const SizedBox(height: 6),
             Row(
               children: [
-                Text('${(pct * 100).toInt()}% funded',
+                Text('${(pct * 100).toInt()}% guardado',
                     style: TextStyle(color: textMuted, fontSize: 11)),
                 const Spacer(),
-                Text('$sym${Fmt.integer(remaining)} to go',
+                Text('Faltam $sym${Fmt.integer(remaining)}',
                     style: TextStyle(
                         color: urgencyColor,
                         fontSize: 11,

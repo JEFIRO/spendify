@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:spendify/config/formatters.dart';
 import 'package:spendify/model/savings_goal_model.dart';
 
 enum InsightType { warning, positive, info }
@@ -8,7 +9,7 @@ class Insight {
   final String title;
   final String body;
   final InsightType type;
-  /// Optional short stat shown prominently on the card (e.g. "₹450/day")
+  /// Optional short stat shown prominently on the card (ex.: "R$450/dia")
   final String? stat;
   /// Optional progress value 0.0–1.0 for mini bar on card
   final double? progress;
@@ -89,7 +90,7 @@ class InsightsService {
         insights.add(Insight(
           emoji: '📈',
           title: 'Gastos $pct% maiores que no mês passado',
-          body: 'You\'ve spent $sym${_fmt(thisSpent)} so far this month — $sym${_fmt(thisSpent - lastSpent)} more than at the same point last month. Check which category drove the increase.',
+          body: 'Você gastou $sym${_fmt(thisSpent)} até agora neste mês: $sym${_fmt(thisSpent - lastSpent)} a mais que no mesmo ponto do mês passado. Veja qual categoria puxou o aumento.',
           type: InsightType.warning,
           stat: '+$pct%',
         ));
@@ -97,9 +98,9 @@ class InsightsService {
         insights.add(Insight(
           emoji: '📉',
           title: 'Gastos ${pct.abs()}% menores que no mês passado',
-          body: 'You\'ve spent $sym${_fmt(thisSpent)} this month — $sym${_fmt(lastSpent - thisSpent)} less than the same point last month. Great discipline!',
+          body: 'Você gastou $sym${_fmt(thisSpent)} neste mês: $sym${_fmt(lastSpent - thisSpent)} a menos que no mesmo ponto do mês passado. Continue assim!',
           type: InsightType.positive,
-          stat: '${pct.abs()}% less',
+          stat: '${pct.abs()}% a menos',
         ));
       }
     }
@@ -122,15 +123,15 @@ class InsightsService {
           ? ((top.value - lastCatSpend) / lastCatSpend * 100).round()
           : null;
       final changeStr = catChange != null
-          ? (catChange > 0 ? ', up $catChange% vs last month' : ', down ${catChange.abs()}% vs last month')
+          ? (catChange > 0 ? ', $catChange% a mais que no mês passado' : ', ${catChange.abs()}% a menos que no mês passado')
           : '';
 
       insights.add(Insight(
         emoji: '🏆',
-        title: '${top.key} is your top spend',
-        body: '$sym${_fmt(top.value)} on ${top.key} this month — $pct% of your total expenses$changeStr.',
+        title: 'Maior gasto: ${top.key}',
+        body: '$sym${_fmt(top.value)} em ${top.key} neste mês: $pct% das suas despesas$changeStr.',
         type: catChange != null && catChange > 25 ? InsightType.warning : InsightType.info,
-        stat: '$pct% of spend',
+        stat: '$pct% dos gastos',
         progress: thisSpent > 0 ? (top.value / thisSpent).clamp(0.0, 1.0) : null,
       ));
     }
@@ -143,26 +144,26 @@ class InsightsService {
         insights.add(Insight(
           emoji: '💰',
           title: 'Guardando $rate% do que recebe',
-          body: 'You\'ve saved $sym${_fmt(savedAmt.abs())} of your $sym${_fmt(thisIncome)} income this month. The 50/30/20 rule recommends at least 20% — you\'re nailing it.',
+          body: 'Você guardou $sym${_fmt(savedAmt.abs())} dos $sym${_fmt(thisIncome)} que recebeu neste mês. A regra 50/30/20 recomenda pelo menos 20%, e você está lá.',
           type: InsightType.positive,
-          stat: '$rate% saved',
+          stat: '$rate% guardado',
           progress: (rate / 100).clamp(0.0, 1.0),
         ));
       } else if (rate < 0) {
         insights.add(Insight(
           emoji: '⚠️',
           title: 'Gastando mais do que recebeu',
-          body: 'You\'ve spent $sym${_fmt(savedAmt.abs())} more than your income of $sym${_fmt(thisIncome)} this month. Try reducing discretionary spending.',
+          body: 'Você gastou $sym${_fmt(savedAmt.abs())} a mais que os $sym${_fmt(thisIncome)} que recebeu neste mês. Tente cortar o que não é essencial.',
           type: InsightType.warning,
-          stat: '${rate.abs()}% over',
+          stat: '${rate.abs()}% acima',
         ));
       } else {
         insights.add(Insight(
           emoji: '📊',
           title: 'Guardando $rate% do que recebe',
-          body: 'You\'re saving $sym${_fmt(savedAmt)} of $sym${_fmt(thisIncome)} earned. Aim for 20% ($sym${_fmt(thisIncome * 0.2)}/month) for a healthier cushion.',
+          body: 'Você está guardando $sym${_fmt(savedAmt)} dos $sym${_fmt(thisIncome)} que recebeu. Mire em 20% ($sym${_fmt(thisIncome * 0.2)} por mês) para ter mais folga.',
           type: InsightType.info,
-          stat: '$rate% saved',
+          stat: '$rate% guardado',
           progress: (rate / 20).clamp(0.0, 1.0),
         ));
       }
@@ -181,9 +182,9 @@ class InsightsService {
         insights.add(Insight(
           emoji: '🚨',
           title: 'No ritmo de estourar',
-          body: 'You\'ve used $budgetUsedPct% of your budget in $monthPct% of the month. At $sym${_fmt(dailyAvg)}/day you\'ll exceed your budget by $sym${_fmt(over)}. Aim for $sym${_fmt((monthlyBudget - thisSpent) / (daysInMonth - now.day).clamp(1, 31))}/day from now.',
+          body: 'Você usou $budgetUsedPct% do orçamento em $monthPct% do mês. Gastando $sym${_fmt(dailyAvg)} por dia, vai passar $sym${_fmt(over)} do orçamento. Tente ficar em $sym${_fmt((monthlyBudget - thisSpent) / (daysInMonth - now.day).clamp(1, 31))} por dia daqui para a frente.',
           type: InsightType.warning,
-          stat: '$budgetUsedPct% used',
+          stat: '$budgetUsedPct% usado',
           progress: (thisSpent / monthlyBudget).clamp(0.0, 1.0),
         ));
       } else if (projected < monthlyBudget * 0.85) {
@@ -191,9 +192,9 @@ class InsightsService {
         insights.add(Insight(
           emoji: '✅',
           title: 'Bem dentro do orçamento',
-          body: 'Only $budgetUsedPct% of budget used in $monthPct% of the month. You\'re projected to end $sym${_fmt(under)} under budget. Great pacing!',
+          body: 'Só $budgetUsedPct% do orçamento usado em $monthPct% do mês. Neste ritmo, você termina $sym${_fmt(under)} abaixo do orçamento.',
           type: InsightType.positive,
-          stat: '$budgetUsedPct% of budget',
+          stat: '$budgetUsedPct% do orçamento',
           progress: (thisSpent / monthlyBudget).clamp(0.0, 1.0),
         ));
       }
@@ -213,7 +214,7 @@ class InsightsService {
                 : 'Ritmo ${paceChange.abs()}% mais lento neste mês',
             body: 'Média diária: $sym${_fmt(dailyAvg)} por dia neste mês, contra $sym${_fmt(lastMonthDailyAvg)} no mesmo ponto do mês passado.',
             type: paceChange > 30 ? InsightType.warning : InsightType.info,
-            stat: '$sym${_fmt(dailyAvg)}/day',
+            stat: '$sym${_fmt(dailyAvg)}/dia',
           ));
         }
       }
@@ -254,28 +255,28 @@ class InsightsService {
       if (streak >= 3) {
         insights.add(Insight(
           emoji: '🔥',
-          title: '$streak-day logging streak',
-          body: 'You\'ve logged transactions for $streak days in a row. Consistent tracking gives you the most accurate insights.',
+          title: '$streak dias seguidos registrando',
+          body: 'Você registrou lançamentos por $streak dias seguidos. Quanto mais constante, mais certeiras ficam as análises.',
           type: InsightType.positive,
-          stat: '$streak days',
+          stat: '$streak dias',
         ));
       } else if (noSpendDays >= 3) {
         insights.add(Insight(
           emoji: '🌿',
-          title: '$noSpendDays no-spend days this month',
+          title: '$noSpendDays dias sem gastar neste mês',
           body: 'Você teve $noSpendDays dias sem gastar nada neste mês. Cada dia assim ajuda a guardar.',
           type: InsightType.positive,
-          stat: '$noSpendDays days',
+          stat: '$noSpendDays dias',
         ));
       } else {
         final daysSince = now.difference(dates.first).inDays;
         if (daysSince >= 5) {
           insights.add(Insight(
             emoji: '📝',
-            title: '$daysSince days without logging',
-            body: 'You haven\'t logged a transaction in $daysSince days. Missing entries can make your insights less accurate.',
+            title: '$daysSince dias sem registrar',
+            body: 'Faz $daysSince dias que você não registra nada. Lançamentos faltando deixam as análises menos certeiras.',
             type: InsightType.warning,
-            stat: '$daysSince days gap',
+            stat: '$daysSince dias',
           ));
         }
       }
@@ -297,10 +298,10 @@ class InsightsService {
           final needed = remaining / monthsLeft;
           insights.add(Insight(
             emoji: goal.emoji,
-            title: '${goal.name} — $monthsLeft mo left',
-            body: '${(goalPct * 100).round()}% funded. Save $sym${_fmt(needed)}/month to hit your goal on time. You need $sym${_fmt(remaining)} more.',
+            title: '${goal.name}: ${monthsLeft == 1 ? 'falta 1 mês' : 'faltam $monthsLeft meses'}',
+            body: '${(goalPct * 100).round()}% guardado. Guarde $sym${_fmt(needed)} por mês para chegar a tempo. Ainda faltam $sym${_fmt(remaining)}.',
             type: monthsLeft <= 2 ? InsightType.warning : InsightType.info,
-            stat: '$sym${_fmt(needed)}/mo needed',
+            stat: '$sym${_fmt(needed)}/mês',
             progress: goalPct,
           ));
         }
@@ -308,10 +309,10 @@ class InsightsService {
         final pct = (goal.savedAmount / goal.targetAmount * 100).round();
         insights.add(Insight(
           emoji: goal.emoji,
-          title: '${goal.name} at $pct%',
-          body: '$sym${_fmt(goal.savedAmount)} of $sym${_fmt(goal.targetAmount)} saved. Just $sym${_fmt(remaining)} more to reach your goal.',
+          title: '${goal.name}: $pct%',
+          body: '$sym${_fmt(goal.savedAmount)} de $sym${_fmt(goal.targetAmount)} guardados. Faltam $sym${_fmt(remaining)} para a meta.',
           type: InsightType.info,
-          stat: '$pct% funded',
+          stat: '$pct% guardado',
           progress: goalPct,
         ));
       }
@@ -325,12 +326,12 @@ class InsightsService {
       if (bigAmt > avgTx * 2.5 && bigAmt > 500) {
         final d = parseDate(biggest);
         final dateStr = d != null
-            ? '${_weekday(d.weekday)}, ${d.day} ${_month(d.month)}'
-            : 'this month';
+            ? 'em ${Fmt.date(d)}'
+            : 'neste mês';
         insights.add(Insight(
           emoji: '👀',
           title: 'Maior gasto: $sym${_fmt(bigAmt)}',
-          body: '${biggest['description'] ?? biggest['category'] ?? 'Um lançamento'} on $dateStr was your largest expense — ${((bigAmt / thisSpent) * 100).round()}% of total monthly spend.',
+          body: '${biggest['description'] ?? biggest['category'] ?? 'Um lançamento'}, $dateStr, foi sua maior despesa: ${((bigAmt / thisSpent) * 100).round()}% dos gastos do mês.',
           type: InsightType.info,
           stat: '$sym${_fmt(bigAmt)}',
         ));
@@ -347,10 +348,10 @@ class InsightsService {
       if (weekendPct > 50) {
         insights.add(Insight(
           emoji: '🎉',
-          title: '$weekendPct% of spending on weekends',
+          title: '$weekendPct% dos gastos no fim de semana',
           body: 'Você gasta $sym${_fmt(weekendSpend)} nos fins de semana contra $sym${_fmt(weekdaySpend)} nos dias úteis. Passeios e restaurantes somam rápido.',
           type: InsightType.info,
-          stat: '$weekendPct% weekends',
+          stat: '$weekendPct% no fim de semana',
           progress: weekendPct / 100,
         ));
       }
@@ -380,11 +381,12 @@ class InsightsService {
   }
 
   static String _fmt(double v) {
-    if (v >= 100000) return '${(v / 100000).toStringAsFixed(1)}L';
-    if (v >= 1000) return '${(v / 1000).toStringAsFixed(1)}K';
+    // O Spendify original usava "L" (lakh, 100 mil na Índia): R$ 150.000
+    // aparecia como "1.5L".
+    String curto(double x) =>
+        x.toStringAsFixed(1).replaceAll('.', ',').replaceAll(',0', '');
+    if (v >= 1000000) return '${curto(v / 1000000)} mi';
+    if (v >= 1000) return '${curto(v / 1000)} mil';
     return v.toStringAsFixed(0);
   }
-
-  static String _weekday(int w) => const ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][w];
-  static String _month(int m) => const ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m];
 }

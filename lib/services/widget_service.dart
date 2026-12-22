@@ -37,7 +37,7 @@ class WidgetService {
         ? (monthSpent / monthlyBudget).clamp(0.0, 1.0)
         : 0.0;
     final hasBudget = monthlyBudget > 0;
-    final subtitle  = hasBudget ? 'of $budgetStr spent this month' : 'spent this month';
+    final subtitle  = hasBudget ? 'de $budgetStr gastos no mês' : 'gastos no mês';
 
     // iOS: keep data-based approach (SwiftUI reads from UserDefaults)
     if (Platform.isIOS) {

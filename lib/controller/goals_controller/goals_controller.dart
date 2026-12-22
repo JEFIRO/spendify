@@ -110,15 +110,16 @@ class GoalsController extends GetxController {
       final prevPct = prevSpent / goal.limitAmount;
       final label = goal.category == 'All' ? 'Total gasto' : goal.category;
       final sym = Get.find<HomeController>().currencySymbol.value;
+      final periodo = goal.period == 'weekly' ? 'da semana' : 'do mês';
 
       if (prevPct < 1.0 && pct >= 1.0) {
         const title = 'Limite estourado!';
-        final body = '$label has crossed your $sym${goal.limitAmount.toStringAsFixed(0)} ${goal.period} limit';
+        final body = '$label passou do limite $periodo, de $sym${goal.limitAmount.toStringAsFixed(0)}';
         CustomToast.errorToast(title, body);
         NotificationService.showBudgetAlert(title: title, body: body);
       } else if (prevPct < 0.9 && pct >= 0.9) {
         const title = 'Perto do limite';
-        final body = '$label is at ${(pct * 100).toStringAsFixed(0)}% of your $sym${goal.limitAmount.toStringAsFixed(0)} ${goal.period} limit';
+        final body = '$label está em ${(pct * 100).toStringAsFixed(0)}% do limite $periodo, de $sym${goal.limitAmount.toStringAsFixed(0)}';
         CustomToast.errorToast(title, body);
         NotificationService.showBudgetAlert(title: title, body: body);
       }

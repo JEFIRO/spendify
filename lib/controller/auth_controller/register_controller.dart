@@ -96,16 +96,16 @@ class RegisterController extends GetxController {
           // Email confirmation required — trigger will create the users row.
           // Update the name after confirmation via auth state listener.
           CustomToast.successToast(
-              "Check your email", "A confirmation link has been sent to ${emailC.text}");
+              "Confira seu e-mail", "Mandamos um link de confirmação para ${emailC.text}");
         }
         isLoading.value = false;
       } catch (e) {
         isLoading.value = false;
         debugPrint("Error during registration: $e");
-        CustomToast.errorToast("Error", e.toString());
+        CustomToast.errorToast("Erro", e.toString());
       }
     } else {
-      CustomToast.errorToast("ERROR", "Email, password, and name are required");
+      CustomToast.errorToast("Erro", "Preencha nome, e-mail e senha");
     }
   }
 }
