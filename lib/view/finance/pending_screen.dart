@@ -110,7 +110,9 @@ class _Aviso extends StatelessWidget {
   const _Aviso({required this.ctrl, required this.cores});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Obx(() => _conteudo(context));
+
+  Widget _conteudo(BuildContext context) {
     final semDestino =
         ctrl.pendentes.where((t) => !ctrl.temDestino(t)).length;
 

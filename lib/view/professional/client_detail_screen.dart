@@ -337,14 +337,21 @@ class _Resumo extends StatelessWidget {
                 _Celula('Saldo', Fmt.money(c.balance), cores.texto, cores),
               ],
             ),
+            // Cada célula aparece por conta própria. Condicionar a linha
+            // inteira fazia "Faturas abertas R$ 0,00" entrar de carona quando
+            // só havia dívida — um zero que o profissional lê como dado.
             if (c.totalDebt > 0 || c.openInvoices > 0) ...[
               const SizedBox(height: 14),
               Row(
                 children: [
-                  _Celula('Dívidas', Fmt.money(c.totalDebt),
-                      AppColor.expense, cores),
-                  _Celula('Faturas abertas', Fmt.money(c.openInvoices),
-                      AppColor.warning, cores),
+                  if (c.totalDebt > 0)
+                    _Celula('Dívidas', Fmt.money(c.totalDebt),
+                        AppColor.expense, cores),
+                  if (c.openInvoices > 0)
+                    _Celula('Faturas abertas', Fmt.money(c.openInvoices),
+                        AppColor.warning, cores),
+                  if (c.totalDebt <= 0 || c.openInvoices <= 0)
+                    const Spacer(),
                 ],
               ),
             ],
@@ -497,7 +504,7 @@ class _Anotacoes extends StatelessWidget {
   const _Anotacoes({required this.ctrl, required this.cores});
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) => Obx(() => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
@@ -560,7 +567,7 @@ class _Anotacoes extends StatelessWidget {
                   ),
                 )),
         ],
-      );
+      ));
 
   void _anotar(BuildContext context) {
     final texto = TextEditingController();

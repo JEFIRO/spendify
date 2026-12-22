@@ -64,7 +64,9 @@ class ProfessionalHome extends StatelessWidget {
                 const SizedBox(height: 18),
               ],
               if (ctrl.demais.isNotEmpty) ...[
-                Text('Demais clientes',
+                // "Demais" só faz sentido se houve uma fila antes. Sem ela,
+                // o cabeçalho ficava solto, contrastando com nada.
+                Text(ctrl.fila.isEmpty ? 'Clientes' : 'Demais clientes',
                     style: TextStyle(
                         color: cores.apagado,
                         fontSize: 13,

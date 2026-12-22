@@ -72,7 +72,7 @@ class _Navegador extends StatelessWidget {
   const _Navegador({required this.ctrl, required this.cores});
 
   @override
-  Widget build(BuildContext context) => Row(
+  Widget build(BuildContext context) => Obx(() => Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           IconButton(
@@ -90,7 +90,7 @@ class _Navegador extends StatelessWidget {
                 color: ctrl.eMesCorrente ? cores.borda : cores.texto),
           ),
         ],
-      );
+      ));
 }
 
 class _Estado extends StatelessWidget {
@@ -99,7 +99,9 @@ class _Estado extends StatelessWidget {
   const _Estado({required this.ctrl, required this.cores});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Obx(() => _conteudo(context));
+
+  Widget _conteudo(BuildContext context) {
     final f = ctrl.fechamento.value;
     final status = ctrl.status;
 
@@ -189,7 +191,9 @@ class _Pendentes extends StatelessWidget {
   const _Pendentes({required this.ctrl, required this.cores});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Obx(() => _conteudo(context));
+
+  Widget _conteudo(BuildContext context) {
     final n = ctrl.pendentesDoMes.length;
     if (n == 0) {
       return Row(
@@ -250,7 +254,7 @@ class _BotaoEncerrar extends StatelessWidget {
   const _BotaoEncerrar({required this.ctrl, required this.cores});
 
   @override
-  Widget build(BuildContext context) => SizedBox(
+  Widget build(BuildContext context) => Obx(() => SizedBox(
         height: 54,
         child: ElevatedButton(
           onPressed: ctrl.podeEncerrar ? () => _confirmar(context) : null,
@@ -273,7 +277,7 @@ class _BotaoEncerrar extends StatelessWidget {
                       fontSize: 16,
                       fontWeight: FontWeight.w600)),
         ),
-      );
+      ));
 
   void _confirmar(BuildContext context) {
     final n = ctrl.pendentesDoMes.length;
