@@ -89,26 +89,4 @@ class MonthClosureRepository {
         .eq('user_id', clientId)
         .eq('month', _mes(mes));
   }
-
-  /// Salva os blocos 6 e 8 sem aprovar.
-  ///
-  /// Separado da aprovação porque o profissional escreve a análise enquanto
-  /// revisa, e pode fechar a tela antes de decidir. Perder o texto escrito
-  /// porque ele ainda não bateu o martelo seria o tipo de coisa que faz
-  /// alguém não escrever da próxima vez.
-  Future<void> salvarAnalise({
-    required String clientId,
-    required DateTime mes,
-    String? pontosIdentificados,
-    String? planoDeAcoes,
-  }) async {
-    await supabaseC
-        .from('month_closures')
-        .update({
-          'pontos_identificados': pontosIdentificados,
-          'plano_de_acoes': planoDeAcoes,
-        })
-        .eq('user_id', clientId)
-        .eq('month', _mes(mes));
-  }
 }

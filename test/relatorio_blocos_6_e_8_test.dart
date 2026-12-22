@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:spendify/model/month_report_model.dart';
@@ -50,8 +52,8 @@ void main() {
 
   test('os dois textos chegam ao PDF', () async {
     final r = MonthReport.fromJson(cru(
-      pontos: 'Mercado virou o maior gasto do mes.',
-      plano: 'Guardar duzentos reais por mes ate marco.',
+      pontos: 'Mercado virou o maior gasto do mês, à frente do aluguel.',
+      plano: 'Guardar R\$ 200,00 por mês até março.',
     ));
     final bytes = await PdfReportService.gerar(
       r: r,
@@ -61,8 +63,10 @@ void main() {
     );
     expect(bytes, isNotEmpty);
     // O conteúdo do PDF é comprimido, então aqui só se verifica que gerar com
-    // os dois blocos não quebra o layout. A conferência visual do texto foi
-    // feita lendo o PDF de amostra.
+    // os dois blocos não quebra o layout. O arquivo fica gravado para que o
+    // texto possa ser conferido a olho, como em pdf_report_test.dart.
     expect(bytes.length, greaterThan(1000));
+    final dir = Directory('build/pdf_amostras')..createSync(recursive: true);
+    await File('${dir.path}/blocos_6_e_8.pdf').writeAsBytes(bytes);
   });
 }

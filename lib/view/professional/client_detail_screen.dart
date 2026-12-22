@@ -354,7 +354,8 @@ class _Revisar extends StatelessWidget {
               const SizedBox(height: 10),
               Text(
                 'Os dois textos entram no relatório que o cliente lê. Em '
-                'branco, o bloco não aparece.',
+                'branco, fica o que já estava escrito; se não havia nada, o '
+                'bloco não aparece.',
                 style: TextStyle(color: cores.apagado, fontSize: 12),
               ),
             ],
