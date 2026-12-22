@@ -9,6 +9,7 @@ import 'package:spendify/controller/finance/accounts_controller.dart';
 import 'package:spendify/model/finance_models.dart';
 import 'package:spendify/view/finance/finance_widgets.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
+import 'package:spendify/view/accounts/account_label.dart';
 
 String nomeDoTipoDeConta(AccountKind k) => switch (k) {
       AccountKind.checking => 'Conta corrente',
@@ -185,16 +186,10 @@ class _LinhaDeConta extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: AppColor.primaryExtraSoft,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(iconeDoTipoDeConta(conta.kind),
-                size: 21, color: AppColor.primary),
-          ),
+          // O mesmo avatar do módulo Contas: sem ele esta lista mostrava um
+          // ícone igual para todas, e a logo escolhida pelo usuário só
+          // aparecia lá.
+          SeloDaConta(conta: conta, tamanho: 42, quadrado: true),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

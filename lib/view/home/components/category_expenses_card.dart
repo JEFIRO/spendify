@@ -320,16 +320,28 @@ class _Pilula extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A pílula fica em cima da própria fatia. Pintá-la com a cor da fatia
+    // apagava a pílula: no aparelho só se via o texto solto no anel. O chip
+    // é a superfície do card, e o texto é a cor da fatia escurecida o
+    // bastante para ler sobre branco — amarelo puro sobre branco não lê.
+    final cs = Theme.of(context).colorScheme;
+    // O chip é escuro no tema escuro e claro no claro, então o texto anda no
+    // sentido oposto: escurecer a cor da fatia nos dois casos deixava o cinza
+    // de recuo quase invisível sobre o chip escuro, como se viu no A115M.
+    final escuro = Theme.of(context).brightness == Brightness.dark;
+    final corDoTexto = escuro
+        ? Color.lerp(fundo, Colors.white, 0.22)!
+        : Color.lerp(fundo, Colors.black, 0.4)!;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
-        color: fundo,
+        color: cs.surface,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         texto,
         style: TextStyle(
-          color: DiscoDeCategoria.sobre(fundo),
+          color: corDoTexto,
           fontSize: 11,
           fontWeight: FontWeight.w700,
           fontFeatures: const [FontFeature.tabularFigures()],

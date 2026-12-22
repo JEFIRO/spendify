@@ -196,29 +196,45 @@ class ContasTokens {
 // Avatar da conta
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// O retrato da conta: o logo da instituição escolhida no Seletor de Imagem,
-/// a imagem própria do usuário, ou — sem nenhuma das duas — as iniciais sobre
-/// um disco da cor da categoria.
+/// O retrato de uma instituição, sem depender do modelo novo de conta: o
+/// logo escolhido no Seletor de Imagem, a imagem própria do usuário, ou —
+/// sem nenhuma das duas — as iniciais sobre um disco colorido.
 ///
-/// O logo vem sempre sobre disco branco: as marcas foram desenhadas para
-/// fundo claro, e sobre o #0A0A0A da tela metade delas sumiria.
-class AvatarDaConta extends StatelessWidget {
-  final Account conta;
+/// Mora aqui, e não dentro de [AvatarDaConta], porque a conta também aparece
+/// na tela de lançamento e na lista antiga, que carregam `AccountModel`. Sem
+/// esta versão avulsa, aqueles lugares ficariam nas iniciais para sempre.
+class AvatarDaInstituicao extends StatelessWidget {
+  final String nome;
+
+  /// O id do banco no [BankCatalog]; null quando a conta não escolheu um, e
+  /// aí o banco é reconhecido pelo [nome].
+  final String? imagemId;
+
+  /// Caminho de uma imagem do próprio usuário, quando ele escolheu uma.
+  final String? imagemPath;
+
+  /// A cor do disco das iniciais, quando não há logo nem imagem.
+  final Color corDeFundo;
+
   final double tamanho;
 
   /// Quadrado arredondado em vez de círculo — a tela de detalhes usa assim.
   final bool quadrado;
 
-  const AvatarDaConta({
+  const AvatarDaInstituicao({
     super.key,
-    required this.conta,
+    required this.nome,
+    this.imagemId,
+    this.imagemPath,
+    this.corDeFundo = ContasTokens.azul,
     this.tamanho = ContasTokens.avatarLista,
     this.quadrado = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final banco = BankCatalog.porId(conta.imagemId);
+    // A escolha da pessoa manda; sem ela, o nome da conta.
+    final banco = BankCatalog.porId(imagemId) ?? BankCatalog.porNome(nome);
     final raio = quadrado
         ? BorderRadius.circular(tamanho * 0.26)
         : BorderRadius.circular(tamanho / 2);
@@ -235,7 +251,7 @@ class AvatarDaConta extends StatelessWidget {
   }
 
   Widget _conteudo(BankBrand? banco) {
-    final caminho = conta.imagemPath;
+    final caminho = imagemPath;
     if (caminho != null && caminho.isNotEmpty) {
       return Image(
         image: imagemDoArquivo(caminho),
@@ -252,8 +268,8 @@ class AvatarDaConta extends StatelessWidget {
   }
 
   Widget _disco(BankBrand? banco) {
-    final cor = banco?.cor ?? conta.categoria.cor;
-    final texto = banco?.iniciais ?? conta.iniciais;
+    final cor = banco?.cor ?? corDeFundo;
+    final texto = banco?.iniciais ?? iniciaisDe(nome);
     // Texto escuro sobre disco claro, claro sobre escuro: o contraste é
     // calculado, não escolhido no olho.
     final sobre = ThemeData.estimateBrightnessForColor(cor) == Brightness.dark
@@ -263,7 +279,7 @@ class AvatarDaConta extends StatelessWidget {
     return Container(
       color: cor,
       alignment: Alignment.center,
-      child: conta.nome.trim().isEmpty && banco == null
+      child: nome.trim().isEmpty && banco == null
           ? Icon(PhosphorIconsLight.bank, size: tamanho * 0.42, color: sobre)
           : Text(
               texto,
@@ -271,6 +287,34 @@ class AvatarDaConta extends StatelessWidget {
             ),
     );
   }
+}
+
+/// O retrato da conta: o logo da instituição escolhida no Seletor de Imagem,
+/// a imagem própria do usuário, ou — sem nenhuma das duas — as iniciais sobre
+/// um disco da cor da categoria.
+class AvatarDaConta extends StatelessWidget {
+  final Account conta;
+  final double tamanho;
+
+  /// Quadrado arredondado em vez de círculo — a tela de detalhes usa assim.
+  final bool quadrado;
+
+  const AvatarDaConta({
+    super.key,
+    required this.conta,
+    this.tamanho = ContasTokens.avatarLista,
+    this.quadrado = false,
+  });
+
+  @override
+  Widget build(BuildContext context) => AvatarDaInstituicao(
+        nome: conta.nome,
+        imagemId: conta.imagemId,
+        imagemPath: conta.imagemPath,
+        corDeFundo: conta.categoria.cor,
+        tamanho: tamanho,
+        quadrado: quadrado,
+      );
 }
 
 /// O logo da instituição, na melhor versão que ela tiver:

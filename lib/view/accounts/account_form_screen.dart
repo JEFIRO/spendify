@@ -20,6 +20,7 @@ import 'package:spendify/view/shared/category_menu.dart';
 import 'package:spendify/view/shared/category_picker_field.dart';
 import 'package:spendify/view/shared/new_category_sheet.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
+import 'package:spendify/view/accounts/bank_catalog.dart';
 
 class ContaFormScreen extends StatefulWidget {
   /// Preenchido, a tela abre para corrigir essa conta em vez de criar uma.
@@ -295,7 +296,9 @@ class _ContaFormScreenState extends State<ContaFormScreen> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (_imagemId == null && _imagemPath == null)
+                    if (_imagemId == null &&
+                        _imagemPath == null &&
+                        BankCatalog.porNome(previa.nome) == null)
                       Container(
                         width: 40,
                         height: 40,

@@ -16,6 +16,7 @@ import 'package:spendify/config/formatters.dart';
 import 'package:spendify/config/feature_flags.dart';
 import 'package:spendify/data/repositories/finance_repository.dart';
 import 'package:spendify/model/finance_models.dart';
+import 'package:spendify/view/accounts/account_label.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // GOALS SCREEN
@@ -1519,6 +1520,7 @@ class _AddSavingsSheetState extends State<_AddSavingsSheet> {
             if (_poupancas.isNotEmpty) ...[
               const SizedBox(height: AppDimens.spaceLG),
               DropdownButtonFormField<String>(
+                isExpanded: true,
                 initialValue: _poupancaId,
                 decoration: const InputDecoration(
                   labelText: 'Guardar em (opcional)',
@@ -1526,7 +1528,7 @@ class _AddSavingsSheetState extends State<_AddSavingsSheet> {
                 items: _poupancas
                     .map((a) => DropdownMenuItem(
                           value: a.id,
-                          child: Text(a.name),
+                          child: RotuloDaConta(conta: a),
                         ))
                     .toList(),
                 onChanged: (v) => setState(() => _poupancaId = v),
@@ -1713,12 +1715,14 @@ class _AddMoneySheetState extends State<_AddMoneySheet> {
               )
             else
               DropdownButtonFormField<String>(
+                isExpanded: true,
                 initialValue: _contaId,
                 decoration: const InputDecoration(labelText: 'Sai de'),
                 items: _contas
                     .map((a) => DropdownMenuItem(
                           value: a.id,
-                          child: Text('${a.name} · ${Fmt.money(a.balance ?? 0)}'),
+                          child: RotuloDaConta(
+ conta: a, texto: '${a.name} · ${Fmt.money(a.balance ?? 0)}'),
                         ))
                     .toList(),
                 onChanged: (v) => setState(() => _contaId = v),

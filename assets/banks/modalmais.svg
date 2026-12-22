@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:ns1="http://www.inkscape.org/namespaces/inkscape" xmlns:ns2="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd" viewBox="-0.9226 -15.34 43.538 43.538" version="1.1" id="svg881" ns1:version="0.92.3 (2405546, 2018-03-11)" ns2:docname="Banco Modal2.svg">
+  <defs id="defs875">
+    <clipPath id="clip-path-3">
+      <polygon points="33.02,31.64 64.66,0 64.66,16.43 33.02,48.07 " id="polygon20" fill="none" />
+    </clipPath>
+    <linearGradient id="linear-gradient-3" x1="-320.10999" y1="347.95001" x2="-319.10999" y2="347.95001" gradientTransform="matrix(31.64,0,0,-31.64,10160.67,11032.59)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#156e55" id="stop23" />
+      <stop offset="1" stop-color="#3f9e71" id="stop25" />
+    </linearGradient>
+    <clipPath id="clip-path-2">
+      <polygon points="16.53,31.64 40.32,7.94 40.32,24.37 16.53,48.07 " id="polygon12" fill="none" />
+    </clipPath>
+    <linearGradient id="linear-gradient-2" x1="-323.39999" y1="349.04999" x2="-322.39999" y2="349.04999" gradientTransform="matrix(23.79,0,0,-23.79,7708.51,8330.07)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#006e69" id="stop15" />
+      <stop offset="1" stop-color="#2b9e8f" id="stop17" />
+    </linearGradient>
+    <clipPath id="clip-path">
+      <polygon points="0,31.64 16.52,15.2 16.52,31.63 0,48.07 " id="polygon4" fill="none" />
+    </clipPath>
+    <linearGradient id="linear-gradient" x1="-329.22" y1="350.98001" x2="-328.22" y2="350.98001" gradientTransform="matrix(16.52,0,0,-16.52,5439.59,5830.67)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#547524" id="stop7" />
+      <stop offset="1" stop-color="#8cad34" id="stop9" />
+    </linearGradient>
+  </defs>
+  <g ns1:label="Camada 1" ns1:groupmode="layer" id="layer1" transform="translate(0,-284.19152)">
+    <g id="g1617" transform="translate(0.32476223,-0.06114531)">
+      <path ns1:connector-curvature="0" id="path32" d="m 19.921156,291.76837 -1.344084,2.62731 c -0.182562,0.3519 -0.381,0.74612 -0.529166,1.09537 -0.129646,-0.28575 -0.309563,-0.64823 -0.542396,-1.09537 l -1.365251,-2.62731 h -0.624417 l -0.447146,5.19906 h 0.873125 l 0.203729,-2.34685 c 0.01588,-0.17198 0.04233,-0.45509 0.0635,-0.75407 0.132292,0.28046 0.264584,0.57679 0.399521,0.81492 l 1.203855,2.32569 h 0.404813 l 1.187979,-2.32569 c 0.129646,-0.26458 0.280458,-0.55563 0.410104,-0.82815 0,0.22754 0.0344,0.48155 0.05556,0.76465 l 0.216958,2.3495 h 0.92075 l -0.463021,-5.19906 z" fill="#1d1d1b" fill-opacity="1" stroke-width="0.26458332" />
+      <path ns1:connector-curvature="0" id="path34" d="m 26.308197,294.36128 a 1.7912292,1.7912292 0 0 1 -1.778,1.85209 1.7727083,1.7727083 0 0 1 -1.780646,-1.85209 1.7700625,1.7700625 0 0 1 1.780646,-1.8362 1.7912292,1.7912292 0 0 1 1.778,1.8362 m -1.778,-2.69875 a 2.69875,2.69875 0 1 0 2.746375,2.69875 2.6961042,2.6961042 0 0 0 -2.746375,-2.69875" fill="#1d1d1b" fill-opacity="1" stroke-width="0.26458332" />
+      <polygon transform="matrix(0.26458333,0,0,0.26458333,-0.32476173,284.2542)" id="polygon36" points="145.63,48.05 157.58,48.05 157.58,44.84 149.26,44.84 149.26,28.4 145.63,28.4 " fill="#1d1d1b" fill-opacity="1" />
+      <path ns1:connector-curvature="0" id="path38" d="m 29.014885,292.61239 h 0.558271 c 0.947208,0 1.957916,0.46037 1.957916,1.75683 0,1.29646 -1.010708,1.75683 -1.957916,1.75683 h -0.550334 z m 0.679979,-0.84402 h -1.632479 v 5.19906 h 1.632479 c 1.394354,0 2.807229,-0.89429 2.807229,-2.59821 0,-1.70392 -1.412875,-2.60085 -2.807229,-2.60085" fill="#1d1d1b" fill-opacity="1" stroke-width="0.26458332" />
+      <path ns1:connector-curvature="0" id="path40" d="m 35.838489,295.41962 h -1.5875 c 0,0 0.754062,-1.83092 0.79375,-1.96586 0.04233,0.12436 0.79375,1.96586 0.79375,1.96586 m -0.973667,-3.72269 -2.217208,5.2705 h 0.960437 l 0.3175,-0.75142 h 2.259542 l 0.314854,0.75142 h 0.989542 l -2.217208,-5.2705 z" fill="#1d1d1b" fill-opacity="1" stroke-width="0.26458332" />
+      <g transform="matrix(0.26458333,0,0,0.26458333,-0.32476173,284.2542)" id="g44" clip-path="url(#clip-path)">
+        <rect x="0" id="rect42" height="32.869999" width="16.52" y="15.2" fill="url(#linear-gradient)" />
+      </g>
+      <g transform="matrix(0.26458333,0,0,0.26458333,-0.32476173,284.2542)" id="g48" clip-path="url(#clip-path-2)">
+        <rect id="rect46" height="40.139999" width="23.790001" y="7.9400001" x="16.530001" fill="url(#linear-gradient-2)" />
+      </g>
+      <g transform="matrix(0.26458333,0,0,0.26458333,-0.32476173,284.2542)" id="g52" clip-path="url(#clip-path-3)">
+        <rect y="0" id="rect50" height="48.07" width="31.639999" x="33.02" fill="url(#linear-gradient-3)" />
+      </g>
+    </g>
+  </g>
+</svg>

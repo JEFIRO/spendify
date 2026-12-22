@@ -88,7 +88,6 @@ class RegisterController extends GetxController {
             "id": res.user!.id,
             "name": nameC.text,
             "email": emailC.text,
-            "balance": 0.0,
             "url": ""
           });
           Get.offAllNamed(Routes.ONBOARDING);

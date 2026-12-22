@@ -7,4 +7,9 @@ import 'package:flutter/material.dart';
 /// nível de app resolve sem fazer a home importar a casca, o que daria ciclo.
 final GlobalKey<ScaffoldState> appScaffoldKey = GlobalKey<ScaffoldState>();
 
+/// Avisa a home quando o cliente volta para ela. Só páginas inteiras contam:
+/// fechar um diálogo ou um bottom sheet não é "voltar".
+final RouteObserver<PageRoute<dynamic>> observadorDeRotas =
+    RouteObserver<PageRoute<dynamic>>();
+
 void abrirGaveta() => appScaffoldKey.currentState?.openDrawer();

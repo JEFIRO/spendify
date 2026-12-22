@@ -221,6 +221,11 @@ class _Linha extends StatelessWidget {
 String dataCurta(DateTime d) {
   final dia = DateFormat('dd', Fmt.locale).format(d);
   var mes = DateFormat('MMM', Fmt.locale).format(d).toLowerCase();
+  // pt-BR às vezes já devolve o mês com ponto, às vezes não.
   if (!mes.endsWith('.')) mes = '$mes.';
+  // Lançamento sem hora chega como meia-noite. Repetir "00:00" em toda linha
+  // da lista parecia defeito; quem tem hora de verdade continua mostrando.
+  final semHora = d.hour == 0 && d.minute == 0;
+  if (semHora) return '$dia/$mes';
   return '$dia/$mes ${DateFormat('HH:mm', Fmt.locale).format(d)}';
 }

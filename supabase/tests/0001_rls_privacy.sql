@@ -70,7 +70,7 @@ set role authenticated;
 insert into rls_resultados
 select 'prof_vinculado_ve_transacoes_do_cliente', 1, count(*)::int, count(*) = 1 from public.transactions where user_id='11111111-1111-1111-1111-111111111111';
 insert into rls_resultados
-select 'prof_vinculado_ve_contas_do_cliente', 1, count(*)::int, count(*) = 1 from public.accounts where user_id='11111111-1111-1111-1111-111111111111';
+select 'prof_vinculado_ve_contas_do_cliente', 2, count(*)::int, count(*) = 2 from public.accounts where user_id='11111111-1111-1111-1111-111111111111'; -- a do teste e a carteira padrão (0034)
 insert into rls_resultados
 select 'prof_vinculado_ve_perfil_do_cliente', 1, count(*)::int, count(*) = 1 from public.user_profiles where user_id='11111111-1111-1111-1111-111111111111';
 reset role;

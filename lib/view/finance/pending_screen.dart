@@ -7,6 +7,7 @@ import 'package:spendify/config/formatters.dart';
 import 'package:spendify/controller/finance/pending_controller.dart';
 import 'package:spendify/model/transaction_model.dart';
 import 'package:spendify/view/finance/finance_widgets.dart';
+import 'package:spendify/view/accounts/account_label.dart';
 
 /// Devolve sempre a mesma instância. O contador do Perfil observa este
 /// controller; se a tela criasse outro por cima, o número do Perfil
@@ -372,6 +373,7 @@ void _folhaDeAjuste(BuildContext context, PendingController ctrl,
       FinCampo(controller: categoria, label: 'Categoria', cores: cores),
       const SizedBox(height: 12),
       Obx(() => DropdownButtonFormField<String>(
+            isExpanded: true,
             initialValue: destino.value.isEmpty ? null : destino.value,
             dropdownColor: cores.elevado,
             decoration: InputDecoration(
@@ -388,7 +390,8 @@ void _folhaDeAjuste(BuildContext context, PendingController ctrl,
             items: [
               ...ctrl.contas.map((a) => DropdownMenuItem(
                     value: 'c:${a.id}',
-                    child: Text('${a.name} · ${Fmt.money(a.balance ?? 0)}'),
+                    child: RotuloDaConta(
+ conta: a, texto: '${a.name} · ${Fmt.money(a.balance ?? 0)}'),
                   )),
               ...ctrl.cartoes.map((c) => DropdownMenuItem(
                     value: 'k:${c.id}',

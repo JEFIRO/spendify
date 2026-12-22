@@ -43,7 +43,7 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with RouteAware {
   late final HomeController ctrl;
   late final SelectedMonthController mes;
   late final ResumoCardsController cards;
@@ -75,16 +75,37 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     // Registrado aqui, antes do primeiro build: o cabeçalho faz Get.find no
     // próprio build dele.
-    mes = Get.isRegistered<SelectedMonthController>()
+    final jaExistia = Get.isRegistered<SelectedMonthController>();
+    mes = jaExistia
         ? Get.find<SelectedMonthController>()
         : Get.put(SelectedMonthController(), permanent: true);
+    // O controlador sobrevive à home. Quem chega por um login novo, ou volta
+    // ao Início pela gaveta, precisa de números novos. Fora do build porque a
+    // carga já mexe em estado observado.
+    if (jaExistia) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => mes.carregar());
+    }
     // Preferências dos cards do Resumo (quais estão visíveis, quais estão
     // recolhidos) e as categorias de onde a rosca tira cor e ícone.
     cards = ResumoCardsController.instancia;
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final rota = ModalRoute.of(context);
+    if (rota is PageRoute) observadorDeRotas.subscribe(this, rota);
+  }
+
+  /// Voltou de outra tela. Confirmar uma pendência, pagar dívida, importar
+  /// planilha: qualquer uma pode ter mexido no dinheiro, e nem todas avisam o
+  /// mês. Reler aqui cobre todas; as contas vêm junto pela geração do mês.
+  @override
+  void didPopNext() => mes.carregar();
+
+  @override
   void dispose() {
+    observadorDeRotas.unsubscribe(this);
     _deslocamento.dispose();
     super.dispose();
   }

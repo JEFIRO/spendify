@@ -8,6 +8,8 @@
 
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:spendify/controller/finance/accounts_month_controller.dart';
+import 'package:spendify/controller/monthly/selected_month_controller.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/routes/app_pages.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
@@ -31,6 +33,12 @@ Future<void> sairDaConta() async {
   } finally {
     for (final chave in _doAparelho) {
       await prefs.remove(chave);
+    }
+    if (Get.isRegistered<SelectedMonthController>()) {
+      Get.find<SelectedMonthController>().limpar();
+    }
+    if (Get.isRegistered<AccountsMonthController>()) {
+      Get.find<AccountsMonthController>().limpar();
     }
     Get.offAllNamed(Routes.LOGIN);
   }

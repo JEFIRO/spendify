@@ -8,6 +8,7 @@ import 'package:spendify/config/formatters.dart';
 import 'package:spendify/controller/finance/commitments_controller.dart';
 import 'package:spendify/model/finance_models.dart';
 import 'package:spendify/view/finance/finance_widgets.dart';
+import 'package:spendify/view/accounts/account_label.dart';
 
 class RecurrencesScreen extends StatelessWidget {
   const RecurrencesScreen({super.key});
@@ -374,6 +375,7 @@ void _folhaDeRecorrencia(
         )
       else
         Obx(() => DropdownButtonFormField<String>(
+              isExpanded: true,
               initialValue: conta.value.isEmpty ? null : conta.value,
               dropdownColor: cores.elevado,
               decoration: InputDecoration(
@@ -390,7 +392,7 @@ void _folhaDeRecorrencia(
               items: ctrl.contas
                   .map((a) => DropdownMenuItem(
                         value: a.id,
-                        child: Text(a.name),
+                        child: RotuloDaConta(conta: a),
                       ))
                   .toList(),
               onChanged: (v) => conta.value = v ?? conta.value,

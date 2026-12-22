@@ -265,5 +265,12 @@ void main() {
       expect(dataCurta(DateTime(2026, 1, 5, 18, 3)), '05/jan. 18:03');
       expect(dataCurta(DateTime(2026, 12, 31, 23, 59)), '31/dez. 23:59');
     });
+
+    test('lançamento sem hora não mostra "00:00"', () {
+      // No aparelho, todo lançamento vinha de data sem hora e a coluna
+      // repetia "00:00" em cada linha, o que lia como defeito.
+      expect(dataCurta(DateTime(2026, 9, 22)), '22/set.');
+      expect(dataCurta(DateTime(2026, 9, 22, 0, 1)), '22/set. 00:01');
+    });
   });
 }

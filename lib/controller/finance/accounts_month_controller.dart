@@ -59,24 +59,32 @@ class AccountsMonthController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    // Uma carga por mês selecionado, vinda da única fonte de verdade.
-    ever<DateTime>(mes.mesSelecionado, (_) => carregar());
+    // Trocar o mês e lançar em qualquer tela passam os dois por uma carga do
+    // SelectedMonthController. Escutar só o mês deixava o card "Contas" com o
+    // saldo de antes do lançamento enquanto o topo já mostrava o novo.
+    ever<int>(mes.geracao, (_) => carregar());
     carregar();
   }
 
   // ── Leitura ───────────────────────────────────────────────────────────────
 
+  /// Ordem das cargas: uma resposta atrasada não pode cobrir uma mais nova.
+  var _pedidos = 0;
+  var _aplicado = 0;
+
   Future<void> carregar() async {
     if (usuarioId == null) return;
     carregando.value = true;
     final alvo = mesSelecionado;
+    final pedido = ++_pedidos;
     try {
       final lista = await _repo.contas();
       final linhas = await _repo.historicoAteOFimDe(alvo);
 
       // Guarda contra resposta fora de ordem: se o mês mudou enquanto a carga
       // estava no ar, o resultado é descartado.
-      if (alvo != mesSelecionado) return;
+      if (alvo != mesSelecionado || pedido < _aplicado) return;
+      _aplicado = pedido;
 
       contas.assignAll(lista);
       historico.assignAll(linhas);
@@ -87,6 +95,20 @@ class AccountsMonthController extends GetxController {
     } finally {
       carregando.value = false;
     }
+  }
+
+  /// Depois de mexer numa conta, o topo da home também muda: saldo inicial e
+  /// arquivamento entram no saldo consolidado que ele mostra.
+  Future<void> _recarregarTudo() =>
+      Future.wait([carregar(), mes.carregar()]);
+
+  /// Esquece tudo ao sair da conta: este controlador sobrevive ao logout, e
+  /// quem entrar depois não pode ver o saldo de quem saiu.
+  void limpar() {
+    _aplicado = ++_pedidos;
+    contas.clear();
+    historico.clear();
+    geracao.value++;
   }
 
   /// O mês de uma conta. Todas as telas passam por aqui.
@@ -139,7 +161,7 @@ class AccountsMonthController extends GetxController {
       } else {
         await _repo.atualizar(conta);
       }
-      await carregar();
+      await _recarregarTudo();
       CustomToast.successToast(
         'Pronto',
         conta.id == null ? 'Conta criada.' : 'Conta atualizada.',
@@ -158,7 +180,7 @@ class AccountsMonthController extends GetxController {
     if (conta.id == null) return;
     try {
       await _repo.arquivar(conta.id!);
-      await carregar();
+      await _recarregarTudo();
       CustomToast.successToast('Pronto', '${conta.nome} foi arquivada.');
     } catch (e) {
       debugPrint('AccountsMonthController: falha ao arquivar — $e');
@@ -170,7 +192,7 @@ class AccountsMonthController extends GetxController {
     if (conta.id == null) return;
     try {
       await _repo.excluir(conta.id!);
-      await carregar();
+      await _recarregarTudo();
       CustomToast.successToast('Pronto', '${conta.nome} foi excluída.');
     } catch (e) {
       debugPrint('AccountsMonthController: falha ao excluir — $e');
@@ -202,7 +224,7 @@ class AccountsMonthController extends GetxController {
         conta.id!,
         conta.saldoInicial + diferenca,
       );
-      await carregar();
+      await _recarregarTudo();
       CustomToast.successToast('Pronto', 'Saldo ajustado.');
     } catch (e) {
       debugPrint('AccountsMonthController: falha ao ajustar saldo — $e');
@@ -227,9 +249,8 @@ class AccountsMonthController extends GetxController {
         amount: valor,
         date: data,
       );
-      await carregar();
       // A home lê o mesmo mês: recarrega junto para os dois números baterem.
-      await mes.carregar();
+      await _recarregarTudo();
       CustomToast.successToast('Pronto', 'Transferência registrada.');
       return true;
     } on ArgumentError catch (e) {

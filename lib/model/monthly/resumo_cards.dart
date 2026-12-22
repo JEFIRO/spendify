@@ -14,6 +14,8 @@
 
 import 'dart:ui' show Color;
 
+import 'package:flutter/painting.dart' show HSLColor;
+
 import 'package:flutter/widgets.dart' show IconData;
 import 'package:spendify/model/finance/category.dart';
 import 'package:spendify/model/monthly/monthly_transaction.dart';
@@ -202,6 +204,21 @@ class DespesasPorCategoria {
 /// `corDeFallback` entra quando a lista de categorias não pôde ser carregada
 /// (sem sessão, ou a consulta falhou): aí a rosca continua desenhando o mês
 /// com todas as categorias em vez de aparecer vazia por um erro de rede.
+/// Cor de uma categoria que não está cadastrada, derivada do próprio nome.
+///
+/// Antes todas caíam num cinza só. No aparelho isso deu duas fatias de cinza
+/// idêntico na mesma rosca ("Aluguel" e "Internet"), impossíveis de separar.
+/// O matiz vem do nome, então a mesma categoria tem sempre a mesma cor, mês
+/// após mês; saturação e claridade são contidas para ler no tema claro e no
+/// escuro sem brigar com as cores escolhidas pelo usuário.
+Color corDeCategoriaSolta(String nome) {
+  var h = 0;
+  for (final u in _chave(nome).codeUnits) {
+    h = (h * 31 + u) & 0x7fffffff;
+  }
+  return HSLColor.fromAHSL(1, (h % 360).toDouble(), 0.42, 0.56).toColor();
+}
+
 DespesasPorCategoria computeDespesasPorCategoria(
   List<Transaction> txs,
   DateTime mes,
@@ -211,8 +228,6 @@ DespesasPorCategoria computeDespesasPorCategoria(
   final porNome = <String, Categoria>{
     for (final c in categorias) _chave(c.nome): c,
   };
-  final semLista = categorias.isEmpty;
-
   final somas = <String, double>{};
   final rotulos = <String, String>{};
 
@@ -223,7 +238,12 @@ DespesasPorCategoria computeDespesasPorCategoria(
 
     final chave = _chave(t.categoria);
     final categoria = porNome[chave];
-    if (categoria == null && !semLista) continue;
+    // Uma despesa cuja categoria não está cadastrada (apagada, de outro tipo,
+    // ou escrita à mão no lançamento) continua entrando. Descartá-la fazia o
+    // total da rosca divergir do total de despesas do mês, que a mesma tela
+    // mostra poucos centímetros acima: no aparelho, R$ 1.100,00 na rosca
+    // contra R$ 1.900,00 na Visão geral, sem nada explicando a diferença.
+    // Só sai quem está cadastrado com a opção desligada.
     if (categoria != null && !categoria.mostrarNoResumo) continue;
 
     somas[chave] = (somas[chave] ?? 0) + -t.valor;
@@ -255,7 +275,7 @@ DespesasPorCategoria computeDespesasPorCategoria(
           final c = porNome[k];
           return FatiaDeCategoria(
             nome: nome,
-            cor: c?.cor ?? corDeFallback?.call(nome) ?? const Color(0xFF9A9890),
+            cor: c?.cor ?? corDeFallback?.call(nome) ?? corDeCategoriaSolta(nome),
             icone: c?.icone ?? iconeDaCategoria(nome),
             valor: somas[k]!,
             fracao: somas[k]! / total,

@@ -98,15 +98,36 @@ class SelectedMonthController extends GetxController {
 
   // ── Carga e cálculo ──────────────────────────────────────────────────────
 
+  /// Ordem das cargas: uma resposta atrasada não pode cobrir uma mais nova.
+  var _pedidos = 0;
+
+  /// Esquece tudo ao sair da conta: este controlador sobrevive ao logout, e
+  /// quem entrar depois não pode ver os números de quem saiu.
+  void limpar() {
+    _pedidos++;
+    transacoes.clear();
+    pontos.clear();
+    pontosPrevistos.clear();
+    saldoInicial.value = 0;
+    saldoFinal.value = 0;
+    previsto.value = 0;
+    receitasDoMes.value = 0;
+    despesasDoMes.value = 0;
+    destacada.value = null;
+    carregando.value = false;
+  }
+
   Future<void> carregar() async {
     carregando.value = true;
     final mes = mesSelecionado.value;
+    final pedido = ++_pedidos;
 
     final carregado = await _fonte.carregar(mes);
 
     // Guarda contra respostas fora de ordem: se o usuário trocou de mês
     // enquanto esta carga estava no ar, o resultado é descartado.
-    if (mes != mesSelecionado.value) return;
+    // O mesmo vale para duas cargas do mesmo mês: só a última pedida conta.
+    if (mes != mesSelecionado.value || pedido != _pedidos) return;
 
     final lista = carregado.transacoes.toList()
       ..sort((a, b) => a.data.compareTo(b.data));

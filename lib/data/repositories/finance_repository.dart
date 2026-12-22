@@ -19,7 +19,8 @@ class FinanceRepository {
     var q = supabaseC.from('accounts').select().eq('user_id', _uid);
     if (!includeArchived) q = q.eq('archived', false);
     final rows = await q.order('created_at');
-    return rows.map<AccountModel>((r) => AccountModel.fromJson(r)).toList();
+    return carteiraPorUltimo(
+        rows.map<AccountModel>((r) => AccountModel.fromJson(r)).toList());
   }
 
   /// Contas com o saldo já calculado pela view account_balances.
@@ -29,13 +30,13 @@ class FinanceRepository {
         .select()
         .eq('user_id', _uid)
         .order('name');
-    return rows
+    return carteiraPorUltimo(rows
         .map<AccountModel>((r) => AccountModel.fromJson({
               ...r,
               'id': r['account_id'],
               'archived': false,
             }))
-        .toList();
+        .toList());
   }
 
   Future<AccountModel> createAccount(AccountModel a) async {

@@ -22,6 +22,13 @@ class AccountModel {
   /// Vem da view account_balances; null quando o objeto foi montado localmente.
   final double? balance;
 
+  /// O que o avatar precisa para mostrar o logo em vez das iniciais. São
+  /// aditivos: quem monta um AccountModel à mão continua sem passar nada.
+  final String? imageId;
+  final String? imagePath;
+  /// Hexadecimal, como a coluna guarda — a conversão é de quem desenha.
+  final String? categoryColor;
+
   const AccountModel({
     this.id,
     required this.userId,
@@ -30,6 +37,9 @@ class AccountModel {
     this.initialBalance = 0,
     this.archived = false,
     this.balance,
+    this.imageId,
+    this.imagePath,
+    this.categoryColor,
   });
 
   factory AccountModel.fromJson(Map<String, dynamic> j) => AccountModel(
@@ -43,6 +53,9 @@ class AccountModel {
         initialBalance: _d(j['initial_balance']),
         archived: j['archived'] as bool? ?? false,
         balance: _dn(j['balance']),
+        imageId: j['image_id'] as String?,
+        imagePath: j['image_path'] as String?,
+        categoryColor: j['category_color'] as String?,
       );
 
   Map<String, dynamic> toInsert() => {
@@ -100,6 +113,16 @@ class CardModel {
 }
 
 // ───────────────────────────────────────────────────────────── fatura
+
+/// A mesma lista, com o dinheiro em espécie no fim.
+///
+/// Lançamento, meta e importação já abrem com a primeira conta escolhida. Como
+/// todo cliente tem uma "Minha Carteira", sem isto ela tomaria o lugar do
+/// banco, e um extrato importado cairia nela sem a pessoa perceber.
+List<AccountModel> carteiraPorUltimo(List<AccountModel> contas) => [
+      ...contas.where((c) => c.kind != AccountKind.cash),
+      ...contas.where((c) => c.kind == AccountKind.cash),
+    ];
 
 enum InvoiceStatus { open, closed, paid }
 

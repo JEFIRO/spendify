@@ -10,6 +10,7 @@ import 'package:spendify/routes/app_pages.dart';
 import 'package:spendify/services/connectivity_service.dart';
 import 'package:spendify/services/notification_service.dart';
 import 'package:spendify/services/widget_service.dart';
+import 'package:spendify/widgets/app_shell_keys.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart' as dotenv;
 import 'package:intl/intl.dart';
@@ -52,6 +53,7 @@ class MyApp extends StatelessWidget {
         darkTheme: AppTheme.darkTheme(),
         themeMode: themeController.themeMode,
         scaffoldMessengerKey: scaffoldMessengerKey,
+        navigatorObservers: [observadorDeRotas],
         initialRoute: Routes.SPLASH,
         getPages: AppPages.routes,
         locale: const Locale('pt', 'BR'),

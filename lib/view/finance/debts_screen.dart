@@ -8,6 +8,7 @@ import 'package:spendify/config/formatters.dart';
 import 'package:spendify/controller/finance/commitments_controller.dart';
 import 'package:spendify/model/finance_models.dart';
 import 'package:spendify/view/finance/finance_widgets.dart';
+import 'package:spendify/view/accounts/account_label.dart';
 
 class DebtsScreen extends StatelessWidget {
   const DebtsScreen({super.key});
@@ -351,6 +352,7 @@ void _folhaDeParcela(BuildContext context, CommitmentsController ctrl,
       ),
       const SizedBox(height: 14),
       Obx(() => DropdownButtonFormField<String>(
+            isExpanded: true,
             initialValue: conta.value,
             dropdownColor: cores.elevado,
             decoration: InputDecoration(
@@ -367,7 +369,8 @@ void _folhaDeParcela(BuildContext context, CommitmentsController ctrl,
             items: ctrl.contas
                 .map((c) => DropdownMenuItem(
                       value: c.id,
-                      child: Text('${c.name} · ${Fmt.money(c.balance ?? 0)}'),
+                      child: RotuloDaConta(
+ conta: c, texto: '${c.name} · ${Fmt.money(c.balance ?? 0)}'),
                     ))
                 .toList(),
             onChanged: (v) => conta.value = v ?? conta.value,

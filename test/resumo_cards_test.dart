@@ -316,6 +316,39 @@ void main() {
           reason: 'o rótulo é o da categoria cadastrada, não o do lançamento');
     });
 
+    test('despesa de categoria não cadastrada continua entrando', () {
+      // O aparelho mostrou o caso: "Aluguel" não existe como categoria de
+      // despesa (só "Aluguéis", de receita), e a despesa de R$ 800 sumia da
+      // rosca. O total ficava R$ 1.100 contra R$ 1.900 na Visão geral.
+      final d = computeDespesasPorCategoria([
+        _t('a', -100, categoria: 'Mercado'),
+        _t('solta', -800, categoria: 'Aluguel'),
+      ], _mes, categorias);
+
+      expect(d.total, 900);
+      expect(d.fatias.map((f) => f.nome), ['Aluguel', 'Mercado']);
+    });
+
+    test('duas categorias não cadastradas não ganham a mesma cor', () {
+      // Na rosca do aparelho, "Aluguel" e "Internet" saíram no mesmo cinza e
+      // viraram duas fatias indistinguíveis.
+      final d = computeDespesasPorCategoria([
+        _t('a', -800, categoria: 'Aluguel'),
+        _t('b', -100, categoria: 'Internet'),
+      ], _mes, categorias);
+
+      expect(d.fatias.length, 2);
+      expect(d.fatias[0].cor, isNot(d.fatias[1].cor));
+    });
+
+    test('a cor de uma categoria não cadastrada não muda entre chamadas', () {
+      final um = computeDespesasPorCategoria(
+          [_t('a', -100, categoria: 'Internet')], _mes, categorias);
+      final dois = computeDespesasPorCategoria(
+          [_t('a', -100, categoria: ' internet ')], _mes, categorias);
+      expect(um.fatias.single.cor, dois.fatias.single.cor);
+    });
+
     test('sem lista de categorias a rosca ainda desenha o mês', () {
       // É o modo de recuo: a leitura das categorias falhou, e a rosca vazia
       // faria parecer que o mês não teve gasto nenhum.
