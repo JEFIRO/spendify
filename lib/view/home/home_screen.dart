@@ -17,6 +17,7 @@ import 'package:spendify/controller/wallet_controller/wallet_controller.dart';
 import 'package:spendify/controller/walkthrough_controller.dart';
 import 'package:spendify/model/monthly/month_totals.dart';
 import 'package:spendify/model/wallet/entry_form.dart';
+import 'package:spendify/view/wallet/entry_list_screen.dart';
 import 'package:spendify/view/wallet/new_entry_screen.dart';
 import 'package:spendify/model/savings_goal_model.dart';
 import 'package:spendify/services/insights_service.dart';
@@ -151,11 +152,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       SliverToBoxAdapter(
                         child:
                             _MonthSummary(isDark: isDark, ctrl: ctrl, mes: mes),
-                      ),
-
-                      // Do agora — não seguem o mês do cabeçalho
-                      SliverToBoxAdapter(
-                        child: _SeparadorDoAgora(isDark: isDark),
                       ),
                       SliverToBoxAdapter(
                           child: _BudgetAlertsBanner(isDark: isDark)),
@@ -327,6 +323,7 @@ class _CabecalhoFixo extends StatelessWidget {
 /// orçamento e prazo de meta falam do presente, não de dezembro passado.
 class _SeparadorDoAgora extends StatelessWidget {
   final bool isDark;
+
   const _SeparadorDoAgora({required this.isDark});
 
   @override
@@ -371,6 +368,7 @@ class _MonthSummary extends StatelessWidget {
   final bool isDark;
   final HomeController ctrl;
   final SelectedMonthController mes;
+
   const _MonthSummary({
     required this.isDark,
     required this.ctrl,
@@ -515,6 +513,8 @@ class _MonthSummary extends StatelessWidget {
                           fundo: card,
                           textoPrimario: textPrimary,
                           textoApagado: textMuted,
+                          aoTocar: () => Get.to(() => const EntryListScreen(
+                              tipo: TransactionType.income)),
                         ),
                       ),
                       const SizedBox(width: _vaoCard),
@@ -529,6 +529,8 @@ class _MonthSummary extends StatelessWidget {
                           fundo: card,
                           textoPrimario: textPrimary,
                           textoApagado: textMuted,
+                          aoTocar: () => Get.to(() => const EntryListScreen(
+                              tipo: TransactionType.expense)),
                         ),
                       ),
                     ],
@@ -550,69 +552,6 @@ class _MonthSummary extends StatelessWidget {
               ],
             ),
           ),
-
-          // ── Orçamento do mês ─────────────────────────────────────────────
-          if (ctrl.monthlyBudget.value > 0) ...[
-            const SizedBox(height: 16),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: _BudgetBar(
-                spent: monthSpent,
-                budget: ctrl.monthlyBudget.value,
-                sym: ctrl.currencySymbol.value,
-                isDark: isDark,
-                oculto: !visivel,
-              ),
-            ),
-          ],
-          const SizedBox(height: 20),
-          Showcase(
-            key: Get.find<WalkthroughController>().quickActionsKey,
-            title: 'Registre rápido',
-            description:
-                'Toque para lançar uma despesa ou receita em segundos, com categoria e observação.',
-            tooltipBackgroundColor: AppColor.primary,
-            textColor: Colors.white,
-            titleTextStyle: const TextStyle(
-              color: Colors.white,
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-            ),
-            descTextStyle: TextStyle(
-              color: Colors.white.withValues(alpha: 0.85),
-              fontSize: 13,
-              height: 1.5,
-            ),
-            targetShapeBorder: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _QuickAction(
-                      label: 'Despesa',
-                      color: AppColor.expense,
-                      onTap: () => Get.to(() => const NewEntryScreen(
-                          tipo: TransactionType.expense)),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _QuickAction(
-                      label: 'Receita',
-                      color: AppColor.income,
-                      onTap: () => Get.to(() => const NewEntryScreen(
-                          tipo: TransactionType.income)),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 20),
-          Divider(height: 1, color: divColor),
         ],
       );
     });
@@ -637,6 +576,10 @@ class _OverviewCard extends StatelessWidget {
   final Color textoApagado;
   final bool larga;
 
+  /// Receitas e Despesas levam à sua lista; os outros cards não levam a
+  /// lugar nenhum, e por isso nem ficam tocáveis.
+  final VoidCallback? aoTocar;
+
   const _OverviewCard({
     required this.icone,
     required this.cor,
@@ -648,6 +591,7 @@ class _OverviewCard extends StatelessWidget {
     required this.textoPrimario,
     required this.textoApagado,
     this.larga = false,
+    this.aoTocar,
   });
 
   @override
@@ -686,7 +630,7 @@ class _OverviewCard extends StatelessWidget {
       ],
     );
 
-    return Container(
+    final corpo = Container(
       padding: const EdgeInsets.all(_padCard),
       decoration: BoxDecoration(
         color: fundo,
@@ -751,6 +695,17 @@ class _OverviewCard extends StatelessWidget {
               ],
             ),
     );
+
+    if (aoTocar == null) return corpo;
+    return Semantics(
+      button: true,
+      label: 'Abrir $rotulo',
+      child: InkWell(
+        onTap: aoTocar,
+        borderRadius: BorderRadius.circular(_raioCard),
+        child: corpo,
+      ),
+    );
   }
 }
 
@@ -796,6 +751,7 @@ class _ValorAnimado extends StatelessWidget {
 
 class _MonthSummaryShimmer extends StatelessWidget {
   final bool isDark;
+
   const _MonthSummaryShimmer({required this.isDark});
 
   /// Um card em branco, na mesma altura e no mesmo raio dos de verdade: a
@@ -879,190 +835,9 @@ class _MonthSummaryShimmer extends StatelessWidget {
   }
 }
 
-class _BudgetBar extends StatelessWidget {
-  final double spent;
-  final double budget;
-  final String sym;
-  final bool isDark;
-  final bool oculto;
-
-  const _BudgetBar({
-    required this.spent,
-    required this.budget,
-    required this.sym,
-    required this.isDark,
-    this.oculto = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final pct = (spent / budget).clamp(0.0, 1.0);
-    final isOver = spent > budget;
-    final barColor = isOver
-        ? AppColor.expense
-        : pct >= 0.8
-            ? AppColor.warning
-            : AppColor.income;
-    final textPrimary =
-        isDark ? AppColor.textPrimary : AppColor.lightTextPrimary;
-    final textMuted =
-        isDark ? AppColor.textSecondary : AppColor.lightTextSecondary;
-    final trackColor = isDark ? AppColor.darkCard : const Color(0xFFF4F4F5);
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: trackColor,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text('Orçamento do mês',
-                  style: TextStyle(
-                      color: textMuted,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500)),
-              const Spacer(),
-              Text(
-                oculto
-                    ? (isOver ? 'acima do limite' : 'dentro do limite')
-                    : isOver
-                        ? '$sym${Fmt.integer(spent - budget)} acima'
-                        : 'restam $sym${Fmt.integer(budget - spent)}',
-                style: TextStyle(
-                    color: barColor, fontSize: 12, fontWeight: FontWeight.w600),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(100),
-            child: LinearProgressIndicator(
-              value: pct,
-              minHeight: 6,
-              backgroundColor:
-                  isDark ? AppColor.darkBorder : const Color(0xFFE4E4E7),
-              valueColor: AlwaysStoppedAnimation<Color>(barColor),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              Text(
-                  oculto
-                      ? '$sym ••• gastos'
-                      : '$sym${Fmt.integer(spent)} gastos',
-                  style: TextStyle(color: textMuted, fontSize: 11)),
-              const Spacer(),
-              Text(oculto ? 'de $sym •••' : 'de $sym${Fmt.integer(budget)}',
-                  style: TextStyle(
-                      color: textPrimary,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500)),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _QuickAction extends StatelessWidget {
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
-
-  const _QuickAction({
-    required this.label,
-    required this.color,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 11),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.07),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: color.withValues(alpha: 0.15)),
-          ),
-          child: Center(
-            child: Text(
-              label,
-              style: TextStyle(
-                color: color,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ),
-      );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Insights shimmer skeleton
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _InsightsShimmer extends StatelessWidget {
-  final bool isDark;
-  const _InsightsShimmer({required this.isDark});
-
-  @override
-  Widget build(BuildContext context) {
-    final base = isDark ? const Color(0xFF1E1E2E) : const Color(0xFFF4F4F5);
-    final highlight =
-        isDark ? const Color(0xFF2A2A3E) : const Color(0xFFE4E4E7);
-    final divColor = isDark ? AppColor.darkBorder : const Color(0xFFF4F4F5);
-    return Shimmer.fromColors(
-      baseColor: base,
-      highlightColor: highlight,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-            child: Container(
-                height: 14,
-                width: 70,
-                decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(6))),
-          ),
-          SizedBox(
-            height: 148,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              itemCount: 3,
-              separatorBuilder: (_, __) => const SizedBox(width: 10),
-              itemBuilder: (_, __) => Container(
-                width: 240,
-                decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16)),
-              ),
-            ),
-          ),
-          const SizedBox(height: 20),
-          Divider(height: 1, color: divColor),
-        ],
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Budget limits banner — shows at-risk category limits (≥75% spent)
-// ─────────────────────────────────────────────────────────────────────────────
-
 class _BudgetAlertsBanner extends StatelessWidget {
   final bool isDark;
+
   const _BudgetAlertsBanner({required this.isDark});
 
   static const _catColors = {
@@ -1274,6 +1049,7 @@ class _BudgetAlertsBanner extends StatelessWidget {
 
 class _UrgentGoalsBanner extends StatelessWidget {
   final bool isDark;
+
   const _UrgentGoalsBanner({required this.isDark});
 
   @override
@@ -1334,6 +1110,7 @@ class _UrgentGoalsBanner extends StatelessWidget {
 class _UrgentGoalTile extends StatelessWidget {
   final SavingsGoal goal;
   final bool isDark;
+
   const _UrgentGoalTile({required this.goal, required this.isDark});
 
   @override
