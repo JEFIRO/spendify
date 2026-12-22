@@ -294,11 +294,25 @@ class AppTheme {
       primaryColor: AppColor.primary,
       colorScheme: const ColorScheme.dark(
         primary: AppColor.primary,
+        primaryContainer: AppColor.primaryContainerDark,
         secondary: AppColor.primarySoft,
         surface: AppColor.darkSurface,
+        // A rampa de containers do Material 3, preenchida à mão com a escala
+        // de tom do DESIGN.md. Sem ela, `colorScheme.surfaceContainerLow` cai
+        // no padrão do Flutter — `surface` — e um card pedido pelo papel sai
+        // liso, sem degrau nenhum contra o fundo.
+        surfaceContainerLowest: AppColor.darkBg,
+        surfaceContainerLow: AppColor.darkSurface,
+        surfaceContainer: AppColor.darkCard,
+        surfaceContainerHigh: AppColor.darkElevated,
+        surfaceContainerHighest: AppColor.darkBorder,
+        outline: AppColor.textTertiary,
         error: AppColor.expense,
         onPrimary: Colors.white,
+        onPrimaryContainer: AppColor.onPrimaryContainerDark,
         onSurface: AppColor.textPrimary,
+        onSurfaceVariant: AppColor.textSecondary,
+        outlineVariant: AppColor.darkBorder,
         onError: Colors.white,
       ),
       appBarTheme: AppBarTheme(
@@ -474,11 +488,27 @@ class AppTheme {
       primaryColor: AppColor.primary,
       colorScheme: const ColorScheme.light(
         primary: AppColor.primary,
+        primaryContainer: AppColor.primaryContainerLight,
         secondary: AppColor.primarySoft,
         surface: AppColor.lightSurface,
+        // Mesma rampa, no claro. `surfaceContainerLow` é branco de propósito,
+        // igual ao `Lowest`: o fundo da tela é o papel quente #F6F5F3, e um
+        // card um tom abaixo do branco desapareceria dentro dele. Os dois
+        // degraus de cima vão para o outro lado — mais escuros —, como o
+        // Material 3 empilha no claro: eles servem ao bloco embutido DENTRO
+        // do card, como a linha "Total" do card de contas.
+        surfaceContainerLowest: AppColor.lightSurface,
+        surfaceContainerLow: AppColor.lightSurface,
+        surfaceContainer: AppColor.lightBg,
+        surfaceContainerHigh: AppColor.lightSurfaceInset,
+        surfaceContainerHighest: AppColor.lightBorder,
+        outline: AppColor.lightTextTertiary,
         error: AppColor.expense,
         onPrimary: Colors.white,
+        onPrimaryContainer: AppColor.onPrimaryContainerLight,
         onSurface: AppColor.lightTextPrimary,
+        onSurfaceVariant: AppColor.lightTextSecondary,
+        outlineVariant: AppColor.lightBorder,
         onError: Colors.white,
       ),
       appBarTheme: AppBarTheme(

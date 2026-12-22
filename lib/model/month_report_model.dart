@@ -22,6 +22,13 @@ class MonthReport {
   final List<ReportFixa> fixas;
   final ReportMesAnterior? mesAnterior;
   final List<ReportRecomendacao> recomendacoes;
+
+  /// Bloco 6 do PRD: o que o profissional identificou olhando este mês.
+  final String? pontosIdentificados;
+
+  /// Bloco 8 do PRD: o que fazer no próximo período.
+  final String? planoDeAcoes;
+
   final ReportAprovacao? aprovacao;
 
   const MonthReport({
@@ -35,6 +42,8 @@ class MonthReport {
     this.fixas = const [],
     this.mesAnterior,
     this.recomendacoes = const [],
+    this.pontosIdentificados,
+    this.planoDeAcoes,
     this.aprovacao,
   });
 
@@ -68,10 +77,22 @@ class MonthReport {
           ? null
           : ReportMesAnterior.fromJson(j['mes_anterior'] as Map<String, dynamic>),
       recomendacoes: lista('recomendacoes', ReportRecomendacao.fromJson),
+      pontosIdentificados: _texto(j['pontos_identificados']),
+      planoDeAcoes: _texto(j['plano_de_acoes']),
       aprovacao: j['aprovacao'] == null
           ? null
           : ReportAprovacao.fromJson(j['aprovacao'] as Map<String, dynamic>),
     );
+  }
+
+  /// Texto em branco é o mesmo que texto ausente.
+  ///
+  /// O profissional que abre o campo, pensa e sai sem escrever deixa string
+  /// vazia, não null. Sem isto o relatório ganharia um bloco com título e
+  /// nada embaixo, que é pior do que não ter o bloco.
+  static String? _texto(Object? v) {
+    final s = (v as String?)?.trim();
+    return (s == null || s.isEmpty) ? null : s;
   }
 
   /// O que falta para o relatório existir, dito ao cliente.

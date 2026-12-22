@@ -51,7 +51,10 @@ class MonthlyLedgerRepository implements MonthlySource {
           .from('transactions')
           .select(
             'id, date, type, amount, description, category, '
-            'account_id, card_id, confirmation_status, flow',
+            'account_id, card_id, confirmation_status, flow, '
+            // Para os cards do Resumo: a economia mensal filtra por
+            // count_in_savings, e "Últimas despesas" mostra a hashtag.
+            'count_in_savings, tags',
           )
           .eq('user_id', usuario.id)
           .gte('date', inicioDoMes.toIso8601String())
@@ -118,7 +121,20 @@ class MonthlyLedgerRepository implements MonthlySource {
       pendente: '${l['confirmation_status']}' == 'pending',
       afetaSaldoDeConta: l['account_id'] != null,
       ehTransferencia: tipo == 'transfer',
+      contaId: l['account_id'] as String?,
+      consideraNaEconomia: l['count_in_savings'] as bool? ?? true,
+      marcadores: _marcadores(l['tags']),
     );
+  }
+
+  /// `tags` vem como `text[]`. Linha antiga pode não ter a coluna ainda, e
+  /// um cast cru derrubaria a carga do mês inteiro por causa de um marcador.
+  static List<String> _marcadores(dynamic bruto) {
+    if (bruto is! List) return const [];
+    return [
+      for (final t in bruto)
+        if (t != null && '$t'.trim().isNotEmpty) '$t'.trim(),
+    ];
   }
 
   /// Movimentação sem descrição acontece — importação de CSV costuma vir

@@ -10,16 +10,14 @@ import 'package:spendify/controller/goals_controller/goals_controller.dart';
 import 'package:spendify/controller/groups_controller/groups_controller.dart';
 import 'package:spendify/controller/savings_controller/savings_controller.dart';
 import 'package:spendify/controller/walkthrough_controller.dart';
-import 'package:spendify/view/goals/goals_screen.dart';
 import 'package:spendify/view/home/home_screen.dart';
-import 'package:spendify/view/profile/profile_screen.dart';
 import 'package:spendify/view/splits/splits_screen.dart';
-import 'package:spendify/view/wallet/statistics_screen.dart';
 import 'package:spendify/model/wallet/entry_form.dart';
 import 'package:spendify/view/wallet/new_entry_screen.dart';
 import 'package:spendify/config/feature_flags.dart';
 import 'package:spendify/view/finance/accounts_screen.dart';
 import 'package:spendify/widgets/app_drawer.dart';
+import 'package:spendify/widgets/app_navigation.dart';
 import 'package:spendify/widgets/app_shell_keys.dart';
 
 class BottomNav extends StatefulWidget {
@@ -30,21 +28,18 @@ class BottomNav extends StatefulWidget {
 }
 
 class _BottomNavState extends State<BottomNav> {
-  int _current = 0;
   bool _showcaseTriggered = false;
   bool _dialOpen = false;
   bool _dialVisible = false;
 
-  final List<Widget> _screens = const [
-    HomeScreen(),
-    StatisticsScreen(),
-    GoalsScreen(),
-    ProfileScreen(),
-  ];
-
   @override
   void initState() {
     super.initState();
+    // O Início é a raiz da pilha, e esta casca é quem o segura: ela ensina à
+    // camada de navegação como voltar para cá e como remontar a gaveta
+    // dentro de um destino empilhado.
+    aoPedirOInicio = () => Get.offAll(() => const BottomNav());
+    construtorDaGaveta = () => const AppDrawer();
     if (!Get.isRegistered<GoalsController>()) Get.put(GoalsController());
     if (!Get.isRegistered<SavingsController>()) Get.put(SavingsController());
     if (!Get.isRegistered<GroupsController>())
@@ -127,16 +122,9 @@ class _BottomNavState extends State<BottomNav> {
         return Scaffold(
           key: appScaffoldKey,
           extendBody: true,
-          // A gaveta recebeu os destinos da barra inferior. Ela mora aqui, e
-          // não na home, porque é daqui que se troca de tela.
-          drawer: AppDrawer(
-            atual: _current,
-            aoEscolher: (i) {
-              _closeDial();
-              if (i == _current) return;
-              setState(() => _current = i);
-            },
-          ),
+          // A gaveta mora aqui, e não na home, porque é daqui que se abre
+          // cada destino — sempre por cima do Início, nunca no lugar dele.
+          drawer: const AppDrawer(),
           floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
           floatingActionButton: _BotaoDeLancar(
             aberto: _dialOpen,
@@ -147,7 +135,7 @@ class _BottomNavState extends State<BottomNav> {
               GestureDetector(
                 onTap: _closeDial,
                 behavior: HitTestBehavior.translucent,
-                child: IndexedStack(index: _current, children: _screens),
+                child: const HomeScreen(),
               ),
               if (_dialVisible)
                 Positioned.fill(

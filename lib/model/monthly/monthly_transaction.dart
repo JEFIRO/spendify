@@ -32,6 +32,23 @@ class Transaction {
   /// isso fica fora dos totais do mes. E a regra n.2 do PRODUCT.md.
   final bool ehTransferencia;
 
+  /// Conta afetada, quando existe. Null em compra no cartão — é o mesmo
+  /// `account_id` que `afetaSaldoDeConta` consulta. Sem ele não há como
+  /// calcular o mês de UMA conta: `computeAccountMonth` filtra por aqui.
+  final String? contaId;
+
+  /// O "Considerar na economia mensal?" da tela de detalhes
+  /// (`count_in_savings`, 0022_settlement.sql). Nasce ligado: o normal é a
+  /// movimentação contar. Só o card "Economia mensal" olha para ele — os
+  /// totais do mês e o saldo das contas seguem contando tudo.
+  final bool consideraNaEconomia;
+
+  /// Marcadores do cliente (`tags`, 0021_entry_details.sql), inclusive as
+  /// #hashtags que ele escreveu nas observações. Vazio é o caso comum, e é
+  /// por isso que o card "Últimas despesas" não inventa hashtag a partir da
+  /// descrição: sem marcador, o subtítulo mostra só a conta.
+  final List<String> marcadores;
+
   const Transaction({
     required this.id,
     required this.data,
@@ -41,12 +58,20 @@ class Transaction {
     this.pendente = false,
     this.afetaSaldoDeConta = true,
     this.ehTransferencia = false,
+    this.contaId,
+    this.consideraNaEconomia = true,
+    this.marcadores = const [],
   });
 
   bool get isGasto => valor < 0;
 
   /// Entra na linha do gráfico: já aconteceu e mexeu em saldo de conta.
   bool get entraNaLinha => !pendente && afetaSaldoDeConta;
+
+  /// A primeira hashtag, quando há. O card mostra uma só: duas já disputam
+  /// espaço com a data, e a lista vira um amontoado.
+  String? get primeiroMarcador =>
+      marcadores.isEmpty ? null : marcadores.first.trim();
 }
 
 /// Ícone por categoria. Mapa explícito com recuo, para uma categoria nova não

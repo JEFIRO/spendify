@@ -450,6 +450,27 @@ class _TopSectionState extends State<_TopSection> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Relatórios abre por cima do Início, e esta tela desenha o
+            // próprio topo: sem uma seta aqui, a única saída visível seria a
+            // gaveta.
+            Align(
+              alignment: Alignment.centerLeft,
+              child: GestureDetector(
+                onTap: () => Navigator.of(context).maybePop(),
+                behavior: HitTestBehavior.opaque,
+                child: SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: PhosphorIcon(PhosphorIconsLight.arrowLeft,
+                        size: AppDimens.iconMD, color: textPrimary),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: AppDimens.spaceXS),
+
             // ── Month nav ──────────────────────────────────────
             Row(
               children: [

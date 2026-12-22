@@ -85,7 +85,16 @@ class ReportScreen extends StatelessWidget {
         if (r.fixas.isNotEmpty) _Fixas(r.fixas, cores),
         if (r.mesAnterior != null && r.resumo != null)
           _Comparativo(r.resumo!, r.mesAnterior!, cores),
+        // Blocos 6, 7 e 8 do PRD, juntos e nesta ordem: o que o profissional
+        // viu, o que ele recomenda, o que fazer no próximo mês. É a parte do
+        // relatório que não sai de conta nenhuma.
+        if (r.pontosIdentificados != null)
+          _TextoDoProfissional(
+              'Principais pontos identificados', r.pontosIdentificados!, cores),
         if (r.recomendacoes.isNotEmpty) _Recomendacoes(r.recomendacoes, cores),
+        if (r.planoDeAcoes != null)
+          _TextoDoProfissional('Plano de ações para o próximo período',
+              r.planoDeAcoes!, cores),
         if (r.aprovacao != null) _Assinatura(r.aprovacao!, cores),
       ];
 }
@@ -203,6 +212,25 @@ class _Fechada extends StatelessWidget {
                     color: cores.apagado, fontSize: 14, height: 1.45)),
           ],
         ),
+      );
+}
+
+/// Blocos 6 e 8: texto corrido escrito pelo profissional.
+class _TextoDoProfissional extends StatelessWidget {
+  final String titulo;
+  final String corpo;
+  final FinCores cores;
+  const _TextoDoProfissional(this.titulo, this.corpo, this.cores);
+
+  @override
+  Widget build(BuildContext context) => _Bloco(
+        titulo: titulo,
+        cores: cores,
+        filhos: [
+          Text(corpo,
+              style: TextStyle(
+                  color: cores.texto, fontSize: 14, height: 1.55)),
+        ],
       );
 }
 

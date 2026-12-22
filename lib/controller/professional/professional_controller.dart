@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import '../../data/repositories/privacy_repository.dart';
 import 'package:get/get.dart';
 import 'package:spendify/data/repositories/month_closure_repository.dart';
 import 'package:spendify/data/repositories/professional_repository.dart';
@@ -38,9 +39,28 @@ class ProfessionalController extends GetxController {
     }
   }
 
-  Future<void> aprovar(ClientOverview c, DateTime mes) async {
+  Future<void> aprovar(
+    ClientOverview c,
+    DateTime mes, {
+    String? pontosIdentificados,
+    String? planoDeAcoes,
+  }) async {
     try {
-      await _fechamento.aprovar(clientId: c.clientId, mes: mes);
+      await _fechamento.aprovar(
+        clientId: c.clientId,
+        mes: mes,
+        pontosIdentificados: pontosIdentificados,
+        planoDeAcoes: planoDeAcoes,
+      );
+      // Aprovar um mês é ação sensível: fica registrado quem aprovou e
+      // quando. `actor_id` sai de auth.uid(), então a aprovação do
+      // profissional não é atribuída ao cliente.
+      await const PrivacyRepository().registrar(
+        acao: 'aprovou_mes',
+        entidade: 'month_closures',
+        userId: c.clientId,
+        depois: {'status': 'approved', 'mes': mes.toIso8601String()},
+      );
       await carregar();
       CustomToast.successToast('Aprovado',
           'O mês de ${c.name} foi aprovado e o relatório liberado.');

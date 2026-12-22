@@ -9,6 +9,14 @@ class AppColor {
   static const Color primaryExtraSoft = Color(0x268552FF);
   static const Color primaryGlow = Color(0x408552FF);
 
+  // Selo do item selecionado na navegacao. O roxo puro sobre lavanda fica em
+  // 3,7:1 e nao passa no AA para texto de 15px: a tinta e o degrau escuro do
+  // proprio degrade da marca.
+  static const Color primaryContainerLight = Color(0xFFEDE4FF);
+  static const Color onPrimaryContainerLight = Color(0xFF5B21B6);
+  static const Color primaryContainerDark = Color(0xFF2A2140);
+  static const Color onPrimaryContainerDark = Color(0xFFD9C7FF);
+
   // ── SEMANTIC ──────────────────────────────────────────────────────────────
   static const Color income = Color(0xFF00C896);        // vivid mint-teal
   static const Color incomeSoft = Color(0x2200C896);
@@ -33,6 +41,10 @@ class AppColor {
   static const Color lightBg = Color(0xFFF6F5F3);       // warm off-white
   static const Color lightSurface = Color(0xFFFFFFFF);
   static const Color lightCard = Color(0xFFFFFFFF);
+  /// Um degrau ABAIXO do branco: o bloco embutido dentro de um card branco
+  /// (a linha "Total" do card de contas). É o `surfaceContainerHigh` do tema
+  /// claro.
+  static const Color lightSurfaceInset = Color(0xFFF1EFEB);
   static const Color lightBorder = Color(0xFFE8E6E2);
   static const Color lightBorderFocus = Color(0xFF8552FF);
 

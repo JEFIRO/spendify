@@ -52,6 +52,15 @@ class MonthClosure {
   /// O que o profissional pediu, quando pediu complementação.
   final String? reviewNote;
 
+  /// Bloco 6 do relatório: o que o profissional identificou neste mês.
+  ///
+  /// Texto livre, e não número calculado: é o julgamento de uma pessoa sobre
+  /// um mês, e isso não se deriva de soma nenhuma.
+  final String? pontosIdentificados;
+
+  /// Bloco 8: o que fazer no próximo período.
+  final String? planoDeAcoes;
+
   const MonthClosure({
     this.id,
     required this.userId,
@@ -61,6 +70,8 @@ class MonthClosure {
     this.reviewedAt,
     this.approvedAt,
     this.reviewNote,
+    this.pontosIdentificados,
+    this.planoDeAcoes,
   });
 
   /// Um mês sem linha no banco está aberto: nunca foi encerrado.
@@ -84,6 +95,8 @@ class MonthClosure {
             ? null
             : DateTime.parse(j['approved_at'] as String),
         reviewNote: j['review_note'] as String?,
+        pontosIdentificados: j['pontos_identificados'] as String?,
+        planoDeAcoes: j['plano_de_acoes'] as String?,
       );
 
   bool get editavel => status.editavel;

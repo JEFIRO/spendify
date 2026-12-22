@@ -275,19 +275,90 @@ class _Revisar extends StatelessWidget {
     );
   }
 
+  /// Aprovar é também a hora de escrever os blocos 6 e 8 do relatório.
+  ///
+  /// Os dois campos ficam aqui, e não numa tela separada, porque é este o
+  /// momento em que o profissional acabou de olhar o mês. Numa tela à parte
+  /// eles seriam preenchidos raramente, e o relatório voltaria a ser só
+  /// números.
+  ///
+  /// Campo deixado em branco não apaga o que já estava escrito: o repositório
+  /// só grava o que vier preenchido.
   void _aprovar(BuildContext context, DateTime mes) {
+    final pontos = TextEditingController();
+    final plano = TextEditingController();
+
+    InputDecoration campo(String dica) => InputDecoration(
+          hintText: dica,
+          hintStyle: TextStyle(color: cores.apagado, fontSize: 13),
+          filled: true,
+          fillColor: cores.fundo,
+          border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(color: cores.borda)),
+          enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: BorderSide(color: cores.borda)),
+          isDense: true,
+          contentPadding: const EdgeInsets.all(10),
+        );
+
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: cores.elevado,
         title: Text('Aprovar o mês de ${c.name}?',
             style: TextStyle(color: cores.texto, fontSize: 18)),
-        content: Text(
-          c.pendingCount == 0
-              ? 'O mês fica fechado e o relatório liberado para o cliente.'
-              : 'O mês ainda tem ${c.pendingCount} sem confirmar. Aprovando '
-                  'assim, o relatório vai descrever um mês incompleto.',
-          style: TextStyle(color: cores.apagado, fontSize: 14, height: 1.5),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                c.pendingCount == 0
+                    ? 'O mês fica fechado e o relatório liberado para o cliente.'
+                    : 'O mês ainda tem ${c.pendingCount} sem confirmar. '
+                        'Aprovando assim, o relatório vai descrever um mês '
+                        'incompleto.',
+                style:
+                    TextStyle(color: cores.apagado, fontSize: 14, height: 1.5),
+              ),
+              const SizedBox(height: 18),
+              Text('Principais pontos identificados',
+                  style: TextStyle(
+                      color: cores.texto,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600)),
+              const SizedBox(height: 6),
+              TextField(
+                controller: pontos,
+                maxLines: 4,
+                minLines: 3,
+                style: TextStyle(color: cores.texto, fontSize: 13),
+                decoration: campo('O que chamou atenção neste mês.'),
+              ),
+              const SizedBox(height: 16),
+              Text('Plano de ações para o próximo período',
+                  style: TextStyle(
+                      color: cores.texto,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600)),
+              const SizedBox(height: 6),
+              TextField(
+                controller: plano,
+                maxLines: 4,
+                minLines: 3,
+                style: TextStyle(color: cores.texto, fontSize: 13),
+                decoration: campo('O que fazer até o próximo fechamento.'),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Os dois textos entram no relatório que o cliente lê. Em '
+                'branco, o bloco não aparece.',
+                style: TextStyle(color: cores.apagado, fontSize: 12),
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -296,8 +367,15 @@ class _Revisar extends StatelessWidget {
           ),
           TextButton(
             onPressed: () {
+              final p = pontos.text.trim();
+              final a = plano.text.trim();
               Navigator.of(ctx).pop();
-              painel.aprovar(c, mes);
+              painel.aprovar(
+                c,
+                mes,
+                pontosIdentificados: p.isEmpty ? null : p,
+                planoDeAcoes: a.isEmpty ? null : a,
+              );
             },
             child: Text(
                 c.pendingCount == 0 ? 'Aprovar' : 'Aprovar assim mesmo',
@@ -306,7 +384,10 @@ class _Revisar extends StatelessWidget {
           ),
         ],
       ),
-    );
+    ).then((_) {
+      pontos.dispose();
+      plano.dispose();
+    });
   }
 }
 

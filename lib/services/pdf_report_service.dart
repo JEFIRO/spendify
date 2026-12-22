@@ -96,7 +96,17 @@ class PdfReportService {
             ..._comparativo(r.resumo!, r.mesAnterior!),
           if (r.faturas.isNotEmpty) ..._faturas(r.faturas),
           if (r.fixas.isNotEmpty) ..._fixas(r.fixas),
+          // Blocos 6, 7 e 8 do PRD, nesta ordem e junto: o que o profissional
+          // viu, o que ele recomenda e o que fazer no próximo mês. Separá-los
+          // por tabelas de números no meio quebraria a leitura — é aqui que o
+          // relatório deixa de ser extrato e vira orientação.
+          if (r.pontosIdentificados != null)
+            ..._textoDoProfissional(
+                'Principais pontos identificados', r.pontosIdentificados!),
           if (r.recomendacoes.isNotEmpty) ..._recomendacoes(r.recomendacoes),
+          if (r.planoDeAcoes != null)
+            ..._textoDoProfissional(
+                'Plano de ações para o próximo período', r.planoDeAcoes!),
           if (revisado && r.aprovacao != null) ..._assinatura(r.aprovacao!),
           ..._movimentacoes(transacoes),
         ],
@@ -368,6 +378,19 @@ class PdfReportService {
   static List<pw.Widget> _titulo(String t) => [
         _tituloWidget(t),
         pw.SizedBox(height: 8),
+      ];
+
+  /// Um bloco de texto corrido escrito pelo profissional (blocos 6 e 8).
+  ///
+  /// Fica fora do `_blocoCurto` de propósito: um texto longo pode passar de
+  /// uma página, e widget que não se divide não pode. O título aqui corre o
+  /// risco de ficar órfão; é o preço de não cortar a análise no meio.
+  static List<pw.Widget> _textoDoProfissional(String titulo, String corpo) => [
+        _tituloWidget(titulo),
+        pw.SizedBox(height: 8),
+        pw.Text(corpo,
+            style: pw.TextStyle(fontSize: 10, color: _tinta, lineSpacing: 2.5)),
+        pw.SizedBox(height: 18),
       ];
 
   /// Mantém o título colado no que ele anuncia.
