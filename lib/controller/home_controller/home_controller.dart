@@ -96,7 +96,7 @@ class HomeController extends GetxController {
 
       userEmail.value = userData['email'];
       userName.value = userData['name'];
-      totalBalance.value = await _fetchDerivedBalance(user.id);
+      await atualizarSaldo();
 
       // Load preferences
       try {
@@ -166,8 +166,6 @@ class HomeController extends GetxController {
           .where((transaction) => transaction['type'] == 'expense')
           .toList();
 
-      // Don't recalculate balance here since we want the total from all transactions
-      // calculateBalance();
       await fetchTotalBalanceData();
     } catch (e) {
       debugPrint('Error fetching transactions: $e');
@@ -175,25 +173,6 @@ class HomeController extends GetxController {
     } finally {
       isLoading.value = false;
     }
-  }
-
-  // Unified method to calculate balance based on income and expenses
-  void calculateBalance() {
-    // Calculate total income
-    totalIncome.value = incomeTransactions.fold(
-        0.0,
-        (double sum, transaction) =>
-            sum + ((transaction['amount'] as num?)?.toDouble() ?? 0.0));
-
-    // Calculate total expense
-    totalExpense.value = expenseTransactions.fold(
-        0.0,
-        (double sum, transaction) =>
-            sum + ((transaction['amount'] as num?)?.toDouble() ?? 0.0));
-
-    // Set total balance as income - expense
-    totalBalance.value = totalIncome.value - totalExpense.value;
-    debugPrint("Total Balance: $totalBalance");
   }
 
   var filteredTransactions = <Map<String, dynamic>>[].obs;
@@ -358,23 +337,29 @@ class HomeController extends GetxController {
     }
   }
 
-  // Add this method to HomeController
-  /// Saldo consolidado vindo da view user_balances.
+  /// Relê o saldo consolidado da view user_balances.
   ///
   /// Antes isso era o campo users.balance, somado a cada lançamento. Com
   /// contas, cartões e transferências esse número ficava errado: bastava uma
   /// edição ou exclusão para dessincronizar. Agora é derivado do ledger.
-  Future<double> _fetchDerivedBalance(String userId) async {
+  ///
+  /// É o único jeito de mudar `totalBalance` a partir do banco. Receitas menos
+  /// despesas não serve: ignora o saldo inicial e as transferências, e soma o
+  /// que ainda está pendente.
+  ///
+  /// Se a leitura falhar, fica o último valor. Zero seria mentira.
+  Future<void> atualizarSaldo() async {
     try {
+      final userId = supabaseC.auth.currentUser?.id;
+      if (userId == null) return;
       final row = await supabaseC
           .from('user_balances')
           .select('balance')
           .eq('user_id', userId)
           .maybeSingle();
-      return ((row?['balance'] as num?) ?? 0).toDouble();
+      totalBalance.value = ((row?['balance'] as num?) ?? 0).toDouble();
     } catch (e) {
       debugPrint('HomeController: falha ao ler user_balances — $e');
-      return 0;
     }
   }
 
@@ -423,9 +408,7 @@ class HomeController extends GetxController {
           (double sum, transaction) =>
               sum + ((transaction['amount'] as num?)?.toDouble() ?? 0.0));
 
-      // Set total balance as income - expense
-      totalBalance.value = totalIncome.value - totalExpense.value;
-      debugPrint("Total Balance: $totalBalance");
+      await atualizarSaldo();
 
       // Compute this month's spending for the widget
       final now = DateTime.now();

@@ -11,8 +11,20 @@ import 'package:spendify/view/profile/privacy_screen.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
 import 'package:spendify/config/formatters.dart';
 
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Lançar ou efetivar em outra tela muda o saldo sem passar por aqui.
+    Get.find<HomeController>().atualizarSaldo();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -82,8 +94,7 @@ class ProfileScreen extends StatelessWidget {
 
             // ── Stats row ─────────────────────────────────
             Obx(() {
-                            final net = ctrl.totalIncome.value - ctrl.totalExpense.value;
-              final isPos = net >= 0;
+              final saldo = ctrl.totalBalance.value;
               return Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
                 child: Row(
@@ -92,8 +103,8 @@ class ProfileScreen extends StatelessWidget {
                     const SizedBox(width: 10),
                     _StatBox(
                       label: 'Saldo',
-                      value: '${isPos ? '+' : '-'}${ctrl.currencySymbol.value}${Fmt.integer(net.abs())}',
-                      color: isPos ? AppColor.income : AppColor.expense,
+                      value: Fmt.money(saldo),
+                      color: saldo >= 0 ? AppColor.income : AppColor.expense,
                       isDark: isDark,
                     ),
                   ],
@@ -223,7 +234,10 @@ class _StatBox extends StatelessWidget {
         children: [
           Text(label, style: TextStyle(color: color.withValues(alpha: 0.7), fontSize: 11)),
           const SizedBox(height: 4),
-          Text(value, style: TextStyle(color: color, fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(value, style: TextStyle(color: color, fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
+          ),
         ],
       ),
     ),
