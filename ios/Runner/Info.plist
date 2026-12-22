@@ -14,13 +14,13 @@
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Spendify needs microphone access to let you log expenses by voice.</string>
+	<string>O AppCarlos usa o microfone para você lançar despesas falando.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Spendify uses speech recognition to convert your voice into expense entries.</string>
+	<string>O AppCarlos usa reconhecimento de fala para transformar o que você diz em lançamentos.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Spendify</string>
+	<string>AppCarlos</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -28,7 +28,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Spendify</string>
+	<string>AppCarlos</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

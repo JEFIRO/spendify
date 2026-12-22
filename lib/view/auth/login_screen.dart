@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:spendify/config/identidade.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/controller/auth_controller/login_controller.dart';
 
@@ -68,7 +69,7 @@ class LoginScreen extends StatelessWidget {
                 const SizedBox(height: 24),
 
                 Text(
-                  'Bem-vindo ao AppCarlos',
+                  'Bem-vindo ao ${Identidade.nome}',
                   style: TextStyle(
                     color: textPrimary,
                     fontSize: 26,

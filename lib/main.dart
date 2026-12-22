@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:spendify/config/identidade.dart';
 import 'package:spendify/config/app_theme.dart';
 import 'package:spendify/controller/theme_controller.dart';
 import 'package:spendify/routes/app_pages.dart';
@@ -46,7 +47,7 @@ class MyApp extends StatelessWidget {
     return Obx(
       () => GetMaterialApp(
         debugShowCheckedModeBanner: false,
-        title: 'AppCarlos',
+        title: Identidade.nome,
         theme: AppTheme.lightTheme(),
         darkTheme: AppTheme.darkTheme(),
         themeMode: themeController.themeMode,

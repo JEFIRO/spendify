@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:spendify/config/identidade.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/config/app_theme.dart';
 import 'package:spendify/controller/home_controller/home_controller.dart';
@@ -130,7 +131,8 @@ class _CabecalhoDaGaveta extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-          Text('Spendify', style: AppTypography.heading3(AppColor.textPrimary)),
+          Text(Identidade.nome,
+              style: AppTypography.heading3(AppColor.textPrimary)),
           if (ctrl != null)
             Obx(() {
               final nome = ctrl.userName.value.trim();

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:spendify/config/identidade.dart';
 
 /// Rendered off-screen by home_widget's renderFlutterWidget and saved as a
 /// PNG snapshot that the Android/iOS native widget displays as an image.
@@ -56,7 +57,7 @@ class SpendifyWidgetPreview extends StatelessWidget {
                 children: [
                   // App name
                   Text(
-                    'AppCarlos',
+                    Identidade.nome,
                     style: TextStyle(
                       color: Colors.white.withOpacity(0.75),
                       fontSize: 11,

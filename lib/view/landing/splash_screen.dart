@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:spendify/config/identidade.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/controller/splash/splash_controller.dart';
 
@@ -30,7 +31,7 @@ class SplashScreen extends StatelessWidget {
               const _Logo(),
               const SizedBox(height: 20),
               Text(
-                'AppCarlos',
+                Identidade.nome,
                 style: TextStyle(
                   color: textPrimary,
                   fontSize: 28,
