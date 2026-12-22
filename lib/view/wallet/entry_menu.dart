@@ -11,6 +11,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:spendify/data/repositories/transaction_repository.dart';
 import 'package:spendify/model/transaction_model.dart';
 import 'package:spendify/model/wallet/entry_form.dart';
+import 'package:spendify/model/wallet/series_edit.dart';
 import 'package:spendify/view/wallet/new_entry_screen.dart';
 import 'package:spendify/view/wallet/new_entry_sheets.dart';
 import 'package:spendify/view/wallet/settle_action.dart';
@@ -19,17 +20,6 @@ const _fundoDoMenu = Color(0xFF1E1E1E);
 const _cinza = Color(0xFFB0B0B0);
 
 final _repo = TransactionRepository();
-
-/// Até onde uma edição alcança numa série.
-enum Escopo { soEsta, estaEAsProximas, todas }
-
-extension EscopoX on Escopo {
-  String get rotulo => switch (this) {
-        Escopo.soEsta => 'Só esta',
-        Escopo.estaEAsProximas => 'Esta e as próximas',
-        Escopo.todas => 'Todas',
-      };
-}
 
 /// Abre o menu junto do botão que o chamou.
 Future<void> abrirMenuDoLancamento(
@@ -148,10 +138,10 @@ PopupMenuItem<String> _item(String valor, IconData icone, String rotulo,
 
 Future<void> _excluir(
     BuildContext context, TransactionModel t, TransactionType tipo) async {
-  var escopo = Escopo.soEsta;
+  var escopo = AlcanceDaEdicao.soEsta;
 
   if (t.ehFixa) {
-    final e = await _escolherEscopo(context, tipo,
+    final e = await escolherAlcance(context, tipo,
         titulo: 'Excluir ${tipo.artigoSubstantivo}');
     if (e == null) return;
     escopo = e;
@@ -168,14 +158,14 @@ Future<void> _excluir(
 
   try {
     switch (escopo) {
-      case Escopo.soEsta:
+      case AlcanceDaEdicao.soEsta:
         await _repo.delete(t.id!);
-      case Escopo.estaEAsProximas:
+      case AlcanceDaEdicao.estaEAsProximas:
         final serie = await _repo.daSerie(t.recurrenceId!);
         for (final o in serie.where((o) => !o.date.isBefore(t.date))) {
           await _repo.delete(o.id!);
         }
-      case Escopo.todas:
+      case AlcanceDaEdicao.todas:
         final serie = await _repo.daSerie(t.recurrenceId!);
         for (final o in serie) {
           await _repo.delete(o.id!);
@@ -196,9 +186,9 @@ Future<void> _alterarValor(
       inicial: t.amount, destaque: tipo.destaque);
   if (novo == null || novo <= 0 || !context.mounted) return;
 
-  var escopo = Escopo.soEsta;
+  var escopo = AlcanceDaEdicao.soEsta;
   if (t.ehFixa) {
-    final e = await _escolherEscopo(context, tipo,
+    final e = await escolherAlcance(context, tipo,
         titulo: 'Alterar valor', semTodas: true);
     if (e == null) return;
     escopo = e;
@@ -206,7 +196,7 @@ Future<void> _alterarValor(
 
   try {
     await _repo.adjust(id: t.id!, amount: novo);
-    if (escopo == Escopo.estaEAsProximas) {
+    if (escopo == AlcanceDaEdicao.estaEAsProximas) {
       final serie = await _repo.daSerie(t.recurrenceId!);
       for (final o in serie.where((o) => o.date.isAfter(t.date))) {
         await _repo.adjust(id: o.id!, amount: novo);
@@ -372,13 +362,13 @@ Future<void> _reembolso(
 
 // ── Peças ──────────────────────────────────────────────────────────────────
 
-Future<Escopo?> _escolherEscopo(
+Future<AlcanceDaEdicao?> escolherAlcance(
   BuildContext context,
   TransactionType tipo, {
   required String titulo,
   bool semTodas = false,
 }) =>
-    abrirSheet<Escopo>(
+    abrirSheet<AlcanceDaEdicao>(
       context,
       titulo: titulo,
       construir: (ctx) => Column(
@@ -391,8 +381,8 @@ Future<Escopo?> _escolherEscopo(
               style: TextStyle(color: _cinza, fontSize: 14),
             ),
           ),
-          for (final e in Escopo.values)
-            if (!(semTodas && e == Escopo.todas))
+          for (final e in AlcanceDaEdicao.values)
+            if (!(semTodas && e == AlcanceDaEdicao.todas))
               ListTile(
                 title:
                     Text(e.rotulo, style: const TextStyle(color: Colors.white)),

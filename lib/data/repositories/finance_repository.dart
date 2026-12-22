@@ -39,11 +39,8 @@ class FinanceRepository {
   }
 
   Future<AccountModel> createAccount(AccountModel a) async {
-    final row = await supabaseC
-        .from('accounts')
-        .insert(a.toInsert())
-        .select()
-        .single();
+    final row =
+        await supabaseC.from('accounts').insert(a.toInsert()).select().single();
     return AccountModel.fromJson(row);
   }
 
@@ -184,6 +181,19 @@ class FinanceRepository {
   Future<void> setRecurrenceActive(String id, bool ativa) =>
       supabaseC.from('recurrences').update({'active': ativa}).eq('id', id);
 
+  /// Atualiza o molde que gera os meses que ainda não existem.
+  ///
+  /// Corrigir as ocorrências já criadas não basta: sem isto, o mês seguinte
+  /// nasceria com os dados antigos.
+  Future<void> updateRecurrence(String id, Map<String, dynamic> campos) async {
+    if (campos.isEmpty) return;
+    await supabaseC
+        .from('recurrences')
+        .update(campos)
+        .eq('id', id)
+        .eq('user_id', _uid);
+  }
+
   // ───────────────────────────────────────────────────────────── saldo
 
   /// Saldo consolidado, derivado do ledger pela view user_balances.
@@ -204,8 +214,6 @@ class FinanceRepository {
         .eq('user_id', _uid)
         .order('month', ascending: false)
         .limit(months);
-    return rows
-        .map<MonthlySummary>((r) => MonthlySummary.fromJson(r))
-        .toList();
+    return rows.map<MonthlySummary>((r) => MonthlySummary.fromJson(r)).toList();
   }
 }

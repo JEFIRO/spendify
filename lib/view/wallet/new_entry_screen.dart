@@ -15,7 +15,10 @@ import 'package:spendify/data/repositories/transaction_repository.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/model/finance_models.dart';
 import 'package:spendify/model/transaction_model.dart';
+import 'package:spendify/data/repositories/finance_repository.dart';
 import 'package:spendify/model/wallet/entry_form.dart';
+import 'package:spendify/model/wallet/series_edit.dart';
+import 'package:spendify/view/wallet/entry_menu.dart';
 import 'package:spendify/view/wallet/new_entry_sheets.dart';
 
 const Color _fundo = Color(0xFF0A0A0A);
@@ -246,13 +249,29 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
   /// uma linha poderia mudá-la de mês sem que o cliente pedisse.
   Future<void> _salvarEdicao() async {
     final t = widget.editando!;
+
+    // Numa conta fixa, perguntar antes de gravar: depois de escrito não
+    // adianta o cliente descobrir que a correção valia para doze meses.
+    var alcance = AlcanceDaEdicao.soEsta;
+    if (t.ehFixa) {
+      f.salvando.value = false;
+      final escolha = await escolherAlcance(
+        context,
+        widget.tipo,
+        titulo: 'Salvar ${widget.tipo.artigoSubstantivo}',
+      );
+      if (escolha == null || !mounted) return;
+      alcance = escolha;
+      f.salvando.value = true;
+    }
+
     final base = f.dataDoMes;
     final descricao = f.descricao.text.trim().isEmpty
         ? (f.categoria.value?.nome ?? widget.tipo.substantivo)
         : f.descricao.text.trim();
     final observacoes = f.observacoes.text.trim();
 
-    await _repo.marcar(t.id!, {
+    final campos = <String, dynamic>{
       'amount': f.valorDaOcorrencia,
       'description': descricao,
       'category': f.categoria.value?.nome ?? 'Outros',
@@ -264,12 +283,43 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
       'tags': f.tagsComHashtags,
       'confirmation_status': f.efetivada.value ? 'confirmed' : 'pending',
       'settled_date': f.efetivada.value ? _soData(f.efetivacao.value) : null,
-    });
+    };
+
+    await _repo.marcar(t.id!, campos);
+
+    if (alcance.vaiAlemDesta) await _espalharPelaSerie(t, alcance, campos);
 
     if (f.contaId.value != null) await _lembrarConta(f.contaId.value!);
     if (!mounted) return;
     await _atualizarHome(base);
     if (mounted) Navigator.of(context).pop(true);
+  }
+
+  /// Leva a correção para as outras ocorrências e para o molde da série.
+  ///
+  /// Só o que a série compartilha viaja: as datas e a efetivação de cada
+  /// mês continuam sendo daquele mês. Se esta parte falhar, a linha aberta
+  /// já está gravada — o cliente precisa saber que o resto não foi.
+  Future<void> _espalharPelaSerie(
+    TransactionModel t,
+    AlcanceDaEdicao alcance,
+    Map<String, dynamic> campos,
+  ) async {
+    final comuns = oQueVaiParaASerie(campos);
+    if (comuns.isEmpty) return;
+
+    final serie = await _repo.daSerie(t.recurrenceId!);
+    final alvos = ocorrenciasAlcancadas(
+      alcance: alcance,
+      serie: serie,
+      atual: t,
+    );
+    for (final o in alvos) {
+      await _repo.marcar(o.id!, comuns);
+    }
+
+    await FinanceRepository()
+        .updateRecurrence(t.recurrenceId!, moldeAtualizado(campos));
   }
 
   static String _soData(DateTime d) => '${d.year.toString().padLeft(4, '0')}-'
