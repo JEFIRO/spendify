@@ -108,8 +108,7 @@ class PdfReportService {
 
   // ---------------------------------------------------------------- partes
 
-  static List<pw.Widget> _capa(
-      MonthReport r, String nome, bool revisado) {
+  static List<pw.Widget> _capa(MonthReport r, String nome, bool revisado) {
     return [
       pw.Text(revisado ? 'Relatório do mês' : 'Resumo do mês',
           style: pw.TextStyle(
@@ -138,13 +137,14 @@ class PdfReportService {
   }
 
   static List<pw.Widget> _resumo(ReportResumo s) => [
-        ..._titulo('O mês em uma linha'),
-        pw.Row(children: [
-          _celula('Entrou', Fmt.money(s.entrou), _verde),
-          _celula('Saiu', Fmt.money(s.saiu), _vermelho),
-          _celula('Margem', Fmt.money(s.margem),
-              s.margem < 0 ? _vermelho : _verde),
-          _celula('Saldo', Fmt.money(s.saldo), _tinta),
+        _blocoCurto('O mês em uma linha', [
+          pw.Row(children: [
+            _celula('Entrou', Fmt.money(s.entrou), _verde),
+            _celula('Saiu', Fmt.money(s.saiu), _vermelho),
+            _celula('Margem', Fmt.money(s.margem),
+                s.margem < 0 ? _vermelho : _verde),
+            _celula('Saldo', Fmt.money(s.saldo), _tinta),
+          ])
         ]),
         pw.SizedBox(height: 18),
       ];
@@ -172,9 +172,7 @@ class PdfReportService {
                   pw.SizedBox(height: 3),
                   pw.Stack(children: [
                     pw.Container(
-                        height: 4,
-                        width: double.infinity,
-                        color: _linha),
+                        height: 4, width: double.infinity, color: _linha),
                     pw.Container(
                       height: 4,
                       width: maior <= 0
@@ -190,18 +188,19 @@ class PdfReportService {
   }
 
   static List<pw.Widget> _dividas(List<ReportDivida> ds) => [
-        ..._titulo('Dívidas'),
-        _tabela(
-          ['Dívida', 'Parcelas', 'Parcela', 'Falta'],
-          ds
-              .map((d) => [
-                    d.nome,
-                    '${d.pagas}/${d.total}',
-                    Fmt.money(d.parcela),
-                    Fmt.money(d.falta),
-                  ])
-              .toList(),
-        ),
+        _blocoCurto('Dívidas', [
+          _tabela(
+            ['Dívida', 'Parcelas', 'Parcela', 'Falta'],
+            ds
+                .map((d) => [
+                      d.nome,
+                      '${d.pagas}/${d.total}',
+                      Fmt.money(d.parcela),
+                      Fmt.money(d.falta),
+                    ])
+                .toList(),
+          )
+        ]),
         pw.SizedBox(height: 18),
       ];
 
@@ -214,51 +213,66 @@ class PdfReportService {
     }
 
     return [
-      ..._titulo('Comparado a ${Fmt.monthYear(antes.mes)}'),
+      _blocoCurto('Comparado a ${Fmt.monthYear(antes.mes)}', [
         _tabela(
-        ['', Fmt.monthYear(antes.mes), 'Este mês', 'Diferença'],
-        [
-          ['Entrou', Fmt.money(antes.entrou), Fmt.money(hoje.entrou),
-              delta(hoje.entrou, antes.entrou)],
-          ['Saiu', Fmt.money(antes.saiu), Fmt.money(hoje.saiu),
-              delta(hoje.saiu, antes.saiu)],
-          ['Margem', Fmt.money(antes.margem), Fmt.money(hoje.margem),
-              delta(hoje.margem, antes.margem)],
-        ],
-      ),
+          ['', Fmt.monthYear(antes.mes), 'Este mês', 'Diferença'],
+          [
+            [
+              'Entrou',
+              Fmt.money(antes.entrou),
+              Fmt.money(hoje.entrou),
+              delta(hoje.entrou, antes.entrou)
+            ],
+            [
+              'Saiu',
+              Fmt.money(antes.saiu),
+              Fmt.money(hoje.saiu),
+              delta(hoje.saiu, antes.saiu)
+            ],
+            [
+              'Margem',
+              Fmt.money(antes.margem),
+              Fmt.money(hoje.margem),
+              delta(hoje.margem, antes.margem)
+            ],
+          ],
+        ),
+      ]),
       pw.SizedBox(height: 18),
     ];
   }
 
   static List<pw.Widget> _faturas(List<ReportFatura> fs) => [
-        ..._titulo('Faturas do mês'),
-        _tabela(
-          ['Cartão', 'Vencimento', 'Situação', 'Total'],
-          fs
-              .map((f) => [
-                    f.cartao,
-                    f.vencimento == null ? '—' : Fmt.date(f.vencimento!),
-                    f.paga ? 'Paga' : 'Em aberto',
-                    Fmt.money(f.total),
-                  ])
-              .toList(),
-        ),
+        _blocoCurto('Faturas do mês', [
+          _tabela(
+            ['Cartão', 'Vencimento', 'Situação', 'Total'],
+            fs
+                .map((f) => [
+                      f.cartao,
+                      f.vencimento == null ? '—' : Fmt.date(f.vencimento!),
+                      f.paga ? 'Paga' : 'Em aberto',
+                      Fmt.money(f.total),
+                    ])
+                .toList(),
+          )
+        ]),
         pw.SizedBox(height: 18),
       ];
 
   static List<pw.Widget> _fixas(List<ReportFixa> fs) => [
-        ..._titulo('Todo mês'),
-        _tabela(
-          ['Descrição', 'Dia', 'Tipo', 'Valor'],
-          fs
-              .map((f) => [
-                    f.descricao,
-                    'dia ${f.dia}',
-                    f.tipo == 'income' ? 'Entra' : 'Sai',
-                    Fmt.money(f.valor),
-                  ])
-              .toList(),
-        ),
+        _blocoCurto('Todo mês', [
+          _tabela(
+            ['Descrição', 'Dia', 'Tipo', 'Valor'],
+            fs
+                .map((f) => [
+                      f.descricao,
+                      'dia ${f.dia}',
+                      f.tipo == 'income' ? 'Entra' : 'Sai',
+                      Fmt.money(f.valor),
+                    ])
+                .toList(),
+          )
+        ]),
         pw.SizedBox(height: 18),
       ];
 
@@ -270,17 +284,18 @@ class PdfReportService {
       };
 
   static List<pw.Widget> _recomendacoes(List<ReportRecomendacao> rs) => [
-        ..._titulo('Recomendações do profissional'),
-        _tabela(
-          ['Recomendação', 'Situação', 'Decidida em'],
-          rs
-              .map((r) => [
-                    r.titulo,
-                    _estadoLegivel(r.estado),
-                    r.decidida == null ? '—' : Fmt.date(r.decidida!),
-                  ])
-              .toList(),
-        ),
+        _blocoCurto('Recomendações do profissional', [
+          _tabela(
+            ['Recomendação', 'Situação', 'Decidida em'],
+            rs
+                .map((r) => [
+                      r.titulo,
+                      _estadoLegivel(r.estado),
+                      r.decidida == null ? '—' : Fmt.date(r.decidida!),
+                    ])
+                .toList(),
+          )
+        ]),
         pw.SizedBox(height: 18),
       ];
 
@@ -355,22 +370,50 @@ class PdfReportService {
         pw.SizedBox(height: 8),
       ];
 
-  // NOTA (S4, pendente): o título de um bloco pode terminar uma página com a
-  // tabela começando na seguinte — "órfão". Tentei agrupar título e tabela num
-  // `Column` e depois num `Container`, e `MultiPage` quebrou dentro dos dois.
-  // A correção verdadeira é medir o bloco antes de posicioná-lo, o que não é
-  // mudança pontual. Fica registrado no relatório em vez de meia-corrigido: o
-  // documento continua correto e legível, só com um título mal colocado.
+  /// Mantém o título colado no que ele anuncia.
+  ///
+  /// `MultiPage` divide todo widget que use `SpanningWidget`, e no pacote
+  /// `pdf` isso é quase tudo: `Column`, `Table`, `Wrap`, e também
+  /// `SingleChildWidget` — ou seja, `Container`, `Padding`, `SizedBox`. Foi
+  /// por isso que as duas tentativas anteriores falharam, e eu as tinha
+  /// registrado como "MultiPage quebra dentro de Column e de Container" sem
+  /// saber a razão.
+  ///
+  /// `Stack` é `MultiChildWidget` puro, sem SpanningWidget: ele não sabe se
+  /// dividir, então vai inteiro para a página seguinte quando não cabe. É o
+  /// que se quer de um título com a sua tabela.
+  ///
+  /// Só os blocos curtos vêm por aqui, e a razão é dura: um widget que não se
+  /// divide também não pode passar de uma página. As movimentações podem ter
+  /// centenas de linhas, então seguem soltas e contam com o cabeçalho
+  /// repetido da tabela, que já diz de que são as colunas na página seguinte.
+  static pw.Widget _blocoCurto(String titulo, List<pw.Widget> conteudo) =>
+      pw.Stack(
+        children: [
+          pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              _tituloWidget(titulo),
+              pw.SizedBox(height: 8),
+              ...conteudo,
+            ],
+          ),
+        ],
+      );
 
   static pw.Widget _celula(String rotulo, String valor, PdfColor cor) =>
       pw.Expanded(
-        child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-          pw.Text(rotulo, style: pw.TextStyle(fontSize: 9, color: _suave)),
-          pw.SizedBox(height: 2),
-          pw.Text(valor,
-              style: pw.TextStyle(
-                  fontSize: 12, fontWeight: pw.FontWeight.bold, color: cor)),
-        ]),
+        child: pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Text(rotulo, style: pw.TextStyle(fontSize: 9, color: _suave)),
+              pw.SizedBox(height: 2),
+              pw.Text(valor,
+                  style: pw.TextStyle(
+                      fontSize: 12,
+                      fontWeight: pw.FontWeight.bold,
+                      color: cor)),
+            ]),
       );
 
   static pw.Widget _tabela(
@@ -379,14 +422,16 @@ class PdfReportService {
   ) {
     final cab = cabecalho;
 
-    pw.Widget cel(String s, {bool forte = false, bool fim = false}) => pw.Padding(
+    pw.Widget cel(String s, {bool forte = false, bool fim = false}) =>
+        pw.Padding(
           padding: const pw.EdgeInsets.symmetric(vertical: 5, horizontal: 4),
           child: pw.Text(s,
               textAlign: fim ? pw.TextAlign.right : pw.TextAlign.left,
               style: pw.TextStyle(
                   fontSize: 9.5,
                   color: forte ? _suave : _tinta,
-                  fontWeight: forte ? pw.FontWeight.bold : pw.FontWeight.normal)),
+                  fontWeight:
+                      forte ? pw.FontWeight.bold : pw.FontWeight.normal)),
         );
 
     return pw.Table(
@@ -406,8 +451,8 @@ class PdfReportService {
           // colunas de números sem saber qual é qual.
           repeat: true,
           decoration: pw.BoxDecoration(
-              border: pw.Border(
-                  bottom: pw.BorderSide(color: _linha, width: 0.6))),
+              border:
+                  pw.Border(bottom: pw.BorderSide(color: _linha, width: 0.6))),
           children: [
             for (var i = 0; i < cab.length; i++)
               cel(cab[i], forte: true, fim: i == cab.length - 1),
