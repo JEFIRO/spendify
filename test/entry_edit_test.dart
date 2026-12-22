@@ -147,4 +147,55 @@ void main() {
     f.definirValor(25);
     expect(f.temAlteracoes, isTrue);
   });
+
+  group('com cartão', () {
+    TransactionModel compra({String status = 'confirmed'}) => TransactionModel(
+          id: 'id-2',
+          userId: 'user-1',
+          amount: 90,
+          description: 'Tênis',
+          type: 'expense',
+          category: 'Compras',
+          date: DateTime(2026, 12, 21),
+          dueDate: DateTime(2027, 1, 28),
+          cardId: 'cartao-1',
+          confirmationStatus: status,
+        );
+
+    test('11) conta e cartão se excluem, nos dois sentidos', () {
+      final f = novoFormulario();
+      f.escolherContaId('conta-1');
+      f.escolherCartaoId('cartao-1');
+      expect((f.contaId.value, f.cartaoId.value), (null, 'cartao-1'));
+      expect(f.faltando, isNot(contains('conta')));
+
+      f.escolherContaId('conta-1');
+      expect((f.contaId.value, f.cartaoId.value), ('conta-1', null));
+    });
+
+    test('12) a data que vale é a da compra, não a do pagamento', () {
+      final f = novoFormulario();
+      f.escolherCartaoId('cartao-1');
+      f.vencimento.value = DateTime(2026, 12, 3);
+      expect(f.efetivada.value, isTrue);
+      expect(f.dataDoMes, DateTime(2026, 12, 3));
+    });
+
+    test('13) abrir uma compra do cartão não conta como mudança', () {
+      final f = novoFormulario();
+      f.carregarDe(compra());
+      expect(f.cartaoId.value, 'cartao-1');
+      expect(f.vencimento.value, DateTime(2026, 12, 21));
+      expect(f.temAlteracoes, isFalse);
+      f.escolherCartaoId('cartao-2');
+      expect(f.temAlteracoes, isTrue);
+    });
+
+    test('14) trocar o cartão de uma pendente não a confirma', () {
+      final f = novoFormulario();
+      f.carregarDe(compra(status: 'pending'));
+      f.escolherCartaoId('cartao-2');
+      expect(f.efetivada.value, isFalse);
+    });
+  });
 }

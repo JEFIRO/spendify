@@ -12,7 +12,12 @@ import 'package:spendify/utils/utils.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/config/formatters.dart';
 import 'package:spendify/data/repositories/finance_repository.dart';
+import 'package:spendify/data/repositories/transaction_repository.dart';
+import 'package:spendify/model/finance/card_import.dart';
 import 'package:spendify/model/finance_models.dart';
+import 'package:spendify/model/transaction_model.dart';
+import 'package:spendify/view/accounts/account_label.dart';
+import 'package:spendify/view/cards/card_visual.dart';
 
 class SmsImportScreen extends StatefulWidget {
   const SmsImportScreen({super.key});
@@ -31,6 +36,18 @@ class _SmsImportScreenState extends State<SmsImportScreen> {
   List<AccountModel> _contas = [];
   String? _contaId;
 
+  // A compra que cita o final de um cartão vai para ele sozinha. O escolhido
+  // aqui vale para as que não citam nenhum.
+  List<CardModel> _cartoes = [];
+  String? _cartaoId;
+
+  CardModel? _cartaoDe(SmsTransaction tx) => cartaoDoSms(
+        tx.rawMessage,
+        despesa: tx.type == 'expense',
+        cartoes: _cartoes,
+        escolhido: _cartoes.firstWhereOrNull((c) => c.id == _cartaoId),
+      );
+
   @override
   void initState() {
     super.initState();
@@ -41,9 +58,11 @@ class _SmsImportScreenState extends State<SmsImportScreen> {
   Future<void> _carregarContas() async {
     try {
       final contas = await FinanceRepository().accountsWithBalance();
+      final cartoes = await FinanceRepository().cards();
       if (!mounted) return;
       setState(() {
         _contas = contas;
+        _cartoes = cartoes;
         _contaId = contas.isEmpty ? null : contas.first.id;
       });
     } catch (e) {
@@ -106,22 +125,33 @@ class _SmsImportScreenState extends State<SmsImportScreen> {
       // estas linhas entravam confirmadas e sem account_id — contavam no mês
       // sem sair de conta nenhuma, o mesmo lançamento solto corrigido na
       // despesa manual. Quem decide agora é a tela "A confirmar".
-      final rows = toInsert
-          .map((tx) => {
-                'user_id': currentUser.id,
-                'amount': tx.amount,
-                'description': tx.merchant,
-                'type': tx.type,
-                'category': tx.category,
-                'date': tx.date.toIso8601String().split('T')[0],
-                'account_id': _contaId,
-                'payment_method': _contaId == null ? null : 'debit',
-                'source': 'sms',
-                'confirmation_status': 'pending',
-              })
-          .toList();
-
-      await supabaseC.from('transactions').insert(rows);
+      await TransactionRepository().importar([
+        for (final tx in toInsert)
+          () {
+            final cartao = _cartaoDe(tx);
+            // Com um cartão escolhido para o resto, o que não é compra no
+            // crédito espera sem destino em vez de cair numa conta qualquer.
+            final conta =
+                cartao != null || _cartaoId != null ? null : _contaId;
+            return TransactionModel(
+              userId: currentUser.id,
+              amount: tx.amount,
+              description: tx.merchant,
+              type: tx.type,
+              category: tx.category,
+              date: tx.date,
+              accountId: conta,
+              cardId: cartao?.id,
+              paymentMethod: cartao != null
+                  ? 'credit'
+                  : conta == null
+                      ? null
+                      : 'debit',
+              source: 'sms',
+              confirmationStatus: 'pending',
+            );
+          }(),
+      ]);
 
       // Saldo é derivado do ledger (view user_balances); nada a gravar aqui.
 
@@ -318,6 +348,7 @@ class _SmsImportScreenState extends State<SmsImportScreen> {
                         final tx = _smsCtrl.detectedTransactions[i];
                         return _SmsTransactionCard(
                           tx: tx,
+                          cartao: _cartaoDe(tx),
                           isDark: isDark,
                           cardBg: cardBg,
                           border: border,
@@ -359,20 +390,48 @@ class _SmsImportScreenState extends State<SmsImportScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (_contas.isNotEmpty)
+                      if (_contas.isNotEmpty || _cartoes.isNotEmpty)
                         DropdownButtonFormField<String>(
-                          initialValue: _contaId,
-                          decoration: const InputDecoration(
-                            labelText: 'Caiu em qual conta',
+                          isExpanded: true,
+                          initialValue: _cartaoId != null
+                              ? 'k:$_cartaoId'
+                              : _contaId == null
+                                  ? null
+                                  : 'c:$_contaId',
+                          decoration: InputDecoration(
+                            labelText: _cartoes.isEmpty
+                                ? 'Caiu em qual conta'
+                                : 'Caiu em qual conta ou cartão',
                             isDense: true,
                           ),
-                          items: _contas
-                              .map((a) => DropdownMenuItem(
-                                    value: a.id,
-                                    child: Text(a.name),
-                                  ))
-                              .toList(),
-                          onChanged: (v) => setState(() => _contaId = v),
+                          items: [
+                            for (final a in _contas)
+                              DropdownMenuItem(
+                                value: 'c:${a.id}',
+                                child: RotuloDaConta(conta: a),
+                              ),
+                            for (final c in _cartoes)
+                              DropdownMenuItem(
+                                value: 'k:${c.id}',
+                                child: RotuloDoCartao(cartao: c),
+                              ),
+                          ],
+                          onChanged: (v) => setState(() {
+                            if (v == null) return;
+                            final id = v.substring(2);
+                            _cartaoId = v.startsWith('k:') ? id : null;
+                            if (v.startsWith('c:')) _contaId = id;
+                          }),
+                        ),
+                      if (_cartoes.any((c) => c.last4 != null))
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(
+                            'Compra que cita o final de um cartão seu vai para '
+                            'ele, seja qual for a escolha acima.',
+                            style: TextStyle(
+                                fontSize: 12, height: 1.4, color: textMuted),
+                          ),
                         ),
                       const SizedBox(height: 8),
                       Text(
@@ -443,6 +502,7 @@ class _SmsImportScreenState extends State<SmsImportScreen> {
 
 class _SmsTransactionCard extends StatelessWidget {
   final SmsTransaction tx;
+  final CardModel? cartao;
   final bool isDark;
   final Color cardBg;
   final Color border;
@@ -453,6 +513,7 @@ class _SmsTransactionCard extends StatelessWidget {
 
   const _SmsTransactionCard({
     required this.tx,
+    required this.cartao,
     required this.isDark,
     required this.cardBg,
     required this.border,
@@ -555,7 +616,23 @@ class _SmsTransactionCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                      const Spacer(),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          child: cartao == null
+                              ? null
+                              : Text(
+                                  cartao!.last4 == null
+                                      ? cartao!.name
+                                      : '${cartao!.name}, final '
+                                          '${cartao!.last4}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style:
+                                      TextStyle(color: textMuted, fontSize: 12),
+                                ),
+                        ),
+                      ),
                       Text(
                         Fmt.dayMonth(tx.date),
                         style: TextStyle(color: textMuted, fontSize: 12),

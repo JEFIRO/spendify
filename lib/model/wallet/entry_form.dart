@@ -151,7 +151,13 @@ class EntryFormController extends GetxController {
   /// categoria/subcategoria de sempre.
   final multicategoria = false.obs;
   final partes = <ParteDaDivisao>[].obs;
+
+  /// De onde sai: uma conta OU um cartão, nunca os dois. Quem troca um pelo
+  /// outro é [escolherContaId] e [escolherCartaoId].
   final contaId = Rxn<String>();
+  final cartaoId = Rxn<String>();
+  bool get noCartao => cartaoId.value != null;
+
   final tags = <String>[].obs;
 
   final salvando = false.obs;
@@ -184,8 +190,28 @@ class EntryFormController extends GetxController {
   int get ocorrencias => repeticao.value.repete ? vezes.value : 1;
 
   /// A data que manda: é ela que decide em que mês o lançamento aparece.
+  ///
+  /// No cartão só existe uma, a da compra: o dinheiro sai quando a fatura é
+  /// paga, e isso é outro lançamento.
   DateTime get dataDoMes =>
-      efetivada.value ? efetivacao.value : vencimento.value;
+      efetivada.value && !noCartao ? efetivacao.value : vencimento.value;
+
+  void escolherContaId(String id) {
+    if (noCartao) definirEfetivacao(vencimento.value);
+    cartaoId.value = null;
+    contaId.value = id;
+    errosVisiveis.remove('conta');
+  }
+
+  void escolherCartaoId(String id) {
+    if (!noCartao) vencimento.value = dataDoMes;
+    // Comprou, está comprado. Numa edição a pendência continua como veio: é o
+    // que o SMS, a planilha ou a conta fixa ainda esperam confirmar.
+    if (!ehEdicao) efetivada.value = true;
+    contaId.value = null;
+    cartaoId.value = id;
+    errosVisiveis.remove('conta');
+  }
 
   bool get podeSalvar => centavos.value > 0 && problemaNaDivisao == null;
 
@@ -336,9 +362,10 @@ class EntryFormController extends GetxController {
     categoria.value = _acharCategoria(t.category);
     subcategoria.value = t.subcategory ?? 'Outros';
     contaId.value = t.accountId;
+    cartaoId.value = t.cardId;
     tags.assignAll(t.tags);
 
-    final vence = t.dueDate ?? t.date;
+    final vence = noCartao ? t.date : t.dueDate ?? t.date;
     vencimento.value = DateTime(vence.year, vence.month, vence.day);
 
     efetivada.value = t.confirmationStatus == 'confirmed';
@@ -377,6 +404,7 @@ class EntryFormController extends GetxController {
         categoria.value?.nome,
         subcategoria.value,
         contaId.value,
+        cartaoId.value,
         (tags.toList()..sort()).join(','),
         vencimento.value,
         efetivada.value,
@@ -431,7 +459,7 @@ class EntryFormController extends GetxController {
   List<String> get faltando {
     final f = <String>[];
     if (centavos.value <= 0) f.add('valor');
-    if (contaId.value == null) f.add('conta');
+    if (contaId.value == null && !noCartao) f.add('conta');
     if (categoria.value == null) f.add('categoria');
     if (problemaNaDivisao != null) f.add('divisao');
     return f;

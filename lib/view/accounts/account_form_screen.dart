@@ -541,7 +541,7 @@ class _ContaFormScreenState extends State<ContaFormScreen> {
   }
 
   List<Widget> _switches() => [
-        _Chave(
+        LinhaDeChave(
           icone: PhosphorIconsLight.star,
           rotulo: 'Conta padrão',
           descricao: 'Vem escolhida nos novos lançamentos. Só uma conta pode '
@@ -549,26 +549,26 @@ class _ContaFormScreenState extends State<ContaFormScreen> {
           valor: _padrao,
           onChanged: (v) => _mudou(() => _padrao = v),
         ),
-        _Chave(
+        LinhaDeChave(
           icone: PhosphorIconsLight.bell,
           rotulo: 'Padrão para importação de notificações deste banco',
           valor: _padraoImportacao,
           onChanged: (v) => _mudou(() => _padraoImportacao = v),
         ),
-        _Chave(
+        LinhaDeChave(
           icone: PhosphorIconsLight.squaresFour,
           rotulo: 'Exibir na tela de Resumo',
           descricao: 'Entra no card "Contas" da tela inicial.',
           valor: _exibirNoResumo,
           onChanged: (v) => _mudou(() => _exibirNoResumo = v),
         ),
-        _Chave(
+        LinhaDeChave(
           icone: PhosphorIconsLight.chartBar,
           rotulo: 'Conta para investimentos',
           valor: _investimentos,
           onChanged: (v) => _mudou(() => _investimentos = v),
         ),
-        _Chave(
+        LinhaDeChave(
           icone: PhosphorIconsLight.currencyDollarSimple,
           rotulo: 'Ignorar nos totais',
           descricao: 'O saldo continua visível, mas separado: aparece em '
@@ -576,7 +576,7 @@ class _ContaFormScreenState extends State<ContaFormScreen> {
           valor: _ignorarNosTotais,
           onChanged: (v) => _mudou(() => _ignorarNosTotais = v),
         ),
-        _Chave(
+        LinhaDeChave(
           icone: PhosphorIconsLight.archive,
           rotulo: 'Arquivada',
           descricao: 'Sai da lista sem apagar nada. As movimentações '
@@ -751,19 +751,23 @@ class _ContaFormScreenState extends State<ContaFormScreen> {
 // Peças locais
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _Chave extends StatelessWidget {
+/// Ícone, rótulo, explicação e chave. O formulário de cartão usa a mesma.
+class LinhaDeChave extends StatelessWidget {
   final IconData icone;
   final String rotulo;
   final String? descricao;
   final bool valor;
   final ValueChanged<bool> onChanged;
+  final ColorScheme? esquema;
 
-  const _Chave({
+  const LinhaDeChave({
+    super.key,
     required this.icone,
     required this.rotulo,
     this.descricao,
     required this.valor,
     required this.onChanged,
+    this.esquema,
   });
 
   @override
@@ -773,19 +777,21 @@ class _Chave extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Icon(icone, size: 22, color: ContasTokens.rotulo),
+          Icon(icone,
+              size: 22, color: esquema?.onSurfaceVariant ?? ContasTokens.rotulo),
           const SizedBox(width: 16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(rotulo,
-                    style: ContasTokens.rotuloTexto(ContasTokens.texto)),
+                    style: ContasTokens.rotuloTexto(
+                        esquema?.onSurface ?? ContasTokens.texto)),
                 if (descricao != null) ...[
                   const SizedBox(height: 2),
                   Text(descricao!,
-                      style:
-                          ContasTokens.rotuloPequeno(ContasTokens.apagado)),
+                      style: ContasTokens.rotuloPequeno(
+                          esquema?.onSurfaceVariant ?? ContasTokens.apagado)),
                 ],
               ],
             ),
@@ -794,10 +800,12 @@ class _Chave extends StatelessWidget {
           Switch(
             value: valor,
             onChanged: onChanged,
-            activeThumbColor: const Color(0xFF101010),
-            activeTrackColor: ContasTokens.azul,
-            inactiveThumbColor: const Color(0xFFD5D5D5),
-            inactiveTrackColor: ContasTokens.trilhoDesligado,
+            activeThumbColor: esquema?.onPrimary ?? const Color(0xFF101010),
+            activeTrackColor: esquema?.primary ?? ContasTokens.azul,
+            inactiveThumbColor:
+                esquema?.surfaceContainerLow ?? const Color(0xFFD5D5D5),
+            inactiveTrackColor:
+                esquema?.outline ?? ContasTokens.trilhoDesligado,
             trackOutlineColor:
                 const WidgetStatePropertyAll<Color>(Colors.transparent),
           ),

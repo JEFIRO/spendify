@@ -1,6 +1,7 @@
 import 'package:csv/csv.dart';
 import 'package:crypto/crypto.dart';
 import 'dart:convert';
+import 'package:spendify/services/sms_parser_service.dart';
 
 /// Uma linha lida da planilha, já interpretada.
 class CsvLinha {
@@ -256,6 +257,15 @@ class CsvImportService {
             valor: valor,
             bruto: bruto,
             problema: 'Sem descrição');
+      }
+
+      if (SmsParserService.compraNaoAconteceu(bruto)) {
+        return CsvLinha(
+            data: data,
+            valor: valor,
+            descricao: descricao,
+            bruto: bruto,
+            problema: 'Compra recusada ou não concluída');
       }
 
       return CsvLinha(

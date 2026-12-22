@@ -8,6 +8,8 @@ import 'package:spendify/controller/finance/csv_import_controller.dart';
 import 'package:spendify/services/csv_import_service.dart';
 import 'package:spendify/view/finance/finance_widgets.dart';
 import 'package:spendify/view/finance/pending_screen.dart';
+import 'package:spendify/view/accounts/account_label.dart';
+import 'package:spendify/view/cards/card_visual.dart';
 
 class CsvImportScreen extends StatelessWidget {
   const CsvImportScreen({super.key});
@@ -249,12 +251,23 @@ class _Colunas extends StatelessWidget {
         seletor('Data', 'data', ctrl.mapa.value.data),
         seletor('Valor', 'valor', ctrl.mapa.value.valor),
         seletor('Descrição', 'descricao', ctrl.mapa.value.descricao),
-        if (ctrl.contas.isNotEmpty)
+        if (ctrl.contas.isNotEmpty || ctrl.cartoes.isNotEmpty)
           DropdownButtonFormField<String>(
-            initialValue: ctrl.contaId.value,
+            // O nome do arquivo pode trocar a escolha: a chave refaz o campo,
+            // que só lê o valor inicial uma vez.
+            key: ValueKey('${ctrl.nomeArquivo.value}|${ctrl.contas.length}|'
+                '${ctrl.cartoes.length}'),
+            isExpanded: true,
+            initialValue: ctrl.cartaoId.value != null
+                ? 'k:${ctrl.cartaoId.value}'
+                : ctrl.contaId.value == null
+                    ? null
+                    : 'c:${ctrl.contaId.value}',
             dropdownColor: cores.elevado,
             decoration: InputDecoration(
-              labelText: 'De qual conta é este extrato',
+              labelText: ctrl.cartoes.isEmpty
+                  ? 'De qual conta é este extrato'
+                  : 'De qual conta ou cartão é este extrato',
               labelStyle: TextStyle(color: cores.apagado, fontSize: 13),
               filled: true,
               fillColor: cores.card,
@@ -265,13 +278,23 @@ class _Colunas extends StatelessWidget {
               ),
             ),
             style: TextStyle(color: cores.texto, fontSize: 14),
-            items: ctrl.contas
-                .map((a) => DropdownMenuItem(
-                      value: a.id,
-                      child: Text(a.name),
-                    ))
-                .toList(),
-            onChanged: (v) => ctrl.contaId.value = v,
+            items: [
+              for (final a in ctrl.contas)
+                DropdownMenuItem(
+                  value: 'c:${a.id}',
+                  child: RotuloDaConta(conta: a),
+                ),
+              for (final c in ctrl.cartoes)
+                DropdownMenuItem(
+                  value: 'k:${c.id}',
+                  child: RotuloDoCartao(cartao: c),
+                ),
+            ],
+            onChanged: (v) {
+              if (v == null) return;
+              final id = v.substring(2);
+              v.startsWith('k:') ? ctrl.escolherCartao(id) : ctrl.escolherConta(id);
+            },
           ),
       ],
     );
@@ -285,7 +308,7 @@ class _Resumo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final novas = ctrl.novas.length;
+    final novas = ctrl.novas.length - ctrl.pagamentosDeFora;
     final repetidas = ctrl.repetidas;
     final ruins = ctrl.invalidas.length;
 
@@ -310,6 +333,17 @@ class _Resumo extends StatelessWidget {
             'conferir — lá dá para ajustar ou descartar cada uma.',
             style: TextStyle(color: cores.apagado, fontSize: 13, height: 1.45),
           ),
+          if (ctrl.pagamentosDeFora > 0) ...[
+            const SizedBox(height: 8),
+            Text(
+              ctrl.pagamentosDeFora == 1
+                  ? '1 pagamento de fatura fica de fora: registre em "Pagar '
+                      'fatura", na tela do cartão.'
+                  : '${ctrl.pagamentosDeFora} pagamentos de fatura ficam de '
+                      'fora: registre em "Pagar fatura", na tela do cartão.',
+              style: TextStyle(color: cores.apagado, fontSize: 12),
+            ),
+          ],
           if (repetidas > 0) ...[
             const SizedBox(height: 8),
             Text(

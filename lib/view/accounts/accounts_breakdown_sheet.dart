@@ -50,7 +50,7 @@ class DetalhamentoContasSheet extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
               children: [
-                _Cartao(
+                CartaoDoDetalhamento(
                   titulo: 'Resumo',
                   filhos: [
                     LinhaDeValor(
@@ -65,7 +65,7 @@ class DetalhamentoContasSheet extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 12),
-                _Cartao(
+                CartaoDoDetalhamento(
                   titulo: 'Consolidado',
                   filhos: [
                     LinhaDeValor(
@@ -102,7 +102,7 @@ class DetalhamentoContasSheet extends StatelessWidget {
                           ContasTokens.negativo),
                     ),
                     const SizedBox(height: 6),
-                    _Destaque(rotulo: 'Saldo atual', valor: t.saldoAtual),
+                    DestaqueDoDetalhamento(rotulo: 'Saldo atual', valor: t.saldoAtual),
                     const SizedBox(height: 6),
                     LinhaDeValor(
                       rotulo: 'Não somadas',
@@ -119,7 +119,7 @@ class DetalhamentoContasSheet extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 12),
-                _Cartao(
+                CartaoDoDetalhamento(
                   titulo: 'Pendentes',
                   filhos: [
                     LinhaDeValor(
@@ -147,7 +147,7 @@ class DetalhamentoContasSheet extends StatelessWidget {
                           t.somadas.transfDebitadasPendentes, ContasTokens.negativo),
                     ),
                     const SizedBox(height: 6),
-                    _Destaque(
+                    DestaqueDoDetalhamento(
                         rotulo: 'Saldo previsto', valor: t.saldoPrevisto),
                   ],
                 ),
@@ -166,24 +166,35 @@ class DetalhamentoContasSheet extends StatelessWidget {
   }
 }
 
-class _Cartao extends StatelessWidget {
+/// Um bloco do detalhamento. A fatura do cartão usa o mesmo.
+class CartaoDoDetalhamento extends StatelessWidget {
   final String titulo;
   final List<Widget> filhos;
+  final ColorScheme? esquema;
 
-  const _Cartao({required this.titulo, required this.filhos});
+  const CartaoDoDetalhamento({
+    super.key,
+    required this.titulo,
+    required this.filhos,
+    this.esquema,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
       decoration: BoxDecoration(
-        color: ContasTokens.cardAlto,
+        color: esquema?.surfaceContainerLow ?? ContasTokens.cardAlto,
         borderRadius: BorderRadius.circular(ContasTokens.raioCardAlto),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(titulo, style: ContasTokens.nomeDaConta(ContasTokens.texto)),
+          Text(
+            titulo,
+            style: ContasTokens.nomeDaConta(
+                esquema?.onSurface ?? ContasTokens.texto),
+          ),
           const SizedBox(height: 6),
           ...filhos,
         ],
@@ -194,11 +205,24 @@ class _Cartao extends StatelessWidget {
 
 /// O número que o cartão existe para mostrar: grande, colorido pelo sinal,
 /// sobre a faixa tintada.
-class _Destaque extends StatelessWidget {
+class DestaqueDoDetalhamento extends StatelessWidget {
   final String rotulo;
   final double valor;
 
-  const _Destaque({required this.rotulo, required this.valor});
+  /// Sem elas, a cor vem do sinal do valor: é saldo. Numa fatura, valor
+  /// positivo é dívida, e quem chama diz a cor.
+  final Color? cor;
+  final Color? fundo;
+  final ColorScheme? esquema;
+
+  const DestaqueDoDetalhamento({
+    super.key,
+    required this.rotulo,
+    required this.valor,
+    this.cor,
+    this.fundo,
+    this.esquema,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -206,13 +230,17 @@ class _Destaque extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: ContasTokens.faixaDoSaldo(valor),
+        color: fundo ?? ContasTokens.faixaDoSaldo(valor),
         borderRadius: BorderRadius.circular(18),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(rotulo, style: ContasTokens.rotuloPequeno(ContasTokens.rotulo)),
+          Text(
+            rotulo,
+            style: ContasTokens.rotuloPequeno(
+                esquema?.onSurfaceVariant ?? ContasTokens.rotulo),
+          ),
           const SizedBox(height: 4),
           AnimatedSwitcher(
             duration: ContasTokens.troca,
@@ -220,7 +248,8 @@ class _Destaque extends StatelessWidget {
             child: Text(
               Fmt.money(valor),
               key: ValueKey('$rotulo$valor'),
-              style: ContasTokens.valorGrande(ContasTokens.corDoValor(valor)),
+              style: ContasTokens.valorGrande(
+                  cor ?? ContasTokens.corDoValor(valor)),
             ),
           ),
         ],

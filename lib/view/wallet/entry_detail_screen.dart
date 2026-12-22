@@ -10,13 +10,17 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:spendify/controller/finance/accounts_controller.dart';
+import 'package:spendify/controller/finance/cards_controller.dart';
 import 'package:spendify/data/repositories/transaction_repository.dart';
+import 'package:spendify/model/finance_models.dart';
 import 'package:spendify/model/transaction_model.dart';
 import 'package:spendify/model/wallet/entry_form.dart';
 import 'package:spendify/model/wallet/settlement.dart';
 import 'package:spendify/view/wallet/entry_menu.dart';
 import 'package:spendify/view/wallet/new_entry_sheets.dart';
 import 'package:spendify/view/wallet/settle_action.dart';
+import 'package:spendify/view/accounts/account_label.dart';
+import 'package:spendify/view/cards/card_detail_screen.dart';
 
 const _fundo = Color(0xFF0A0A0A);
 const _card = Color(0xFF161616);
@@ -74,6 +78,12 @@ class _EntryDetailScreenState extends State<EntryDetailScreen> {
           ? <TransactionModel>[]
           : await _repo.daSerie(t!.recurrenceId!);
       if (!mounted) return;
+      // Estava aberta e sumiu: acabou de ser excluída, pela lixeira ou pelo
+      // menu. Não sobra o que mostrar, então volta para quem abriu.
+      if (t == null && _t?.id == id) {
+        Get.back<bool>(result: true);
+        return;
+      }
       setState(() {
         _t = t;
         _serie = serie;
@@ -85,7 +95,13 @@ class _EntryDetailScreenState extends State<EntryDetailScreen> {
     }
   }
 
+  AccountModel? get _conta => _contas.contas
+      .firstWhereOrNull((a) => a.id == _t?.accountId);
+
+  CardModel? get _cartao => CardsController.instancia.porId(_t?.cardId);
+
   String get _nomeDaConta {
+    if (_t?.cardId != null) return _cartao?.name ?? 'Cartão removido';
     final id = _t?.accountId;
     if (id == null) return 'Sem conta';
     return _contas.contas.firstWhereOrNull((a) => a.id == id)?.name ??
@@ -256,7 +272,8 @@ class _EntryDetailScreenState extends State<EntryDetailScreen> {
                         tipo: widget.tipo,
                         soExcluir: true,
                       );
-                      if (mounted) Get.back<bool>(result: true);
+                      _mudou = true;
+                      if (mounted) await _carregar(_t!.id!);
                     },
                   ),
                   Builder(
@@ -347,11 +364,18 @@ class _EntryDetailScreenState extends State<EntryDetailScreen> {
         ),
         _Secao(titulo: 'Detalhes', filhos: [
           _Linha(
-            icone: PhosphorIconsLight.bank,
-            rotulo: 'Conta',
+            icone: t.cardId == null
+                ? PhosphorIconsLight.bank
+                : PhosphorIconsLight.creditCard,
+            selo: _conta == null
+                ? null
+                : SeloDaConta(conta: _conta!, tamanho: 24),
+            rotulo: t.cardId == null ? 'Conta' : 'Cartão',
             valor: _nomeDaConta,
             comChevron: true,
-            aoTocar: () => Get.toNamed<void>('/accounts'),
+            aoTocar: () => t.cardId == null
+                ? Get.toNamed<void>('/accounts')
+                : Get.to<void>(() => CartaoDetalhesScreen(cartaoId: t.cardId!)),
           ),
           _Linha(
             icone: PhosphorIconsLight.flag,
@@ -383,7 +407,7 @@ class _EntryDetailScreenState extends State<EntryDetailScreen> {
           ),
           _Linha(
             icone: PhosphorIconsLight.calendarBlank,
-            rotulo: 'Data vencimento',
+            rotulo: t.cardId == null ? 'Data vencimento' : 'Data da compra',
             valor: DateFormat('dd/MM/yyyy').format(vencimento),
           ),
           if (_situacao == Situacao.atrasada)
@@ -656,6 +680,9 @@ class _Secao extends StatelessWidget {
 
 class _Linha extends StatelessWidget {
   final IconData icone;
+
+  /// Entra no lugar do ícone — a logo da conta.
+  final Widget? selo;
   final String rotulo;
   final String valor;
   final Color? corDoValor;
@@ -664,6 +691,7 @@ class _Linha extends StatelessWidget {
 
   const _Linha({
     required this.icone,
+    this.selo,
     required this.rotulo,
     required this.valor,
     this.corDoValor,
@@ -679,8 +707,8 @@ class _Linha extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 10),
           child: Row(
             children: [
-              Icon(icone, color: _cinzaIcone, size: 20),
-              const SizedBox(width: 14),
+              selo ?? Icon(icone, color: _cinzaIcone, size: 20),
+              SizedBox(width: selo == null ? 14 : 10),
               Expanded(
                 flex: 4,
                 child: Text(rotulo,

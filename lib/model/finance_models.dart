@@ -79,6 +79,24 @@ class CardModel {
   final String? paymentAccountId;
   final bool archived;
 
+  /// Cor do cartão, em hexadecimal como a coluna guarda. Null cai na cor
+  /// primária do tema — a conversão é de quem desenha.
+  final String? colorHex;
+
+  /// Logo do catálogo de bancos ou foto da galeria, como nas contas.
+  final String? imageId;
+  final String? imagePath;
+
+  /// Só os quatro últimos dígitos. O número completo, a validade e o CVV não
+  /// têm campo em lugar nenhum, de propósito.
+  final String? last4;
+  final String? notes;
+
+  final bool isDefault;
+  final bool showInSummary;
+  final bool ignoreInTotals;
+  final int sortOrder;
+
   const CardModel({
     this.id,
     required this.userId,
@@ -88,6 +106,15 @@ class CardModel {
     required this.dueDay,
     this.paymentAccountId,
     this.archived = false,
+    this.colorHex,
+    this.imageId,
+    this.imagePath,
+    this.last4,
+    this.notes,
+    this.isDefault = false,
+    this.showInSummary = true,
+    this.ignoreInTotals = false,
+    this.sortOrder = 0,
   });
 
   factory CardModel.fromJson(Map<String, dynamic> j) => CardModel(
@@ -99,6 +126,15 @@ class CardModel {
         dueDay: (j['due_day'] as num).toInt(),
         paymentAccountId: j['payment_account_id'] as String?,
         archived: j['archived'] as bool? ?? false,
+        colorHex: j['color'] as String?,
+        imageId: j['image_id'] as String?,
+        imagePath: j['image_path'] as String?,
+        last4: j['last4'] as String?,
+        notes: j['notes'] as String?,
+        isDefault: j['is_default'] as bool? ?? false,
+        showInSummary: j['show_in_summary'] as bool? ?? true,
+        ignoreInTotals: j['ignore_in_totals'] as bool? ?? false,
+        sortOrder: _in(j['sort_order']) ?? 0,
       );
 
   Map<String, dynamic> toInsert() => {
@@ -109,7 +145,40 @@ class CardModel {
         'due_day': dueDay,
         'payment_account_id': paymentAccountId,
         'archived': archived,
+        'color': colorHex,
+        'image_id': imageId,
+        'image_path': imagePath,
+        'last4': _vazioViraNulo(last4),
+        'notes': _vazioViraNulo(notes),
+        'is_default': isDefault,
+        'show_in_summary': showInSummary,
+        'ignore_in_totals': ignoreInTotals,
+        'sort_order': sortOrder,
       };
+
+  CardModel copyWith({bool? archived, bool? isDefault, int? sortOrder}) =>
+      CardModel(
+        id: id,
+        userId: userId,
+        name: name,
+        creditLimit: creditLimit,
+        closingDay: closingDay,
+        dueDay: dueDay,
+        paymentAccountId: paymentAccountId,
+        archived: archived ?? this.archived,
+        colorHex: colorHex,
+        imageId: imageId,
+        imagePath: imagePath,
+        last4: last4,
+        notes: notes,
+        isDefault: isDefault ?? this.isDefault,
+        showInSummary: showInSummary,
+        ignoreInTotals: ignoreInTotals,
+        sortOrder: sortOrder ?? this.sortOrder,
+      );
+
+  static String? _vazioViraNulo(String? v) =>
+      (v == null || v.trim().isEmpty) ? null : v.trim();
 }
 
 // ───────────────────────────────────────────────────────────── fatura
@@ -134,7 +203,16 @@ class CardInvoiceModel {
   final DateTime closingDate;
   final DateTime dueDate;
   final InvoiceStatus status;
+
+  /// Compras menos estornos desta fatura. Não inclui o saldo que veio da
+  /// anterior: quem encadeia uma fatura na outra é `computeInvoice`.
   final double total;
+
+  /// Quanto já foi pago dela (0035_cartoes_e_faturas.sql).
+  final double paid;
+
+  /// O mínimo que o banco imprimiu na fatura, quando o cliente informou.
+  final double? minimumPayment;
 
   const CardInvoiceModel({
     this.id,
@@ -145,6 +223,8 @@ class CardInvoiceModel {
     required this.dueDate,
     this.status = InvoiceStatus.open,
     this.total = 0,
+    this.paid = 0,
+    this.minimumPayment,
   });
 
   factory CardInvoiceModel.fromJson(Map<String, dynamic> j) => CardInvoiceModel(
@@ -159,6 +239,8 @@ class CardInvoiceModel {
           orElse: () => InvoiceStatus.open,
         ),
         total: _d(j['total']),
+        paid: _d(j['paid']),
+        minimumPayment: _dn(j['minimum_payment']),
       );
 
   Map<String, dynamic> toInsert() => {

@@ -10,6 +10,7 @@ import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:spendify/controller/finance/accounts_controller.dart';
+import 'package:spendify/controller/finance/cards_controller.dart';
 import 'package:spendify/controller/monthly/selected_month_controller.dart';
 import 'package:spendify/data/repositories/transaction_repository.dart';
 import 'package:spendify/main.dart';
@@ -28,6 +29,8 @@ import 'package:spendify/view/shared/new_category_sheet.dart';
 import 'package:spendify/model/wallet/series_edit.dart';
 import 'package:spendify/view/wallet/entry_menu.dart';
 import 'package:spendify/view/wallet/new_entry_sheets.dart';
+import 'package:spendify/view/accounts/account_label.dart';
+import 'package:spendify/view/cards/card_visual.dart';
 
 const Color _fundo = Color(0xFF0A0A0A);
 const Color _divisor = Color(0x14FFFFFF);
@@ -48,10 +51,14 @@ class NewEntryScreen extends StatefulWidget {
   /// criar uma nova.
   final TransactionModel? editando;
 
+  /// Abre com este cartão já escolhido no lugar da conta.
+  final String? cartaoId;
+
   const NewEntryScreen({
     super.key,
     this.tipo = TransactionType.income,
     this.editando,
+    this.cartaoId,
   });
 
   @override
@@ -91,6 +98,8 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
     final alvo = widget.editando;
     if (alvo != null) {
       f.carregarDe(alvo);
+    } else if (widget.cartaoId != null) {
+      f.escolherCartaoId(widget.cartaoId!);
     } else {
       _preSelecionarConta();
     }
@@ -121,13 +130,27 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
     if (contas == null) return;
 
     void escolher() {
-      if (f.contaId.value != null || contas.isEmpty) return;
+      if (f.contaId.value != null || f.noCartao || contas.isEmpty) return;
       f.contaId.value =
           contas.any((c) => c.id == ultima) ? ultima : contas.first.id;
     }
 
     escolher();
     ever<List<AccountModel>>(contas, (_) => escolher());
+  }
+
+  final _cartoes = CardsController.instancia;
+
+  /// Os cartões que cabem neste lançamento, com o padrão na frente. Receita no
+  /// cartão é estorno, e só aparece quando a linha já é um.
+  List<CardModel> get _cartoesOferecidos {
+    _cartoes.geracao.value;
+    if (widget.tipo.ehReceita && !f.noCartao) return const [];
+    final lista = _cartoes.cartoes;
+    return [
+      ...lista.where((c) => c.isDefault),
+      ...lista.where((c) => !c.isDefault),
+    ];
   }
 
   Future<void> _lembrarConta(String id) async {
@@ -200,6 +223,22 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
       final base = f.dataDoMes;
       final rep = f.repeticao.value;
       final total = f.ocorrencias;
+
+      final cartaoId = f.cartaoId.value;
+      final cartao = cartaoId == null
+          ? null
+          : _cartoes.porId(cartaoId) ?? await FinanceRepository().card(cartaoId);
+      if (cartaoId != null && cartao == null) {
+        _avisar('Este cartão não existe mais. Escolha outro.');
+        return;
+      }
+      // Compra parcelada no cartão: uma parcela por fatura, em faturas
+      // seguidas, mesmo quando o mês curto encosta uma data na outra.
+      final parcelada = cartao != null && rep.ehParcelada;
+      final faturas = parcelada
+          ? await FinanceRepository()
+              .invoicesForInstallments(cartao, base, total)
+          : const <CardInvoiceModel>[];
       final valor = f.valorDaOcorrencia;
       final descricao = f.descricao.text.trim().isEmpty
           ? (f.categoria.value?.nome ?? widget.tipo.substantivo)
@@ -229,6 +268,11 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
       for (var i = 0; i < total; i++) {
         // Um grupo por ocorrência: a divisão de janeiro não é a de fevereiro.
         final grupo = pedacos.length > 1 ? const Uuid().v4() : null;
+        // Só a primeira ocorrência nasce efetivada: as seguintes ainda não
+        // aconteceram, e entrar como realizadas inflaria o saldo. A parcela do
+        // cartão é diferente: a compra já foi feita, e o limite dela também.
+        final confirmada = f.efetivada.value && (i == 0 || parcelada);
+        final data = rep.proxima(base, i);
 
         for (final (categoria, subcategoria, quanto) in pedacos) {
           await _repo.add(TransactionModel(
@@ -241,29 +285,31 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
             description: descricao,
             type: widget.tipo.valorNoBanco,
             category: categoria,
-            date: rep.proxima(base, i),
+            date: data,
             accountId: f.contaId.value,
-            // Só a primeira ocorrência nasce efetivada: as seguintes ainda
-            // não aconteceram, e entrar como realizadas inflaria o saldo.
-            confirmationStatus:
-                f.efetivada.value && i == 0 ? 'confirmed' : 'pending',
+            cardId: cartaoId,
+            cardInvoiceId: parcelada ? faturas[i].id : null,
+            paymentMethod: cartao == null ? null : 'credit',
+            confirmationStatus: confirmada ? 'confirmed' : 'pending',
             source: 'manual',
             installmentNumber: rep.ehParcelada ? i + 1 : null,
             installmentsTotal: rep.ehParcelada ? total : null,
             subcategory: subcategoria,
             notes: observacoes.isEmpty ? null : observacoes,
             tags: marcadores,
-            dueDate: rep.proxima(base, i).add(Duration(days: adianto)),
+            // No cartão, quem vence e quem é paga é a fatura.
+            dueDate:
+                cartao != null ? null : data.add(Duration(days: adianto)),
             // Só a ocorrência que nasce efetivada tem data de efetivação; as
             // outras recebem a sua quando forem confirmadas.
             settledDate:
-                f.efetivada.value && i == 0 ? f.efetivacao.value : null,
+                confirmada && cartao == null ? f.efetivacao.value : null,
             splitGroup: grupo,
           ));
         }
       }
 
-      await _lembrarConta(f.contaId.value!);
+      if (f.contaId.value != null) await _lembrarConta(f.contaId.value!);
 
       if (!mounted) return;
       await _atualizarHome(base);
@@ -312,12 +358,20 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
       'category': f.categoria.value?.nome ?? 'Outros',
       'subcategory': f.subcategoria.value,
       'account_id': f.contaId.value,
+      // Só vai quando há cartão no meio: numa edição comum, mexer na coluna
+      // refaria a fatura de quem nunca teve uma.
+      if (f.noCartao || t.cardId != null) ...{
+        'card_id': f.cartaoId.value,
+        'payment_method': f.noCartao ? 'credit' : null,
+      },
       'date': _soData(base),
-      'due_date': _soData(f.vencimento.value),
+      'due_date': f.noCartao ? null : _soData(f.vencimento.value),
       'notes': observacoes.isEmpty ? null : observacoes,
       'tags': f.tagsComHashtags,
       'confirmation_status': f.efetivada.value ? 'confirmed' : 'pending',
-      'settled_date': f.efetivada.value ? _soData(f.efetivacao.value) : null,
+      'settled_date': f.efetivada.value && !f.noCartao
+          ? _soData(f.efetivacao.value)
+          : null,
     };
 
     await _repo.marcar(t.id!, campos);
@@ -363,7 +417,11 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
 
   String _textoDoQueFalta(List<String> falta) {
     if (falta.contains('valor')) return 'Informe um valor maior que zero.';
-    if (falta.contains('conta')) return 'Escolha a conta.';
+    if (falta.contains('conta')) {
+      return widget.tipo.ehReceita
+          ? 'Escolha a conta.'
+          : 'Escolha a conta ou o cartão.';
+    }
     return 'Escolha a categoria.';
   }
 
@@ -444,8 +502,12 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
                 const _Divisor(),
                 _linhaVencimento(),
                 const _Divisor(),
-                _linhaEfetivada(destaque),
-                const _Divisor(),
+                Obx(() => _mostraEfetivada
+                    ? Column(children: [
+                        _linhaEfetivada(destaque),
+                        const _Divisor(),
+                      ])
+                    : const SizedBox.shrink()),
                 // Com a divisão ligada, categoria e subcategoria dão lugar
                 // à lista: uma despesa dividida não tem uma categoria só, e
                 // mostrar as duas coisas ao mesmo tempo faria o cliente
@@ -745,7 +807,7 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
   Widget _linhaVencimento() {
     return Obx(() => _LinhaSimples(
           icone: PhosphorIconsLight.calendarBlank,
-          texto: 'Data vencimento',
+          texto: f.noCartao ? 'Data da compra' : 'Data vencimento',
           valor: _apelidoDaData(f.vencimento.value),
           aoTocar: () async {
             final d = await _escolherData(f.vencimento.value);
@@ -753,6 +815,11 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
           },
         ));
   }
+
+  /// Compra no cartão não tem o que efetivar: quem é paga é a fatura. Sobra o
+  /// caso da que chegou por SMS, planilha ou conta fixa e espera confirmação.
+  bool get _mostraEfetivada =>
+      !f.noCartao || (widget.editando?.isPending ?? false);
 
   Widget _linhaEfetivada(Color destaque) {
     return Obx(() => _Linha(
@@ -1022,12 +1089,34 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
     return Obx(() {
       final contas = _contasCtrl?.contas ?? <AccountModel>[];
       final conta = contas.firstWhereOrNull((c) => c.id == f.contaId.value);
+      final cartoes = _cartoesOferecidos;
+      final cartao = _cartoes.porId(f.cartaoId.value);
+      // Em qual fatura a compra cai é a dúvida de quem compra perto do
+      // fechamento: a resposta fica à vista antes de salvar.
+      final vence = cartao == null
+          ? null
+          : _cartoes.vencimentoDaCompra(cartao, f.vencimento.value);
       return _LinhaRotulada(
-        rotulo: 'Conta',
-        valor: conta?.name ?? 'Escolher',
+        rotulo: f.noCartao
+            ? vence == null
+                ? 'Cartão'
+                : 'Cartão, na fatura que vence em ${_dia.format(vence)}'
+            : cartoes.isEmpty
+                ? 'Conta'
+                : 'Conta ou cartão',
+        valor: cartao?.name ??
+            conta?.name ??
+            (f.noCartao ? 'Carregando…' : 'Escolher'),
         erro: f.errosVisiveis.contains('conta'),
-        inicio: conta == null ? null : SeloDeConta(nome: conta.name),
-        aoTocar: () => escolherConta(context, f, contas.toList()),
+        inicio: cartao != null
+            ? SizedBox(
+                height: 36,
+                child: FittedBox(child: CardVisual(cartao: cartao)))
+            : conta == null
+                ? null
+                : SeloDaConta(conta: conta),
+        aoTocar: () =>
+            escolherConta(context, f, contas.toList(), cartoes: cartoes),
         fim: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1128,7 +1217,7 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
           alignment: Alignment.topCenter,
-          child: !f.efetivada.value
+          child: !f.efetivada.value || f.noCartao
               ? const SizedBox(width: double.infinity)
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,

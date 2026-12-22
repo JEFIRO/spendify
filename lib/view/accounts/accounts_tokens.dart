@@ -387,6 +387,10 @@ class BarraDeMes extends StatelessWidget {
   final VoidCallback onAvancar;
   final VoidCallback onAbrirSeletor;
 
+  /// As cores do tema, para as telas claras. Sem ele, valem as do módulo
+  /// Contas.
+  final ColorScheme? esquema;
+
   const BarraDeMes({
     super.key,
     required this.nomeDoMes,
@@ -395,6 +399,7 @@ class BarraDeMes extends StatelessWidget {
     required this.onVoltar,
     required this.onAvancar,
     required this.onAbrirSeletor,
+    this.esquema,
   });
 
   @override
@@ -409,6 +414,7 @@ class BarraDeMes extends StatelessWidget {
             ativa: podeVoltar,
             rotulo: 'Mês anterior',
             onTap: onVoltar,
+            esquema: esquema,
           ),
           Expanded(
             child: Semantics(
@@ -426,9 +432,12 @@ class BarraDeMes extends StatelessWidget {
                       child: Text(
                         nomeDoMes,
                         key: ValueKey(nomeDoMes),
-                        style: ContasTokens.mes(ContasTokens.texto).copyWith(
+                        style: ContasTokens.mes(
+                                esquema?.onSurface ?? ContasTokens.texto)
+                            .copyWith(
                           decoration: TextDecoration.underline,
-                          decorationColor: ContasTokens.apagado,
+                          decorationColor:
+                              esquema?.onSurfaceVariant ?? ContasTokens.apagado,
                           decorationThickness: 1,
                         ),
                       ),
@@ -443,6 +452,7 @@ class BarraDeMes extends StatelessWidget {
             ativa: podeAvancar,
             rotulo: 'Próximo mês',
             onTap: onAvancar,
+            esquema: esquema,
           ),
         ],
       ),
@@ -455,12 +465,14 @@ class _Seta extends StatelessWidget {
   final bool ativa;
   final String rotulo;
   final VoidCallback onTap;
+  final ColorScheme? esquema;
 
   const _Seta({
     required this.icone,
     required this.ativa,
     required this.rotulo,
     required this.onTap,
+    this.esquema,
   });
 
   @override
@@ -473,7 +485,9 @@ class _Seta extends StatelessWidget {
       constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
       icon: Icon(
         icone,
-        color: ativa ? ContasTokens.texto : ContasTokens.apagado,
+        color: ativa
+            ? esquema?.onSurface ?? ContasTokens.texto
+            : esquema?.outlineVariant ?? ContasTokens.apagado,
       ),
     );
   }
@@ -492,6 +506,9 @@ class LinhaDeValor extends StatelessWidget {
   final bool forte;
   final EdgeInsets padding;
 
+  /// As cores do tema, para as telas claras.
+  final ColorScheme? esquema;
+
   const LinhaDeValor({
     super.key,
     required this.rotulo,
@@ -499,28 +516,35 @@ class LinhaDeValor extends StatelessWidget {
     this.corDoValor,
     this.forte = false,
     this.padding = const EdgeInsets.symmetric(vertical: 9),
+    this.esquema,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    final corDoTexto = esquema?.onSurface ?? ContasTokens.texto;
+    return Container(
+      width: double.infinity,
       padding: padding,
-      child: Row(
+      // Em fonte grande os dois não cabem lado a lado: o valor desce inteiro
+      // para a linha de baixo em vez de estourar ou espremer o rótulo.
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 12,
         children: [
-          Expanded(
-            child: Text(
-              rotulo,
-              style: ContasTokens.rotuloTexto(
-                forte ? ContasTokens.texto : ContasTokens.rotulo,
-              ),
+          Text(
+            rotulo,
+            style: ContasTokens.rotuloTexto(
+              forte
+                  ? corDoTexto
+                  : esquema?.onSurfaceVariant ?? ContasTokens.rotulo,
             ),
           ),
-          const SizedBox(width: 12),
           Text(
             valor,
             style: forte
-                ? ContasTokens.valor(corDoValor ?? ContasTokens.texto)
-                : ContasTokens.valorPequeno(corDoValor ?? ContasTokens.texto),
+                ? ContasTokens.valor(corDoValor ?? corDoTexto)
+                : ContasTokens.valorPequeno(corDoValor ?? corDoTexto),
           ),
         ],
       ),

@@ -10,6 +10,8 @@ import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:spendify/model/finance_models.dart';
 import 'package:spendify/model/wallet/entry_form.dart';
+import 'package:spendify/view/accounts/account_label.dart';
+import 'package:spendify/view/cards/card_visual.dart';
 
 const Color fundoDoSheet = Color(0xFF161616);
 const Color linhaDivisoria = Color(0x14FFFFFF);
@@ -357,71 +359,51 @@ class _TeclaDaCalculadora extends StatelessWidget {
 
 // ─────────────────────────────────────────────────────────── conta
 
+/// De onde sai o dinheiro: uma conta ou um cartão. Numa lista só, porque para
+/// quem lança é uma pergunta só.
 Future<void> escolherConta(
   BuildContext context,
   EntryFormController f,
-  List<AccountModel> contas,
-) async {
-  if (contas.isEmpty) return;
-  final escolha = await abrirSheet<String>(
+  List<AccountModel> contas, {
+  List<CardModel> cartoes = const [],
+}) async {
+  if (contas.isEmpty && cartoes.isEmpty) return;
+  final escolha = await abrirSheet<Object>(
     context,
-    titulo: 'Conta',
-    construir: (ctx) => _ListaPesquisavel<AccountModel>(
-      itens: contas,
-      nomeDe: (c) => c.name,
-      hint: 'Buscar conta',
-      construirItem: (ctx, c) => _ItemDeLista(
-        titulo: c.name,
-        subtitulo: c.balance == null ? null : _real.format(c.balance),
-        selecionado: c.id == f.contaId.value,
-        destaque: f.tipo.destaque,
-        inicio: _SeloDaConta(nome: c.name),
-        aoTocar: () => Navigator.of(ctx).pop(c.id),
-      ),
+    titulo: cartoes.isEmpty ? 'Conta' : 'Conta ou cartão',
+    construir: (ctx) => _ListaPesquisavel<Object>(
+      itens: [...contas, ...cartoes],
+      nomeDe: (o) => switch (o) {
+        AccountModel c => c.name,
+        CardModel c => '${c.name} ${c.last4 ?? ''}',
+        _ => '',
+      },
+      hint: cartoes.isEmpty ? 'Buscar conta' : 'Buscar conta ou cartão',
+      construirItem: (ctx, o) => switch (o) {
+        CardModel c => _ItemDeLista(
+            titulo: c.name,
+            subtitulo: c.last4 == null
+                ? 'Cartão de crédito'
+                : 'Cartão de crédito, final ${c.last4}',
+            selecionado: c.id == f.cartaoId.value,
+            destaque: f.tipo.destaque,
+            inicio: CardVisual(cartao: c),
+            aoTocar: () => Navigator.of(ctx).pop(c),
+          ),
+        AccountModel c => _ItemDeLista(
+            titulo: c.name,
+            subtitulo: c.balance == null ? null : _real.format(c.balance),
+            selecionado: c.id == f.contaId.value,
+            destaque: f.tipo.destaque,
+            inicio: SeloDaConta(conta: c),
+            aoTocar: () => Navigator.of(ctx).pop(c),
+          ),
+        _ => const SizedBox.shrink(),
+      },
     ),
   );
-  if (escolha != null) {
-    f.contaId.value = escolha;
-    f.errosVisiveis.remove('conta');
-  }
-}
-
-/// As duas primeiras letras da conta num disco colorido. O app não guarda
-/// logo de banco; a inicial identifica tão bem quanto e não inventa marca.
-class _SeloDaConta extends StatelessWidget {
-  final String nome;
-  const _SeloDaConta({required this.nome});
-
-  static const _cores = [
-    Color(0xFF8552FF),
-    Color(0xFF4DB6AC),
-    Color(0xFFFFB74D),
-    Color(0xFF64B5F6),
-    Color(0xFFF06292),
-    Color(0xFF81C995),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    final letras = nome.trim().isEmpty
-        ? '?'
-        : nome.trim().substring(0, nome.trim().length >= 2 ? 2 : 1);
-    final cor = _cores[nome.hashCode.abs() % _cores.length];
-    return Container(
-      width: 36,
-      height: 36,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(color: cor, shape: BoxShape.circle),
-      child: Text(
-        letras.toLowerCase(),
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 14,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
+  if (escolha is AccountModel) f.escolherContaId(escolha.id!);
+  if (escolha is CardModel) f.escolherCartaoId(escolha.id!);
 }
 
 // ─────────────────────────────────────────────────────────── tags
@@ -741,13 +723,4 @@ class DiscoDeCategoria extends StatelessWidget {
       child: Icon(icone, size: tamanho * 0.54, color: const Color(0xFF0A0A0A)),
     );
   }
-}
-
-/// Exportado: o selo da conta também aparece na linha da tela.
-class SeloDeConta extends StatelessWidget {
-  final String nome;
-  const SeloDeConta({super.key, required this.nome});
-
-  @override
-  Widget build(BuildContext context) => _SeloDaConta(nome: nome);
 }

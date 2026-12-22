@@ -9,6 +9,7 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:spendify/controller/finance/accounts_controller.dart';
+import 'package:spendify/controller/finance/cards_controller.dart';
 import 'package:spendify/controller/wallet/entry_list_controller.dart';
 import 'package:spendify/model/transaction_model.dart';
 import 'package:spendify/model/wallet/entry_form.dart';
@@ -60,7 +61,11 @@ class _EntryListScreenState extends State<EntryListScreen> {
     super.dispose();
   }
 
-  String _nomeDaConta(String? id) {
+  String _nomeDaConta(TransactionModel t) {
+    if (t.cardId != null) {
+      return CardsController.instancia.porId(t.cardId)?.name ?? '';
+    }
+    final id = t.accountId;
     if (id == null) return '';
     final conta = _contas.contas.firstWhereOrNull((a) => a.id == id);
     return conta?.name ?? '';
@@ -249,7 +254,7 @@ class _EntryListScreenState extends State<EntryListScreen> {
                                 tipo: widget.tipo,
                                 situacao: c.situacaoDa(t, DateTime.now()),
                                 deOutroMes: c.ehDeOutroMes(t),
-                                nomeDaConta: _nomeDaConta(t.accountId),
+                                nomeDaConta: _nomeDaConta(t),
                                 aoTocarNoStatus: () => _tocarNoStatus(t),
                                 aoAbrir: () => _abrirDetalhes(t),
                                 aoAbrirMenu: (onde) => _abrirMenu(t, onde),

@@ -18,7 +18,7 @@ import 'package:spendify/model/finance/category.dart';
 /// Os cards que o cliente pode ocultar. O nome do valor vira a chave gravada:
 /// renomear um deles ressuscita o card oculto, e é por isso que o `name` está
 /// amarrado aqui num comentário em vez de num rótulo de tela.
-enum CardDoResumo { contas, economia, ultimasDespesas, porCategoria }
+enum CardDoResumo { contas, cartoes, economia, ultimasDespesas, porCategoria }
 
 class ResumoCardsController extends GetxController {
   ResumoCardsController({CategoriesRepository? repo})

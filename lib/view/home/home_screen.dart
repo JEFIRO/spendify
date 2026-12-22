@@ -31,6 +31,7 @@ import 'package:spendify/widgets/app_shell_keys.dart';
 import 'package:spendify/widgets/estica_no_overscroll.dart';
 import 'package:spendify/controller/home_controller/resumo_cards_controller.dart';
 import 'package:spendify/view/home/components/accounts_card.dart';
+import 'package:spendify/view/home/components/cards_card.dart';
 import 'package:spendify/view/home/components/back_to_top_button.dart';
 import 'package:spendify/view/home/components/category_expenses_card.dart';
 import 'package:spendify/view/home/components/latest_expenses_card.dart';
@@ -207,6 +208,13 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                       SliverToBoxAdapter(
                         child: Obx(
                           () => CardDeContas(
+                            valoresVisiveis: ctrl.isAmountVisible.value,
+                          ),
+                        ),
+                      ),
+                      SliverToBoxAdapter(
+                        child: Obx(
+                          () => CardDeCartoes(
                             valoresVisiveis: ctrl.isAmountVisible.value,
                           ),
                         ),

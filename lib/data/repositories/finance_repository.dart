@@ -1,4 +1,5 @@
 import 'package:spendify/main.dart';
+import 'package:spendify/model/finance/card_invoice.dart';
 import 'package:spendify/model/finance_models.dart';
 
 /// Acesso às entidades financeiras do PRD.
@@ -53,8 +54,18 @@ class FinanceRepository {
   Future<List<CardModel>> cards({bool includeArchived = false}) async {
     var q = supabaseC.from('cards').select().eq('user_id', _uid);
     if (!includeArchived) q = q.eq('archived', false);
-    final rows = await q.order('created_at');
+    // `ascending` explícito: o padrão do cliente é decrescente, e a ordem que o
+    // usuário arrastou apareceria de trás para a frente.
+    final rows = await q
+        .order('sort_order', ascending: true)
+        .order('name', ascending: true);
     return rows.map<CardModel>((r) => CardModel.fromJson(r)).toList();
+  }
+
+  Future<CardModel?> card(String id) async {
+    final row =
+        await supabaseC.from('cards').select().eq('id', id).maybeSingle();
+    return row == null ? null : CardModel.fromJson(row);
   }
 
   Future<CardModel> createCard(CardModel c) async {
@@ -89,59 +100,82 @@ class FinanceRepository {
         .toList();
   }
 
-  /// Devolve a fatura aberta do cartão para a data da compra, criando-a se
-  /// ainda não existir. É o que garante que toda compra no crédito cai em
-  /// alguma fatura — e sempre na fatura certa, pela regra de fechamento.
+  /// A fatura de uma compra, criada se ainda não existir. É o que garante que
+  /// toda compra no crédito cai em alguma fatura — e sempre na certa, pela
+  /// regra de `cicloDaCompra`.
   Future<CardInvoiceModel> invoiceForPurchase(
-      CardModel card, DateTime purchaseDate) async {
-    final ref = referenceMonthFor(card, purchaseDate);
-    final existing = await supabaseC
+          CardModel card, DateTime purchaseDate) async =>
+      (await invoicesForPurchases(card, [purchaseDate])).values.single;
+
+  /// O mesmo, para várias datas de uma vez (importação de SMS e planilha): lê
+  /// as faturas do cartão uma vez só. A chave é o dia da compra.
+  Future<Map<DateTime, CardInvoiceModel>> invoicesForPurchases(
+      CardModel card, Iterable<DateTime> dates) async {
+    final faturas = await _storedInvoices(card.id!);
+    final saida = <DateTime, CardInvoiceModel>{};
+    for (final dia in dates.map(soODia).toSet().toList()..sort()) {
+      final ciclo = cicloDaCompra(card, dia, faturas: faturas);
+      saida[dia] = await _ensure(card, ciclo, faturas);
+    }
+    return saida;
+  }
+
+  /// Uma fatura por parcela, em meses seguidos a partir da compra.
+  Future<List<CardInvoiceModel>> invoicesForInstallments(
+      CardModel card, DateTime purchase, int installments) async {
+    final faturas = await _storedInvoices(card.id!);
+    return [
+      for (final c in ciclosDasParcelas(card, purchase, installments,
+          faturas: faturas))
+        await _ensure(card, c, faturas),
+    ];
+  }
+
+  Future<CardInvoiceModel> ensureInvoice(
+          CardModel card, CicloDaFatura ciclo) async =>
+      _ensure(card, ciclo, await _storedInvoices(card.id!));
+
+  Future<List<CardInvoiceModel>> _storedInvoices(String cardId) async {
+    final rows =
+        await supabaseC.from('card_invoices').select().eq('card_id', cardId);
+    return rows
+        .map<CardInvoiceModel>((r) => CardInvoiceModel.fromJson(r))
+        .toList();
+  }
+
+  /// Acha a fatura do ciclo em [conhecidas] ou a cria, e a acrescenta à lista
+  /// para a próxima compra do mesmo lote já a encontrar.
+  Future<CardInvoiceModel> _ensure(CardModel card, CicloDaFatura ciclo,
+      List<CardInvoiceModel> conhecidas) async {
+    for (final f in conhecidas) {
+      if (f.id == ciclo.faturaId ||
+          (f.referenceMonth.year == ciclo.referencia.year &&
+              f.referenceMonth.month == ciclo.referencia.month)) {
+        return f;
+      }
+    }
+    // `ignoreDuplicates` porque duas telas podem criar a mesma fatura ao mesmo
+    // tempo; quem chega depois lê a que ficou.
+    await supabaseC.from('card_invoices').upsert(
+          CardInvoiceModel(
+            userId: _uid,
+            cardId: card.id!,
+            referenceMonth: ciclo.referencia,
+            closingDate: ciclo.fechamento,
+            dueDate: ciclo.vencimento,
+          ).toInsert(),
+          onConflict: 'card_id,reference_month',
+          ignoreDuplicates: true,
+        );
+    final row = await supabaseC
         .from('card_invoices')
         .select()
         .eq('card_id', card.id!)
-        .eq('reference_month', ref.toIso8601String().split('T').first)
-        .maybeSingle();
-
-    if (existing != null) return CardInvoiceModel.fromJson(existing);
-
-    final invoice = CardInvoiceModel(
-      userId: _uid,
-      cardId: card.id!,
-      referenceMonth: ref,
-      closingDate: _dayIn(ref, card.closingDay),
-      dueDate: _dueDateFor(card, ref),
-    );
-    final row = await supabaseC
-        .from('card_invoices')
-        .insert(invoice.toInsert())
-        .select()
+        .eq('reference_month', ciclo.referencia.toIso8601String().split('T').first)
         .single();
-    return CardInvoiceModel.fromJson(row);
-  }
-
-  /// Compra feita depois do fechamento entra na fatura do mês seguinte.
-  static DateTime referenceMonthFor(CardModel card, DateTime purchase) {
-    final primeiroDoMes = DateTime(purchase.year, purchase.month, 1);
-    final fechamento = _dayIn(primeiroDoMes, card.closingDay);
-    if (purchase.isAfter(fechamento)) {
-      return DateTime(purchase.year, purchase.month + 1, 1);
-    }
-    return primeiroDoMes;
-  }
-
-  static DateTime _dueDateFor(CardModel card, DateTime referenceMonth) {
-    // Vencimento depois do fechamento: se o dia de vencimento é menor ou igual
-    // ao de fechamento, ele cai no mês seguinte.
-    final base = card.dueDay > card.closingDay
-        ? referenceMonth
-        : DateTime(referenceMonth.year, referenceMonth.month + 1, 1);
-    return _dayIn(base, card.dueDay);
-  }
-
-  /// Ajusta o dia ao tamanho do mês: dia 31 em fevereiro vira o último dia.
-  static DateTime _dayIn(DateTime month, int day) {
-    final ultimo = DateTime(month.year, month.month + 1, 0).day;
-    return DateTime(month.year, month.month, day > ultimo ? ultimo : day);
+    final criada = CardInvoiceModel.fromJson(row);
+    conhecidas.add(criada);
+    return criada;
   }
 
   // ─────────────────────────────────────────────────────────── dívidas

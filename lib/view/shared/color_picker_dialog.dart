@@ -54,21 +54,42 @@ Color sobreODisco(Color fundo) =>
         : const Color(0xFF1A1A1A);
 
 /// Abre a grade de cores. Devolve a escolhida, ou nulo se desistiu.
+///
+/// O cartão usa a mesma grade com outro [titulo], outra [paleta] e, por morar
+/// numa tela clara, o [esquema] do tema.
 Future<Color?> escolherCor(
   BuildContext context, {
   required Color atual,
   required Color destaque,
+  String titulo = 'Cor da categoria',
+  List<Color> paleta = paletaDeCategorias,
+  ColorScheme? esquema,
 }) =>
     showDialog<Color>(
       context: context,
-      builder: (_) => _DialogoDeCores(atual: atual, destaque: destaque),
+      builder: (_) => _DialogoDeCores(
+        atual: atual,
+        destaque: destaque,
+        titulo: titulo,
+        paleta: paleta,
+        esquema: esquema,
+      ),
     );
 
 class _DialogoDeCores extends StatefulWidget {
   final Color atual;
   final Color destaque;
+  final String titulo;
+  final List<Color> paleta;
+  final ColorScheme? esquema;
 
-  const _DialogoDeCores({required this.atual, required this.destaque});
+  const _DialogoDeCores({
+    required this.atual,
+    required this.destaque,
+    required this.titulo,
+    required this.paleta,
+    required this.esquema,
+  });
 
   @override
   State<_DialogoDeCores> createState() => _DialogoDeCoresState();
@@ -91,8 +112,13 @@ class _DialogoDeCoresState extends State<_DialogoDeCores> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = widget.esquema;
+    final corDoTexto = cs?.onSurface ?? Colors.white;
+    final corDoRotulo = cs?.onSurfaceVariant ?? _cinzaTexto;
+    final corDaLinha = cs?.outlineVariant ?? _linha;
+
     return AlertDialog(
-      backgroundColor: _fundoDoDialogo,
+      backgroundColor: cs?.surfaceContainerLow ?? _fundoDoDialogo,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       contentPadding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
       content: SizedBox(
@@ -103,9 +129,10 @@ class _DialogoDeCoresState extends State<_DialogoDeCores> {
           children: [
             Row(
               children: [
-                const Text('Cor da categoria',
-                    style: TextStyle(color: Colors.white, fontSize: 18)),
-                const Spacer(),
+                Expanded(
+                  child: Text(widget.titulo,
+                      style: TextStyle(color: corDoTexto, fontSize: 18)),
+                ),
                 // A amostra fica no cabeçalho para a escolha ser vista sem
                 // procurar qual disco está marcado lá embaixo.
                 Container(
@@ -114,7 +141,7 @@ class _DialogoDeCoresState extends State<_DialogoDeCores> {
                   decoration: BoxDecoration(
                     color: _cor,
                     shape: BoxShape.circle,
-                    border: Border.all(color: _linha),
+                    border: Border.all(color: corDaLinha),
                   ),
                 ),
               ],
@@ -124,10 +151,12 @@ class _DialogoDeCoresState extends State<_DialogoDeCores> {
               spacing: 12,
               runSpacing: 12,
               children: [
-                for (final c in paletaDeCategorias)
+                for (final c in widget.paleta)
                   _Amostra(
                     cor: c,
                     marcada: c.toARGB32() == _cor.toARGB32(),
+                    corDaBorda: corDaLinha,
+                    corDaMarca: cs?.onSurface,
                     aoTocar: () => _daGrade(c),
                   ),
               ],
@@ -136,9 +165,9 @@ class _DialogoDeCoresState extends State<_DialogoDeCores> {
             TextButton.icon(
               onPressed: () => setState(() => _afinando = !_afinando),
               icon: Icon(_afinando ? Icons.expand_less : Icons.tune,
-                  size: 18, color: _cinzaTexto),
-              label: const Text('Ajustar o tom',
-                  style: TextStyle(color: _cinzaTexto, fontSize: 14)),
+                  size: 18, color: corDoRotulo),
+              label: Text('Ajustar o tom',
+                  style: TextStyle(color: corDoRotulo, fontSize: 14)),
               style: TextButton.styleFrom(padding: EdgeInsets.zero),
             ),
             if (_afinando) ...[
@@ -158,6 +187,7 @@ class _DialogoDeCoresState extends State<_DialogoDeCores> {
                   Color(0xFFFF0000),
                 ],
                 destaque: widget.destaque,
+                corDoRotulo: corDoRotulo,
                 aoMudar: (v) => _doAjuste(_hsv.withHue(v)),
               ),
               _Faixa(
@@ -166,6 +196,7 @@ class _DialogoDeCoresState extends State<_DialogoDeCores> {
                 maximo: 1,
                 gradiente: [Colors.black, _hsv.withValue(1).toColor()],
                 destaque: widget.destaque,
+                corDoRotulo: corDoRotulo,
                 aoMudar: (v) => _doAjuste(_hsv.withValue(v.clamp(0.15, 1.0))),
               ),
             ],
@@ -175,7 +206,7 @@ class _DialogoDeCoresState extends State<_DialogoDeCores> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancelar', style: TextStyle(color: _cinzaTexto)),
+          child: Text('Cancelar', style: TextStyle(color: corDoRotulo)),
         ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(_cor),
@@ -191,11 +222,17 @@ class _Amostra extends StatelessWidget {
   final Color cor;
   final bool marcada;
   final VoidCallback aoTocar;
+  final Color corDaBorda;
+
+  /// O anel da cor marcada. Nulo é o branco da versão escura.
+  final Color? corDaMarca;
 
   const _Amostra({
     required this.cor,
     required this.marcada,
     required this.aoTocar,
+    required this.corDaBorda,
+    this.corDaMarca,
   });
 
   @override
@@ -213,13 +250,20 @@ class _Amostra extends StatelessWidget {
             color: cor,
             shape: BoxShape.circle,
             border: marcada
-                ? Border.all(color: Colors.white, width: 2.5)
-                : Border.all(color: _linha),
+                ? Border.all(color: corDaMarca ?? Colors.white, width: 2.5)
+                : Border.all(color: corDaBorda),
           ),
-          // O visto é escuro porque toda a paleta é clara; um visto branco
-          // sumiria no amarelo e no cinza-claro.
+          // Na paleta das categorias o visto é escuro porque ela é toda clara;
+          // um visto branco sumiria no amarelo e no cinza-claro. A dos cartões
+          // tem preto e roxo, e aí o contraste é calculado.
           child: marcada
-              ? const Icon(Icons.check, size: 20, color: Color(0xFF0A0A0A))
+              ? Icon(
+                  Icons.check,
+                  size: 20,
+                  color: corDaMarca == null
+                      ? const Color(0xFF0A0A0A)
+                      : sobreODisco(cor),
+                )
               : null,
         ),
       ),
@@ -233,6 +277,7 @@ class _Faixa extends StatelessWidget {
   final double maximo;
   final List<Color> gradiente;
   final Color destaque;
+  final Color corDoRotulo;
   final ValueChanged<double> aoMudar;
 
   const _Faixa({
@@ -241,6 +286,7 @@ class _Faixa extends StatelessWidget {
     required this.maximo,
     required this.gradiente,
     required this.destaque,
+    required this.corDoRotulo,
     required this.aoMudar,
   });
 
@@ -251,8 +297,7 @@ class _Faixa extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(rotulo,
-              style: const TextStyle(color: _cinzaTexto, fontSize: 12)),
+          Text(rotulo, style: TextStyle(color: corDoRotulo, fontSize: 12)),
           SizedBox(
             height: 36,
             child: Stack(

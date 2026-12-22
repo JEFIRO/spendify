@@ -262,6 +262,8 @@ Future<void> _duplicar(
       date: quando,
       dueDate: quando,
       accountId: t.accountId,
+      cardId: t.cardId,
+      paymentMethod: t.cardId == null ? null : 'credit',
       // A cópia nasce pendente: duplicar é agendar de novo, não dar por
       // feito o que ainda não aconteceu.
       confirmationStatus: 'pending',
@@ -315,6 +317,8 @@ Future<void> _parcial(
       dueDate: t.dueDate ?? t.date,
       settledDate: hoje,
       accountId: t.accountId,
+      cardId: t.cardId,
+      paymentMethod: t.cardId == null ? null : 'credit',
       confirmationStatus: 'confirmed',
       source: 'manual',
     ));

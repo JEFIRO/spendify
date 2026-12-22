@@ -4,8 +4,12 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:spendify/data/repositories/finance_repository.dart';
+import 'package:spendify/data/repositories/transaction_repository.dart';
 import 'package:spendify/main.dart';
+import 'package:spendify/model/finance/card_import.dart';
+import 'package:spendify/model/finance/card_invoice.dart';
 import 'package:spendify/model/finance_models.dart';
+import 'package:spendify/model/transaction_model.dart';
 import 'package:spendify/services/csv_import_service.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
 import 'package:spendify/controller/plan_controller.dart';
@@ -25,6 +29,21 @@ class CsvImportController extends GetxController {
   final contas = <AccountModel>[].obs;
   final contaId = RxnString();
 
+  /// O extrato pode ser a fatura de um cartão. Preenchido, manda no lugar da
+  /// conta.
+  final cartoes = <CardModel>[].obs;
+  final cartaoId = RxnString();
+
+  CardModel? get cartao =>
+      cartoes.firstWhereOrNull((c) => c.id == cartaoId.value);
+
+  void escolherConta(String id) {
+    cartaoId.value = null;
+    contaId.value = id;
+  }
+
+  void escolherCartao(String id) => cartaoId.value = id;
+
   /// Quantas importações o cliente já fez neste mês.
   final importacoesNoMes = 0.obs;
 
@@ -35,6 +54,25 @@ class CsvImportController extends GetxController {
   List<CsvLinha> get invalidas => linhas.where((l) => !l.valida).toList();
   List<CsvLinha> get novas =>
       validas.where((l) => !_jaImportados.contains(l.hash)).toList();
+
+  /// As linhas da fatura com o que cada uma é. Vazio num extrato de conta.
+  List<({CsvLinha linha, LinhaDaFatura tipo})> get _daFatura {
+    if (cartao == null) return const [];
+    final positivas = comprasVemPositivas(validas.map((l) => l.valor!));
+    return [
+      for (final l in novas)
+        (
+          linha: l,
+          tipo: linhaDaFatura(l.valor!, l.descricao,
+              comprasPositivas: positivas),
+        ),
+    ];
+  }
+
+  /// Pagamentos de fatura que a planilha do cartão traz e que não entram.
+  int get pagamentosDeFora =>
+      _daFatura.where((x) => x.tipo == LinhaDaFatura.pagamento).length;
+
   int get repetidas => validas.length - novas.length;
 
   /// O limite de importações do mês vem do plano, não de um número aqui.
@@ -59,6 +97,7 @@ class CsvImportController extends GetxController {
     try {
       contas.value = await _fin.accountsWithBalance();
       contaId.value = contas.isEmpty ? null : contas.first.id;
+      cartoes.value = await _fin.cards();
 
       final uid = supabaseC.auth.currentUser?.id;
       if (uid != null) {
@@ -99,6 +138,9 @@ class CsvImportController extends GetxController {
 
       final conteudo = _decodificar(await arquivo.readAsBytes());
       nomeArquivo.value = arquivo.name;
+      // "fatura-cartao-1234.csv" já diz de qual cartão é.
+      cartaoId.value =
+          cartaoPeloFinal(arquivo.name.replaceAll('_', ' '), cartoes)?.id;
       final lidas = CsvImportService.ler(conteudo);
       if (lidas.isEmpty) {
         CustomToast.errorToast('Vazio', 'A planilha não tem linhas.');
@@ -172,23 +214,14 @@ class CsvImportController extends GetxController {
 
     importando.value = true;
     try {
-      final conta = contaId.value;
-      await supabaseC.from('transactions').insert([
-        for (final l in aEnviar)
-          {
-            'user_id': uid,
-            // O sinal do extrato diz o que é: negativo saiu, positivo entrou.
-            'amount': l.valor!.abs(),
-            'description': l.descricao,
-            'type': l.valor! < 0 ? 'expense' : 'income',
-            'category': 'Outros',
-            'date': l.data!.toIso8601String().split('T').first,
-            'account_id': conta,
-            'payment_method': conta == null ? null : 'debit',
-            'source': 'csv',
-            'confirmation_status': 'pending',
-          },
-      ]);
+      final linhas = _comoMovimentacoes(uid, aEnviar);
+      if (linhas.isEmpty) {
+        CustomToast.errorToast('Nada a importar',
+            'A planilha só tem pagamentos de fatura. Registre-os em "Pagar '
+            'fatura", na tela do cartão.');
+        return;
+      }
+      await TransactionRepository(_fin).importar(linhas);
 
       // Marca os hashes para a próxima importação não repetir.
       await supabaseC.from('sms_imported_hashes').insert([
@@ -198,14 +231,14 @@ class CsvImportController extends GetxController {
       await supabaseC.from('csv_imports').insert({
         'user_id': uid,
         'file_name': nomeArquivo.value,
-        'row_count': aEnviar.length,
+        'row_count': linhas.length,
       });
 
       _jaImportados.addAll(aEnviar.map((l) => l.hash));
       importacoesNoMes.value += 1;
 
       CustomToast.successToast('Esperando você',
-          '${aEnviar.length} foram para "A confirmar". '
+          '${linhas.length} foram para "A confirmar". '
           'Nada entrou no saldo ainda.');
       limpar();
     } catch (e) {
@@ -214,6 +247,49 @@ class CsvImportController extends GetxController {
     } finally {
       importando.value = false;
     }
+  }
+
+  List<TransactionModel> _comoMovimentacoes(
+      String uid, List<CsvLinha> aEnviar) {
+    TransactionModel linha(CsvLinha l,
+            {required bool despesa, String? conta, String? cartao}) =>
+        TransactionModel(
+          userId: uid,
+          amount: l.valor!.abs(),
+          description: l.descricao,
+          type: despesa ? 'expense' : 'income',
+          category: 'Outros',
+          date: l.data!,
+          accountId: conta,
+          cardId: cartao,
+          paymentMethod: cartao != null
+              ? 'credit'
+              : conta == null
+                  ? null
+                  : 'debit',
+          source: 'csv',
+          confirmationStatus: 'pending',
+        );
+
+    final escolhido = cartao;
+    if (escolhido == null) {
+      return [
+        for (final l in aEnviar)
+          // O sinal do extrato diz o que é: negativo saiu, positivo entrou.
+          linha(l, despesa: l.valor! < 0, conta: contaId.value),
+      ];
+    }
+    return [
+      for (final x in _daFatura)
+        if (x.tipo != LinhaDaFatura.pagamento)
+          linha(
+            x.linha,
+            despesa: x.tipo == LinhaDaFatura.compra,
+            // A fatura traz também os cartões adicionais, cada um com o final
+            // dele na linha.
+            cartao: (cartaoPeloFinal(x.linha.bruto, cartoes) ?? escolhido).id,
+          ),
+    ];
   }
 
   void limpar() {

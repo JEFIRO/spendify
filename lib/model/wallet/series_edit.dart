@@ -35,6 +35,8 @@ const camposQueASerieCompartilha = <String>{
   'category',
   'subcategory',
   'account_id',
+  'card_id',
+  'payment_method',
   'notes',
   'tags',
 };
@@ -77,4 +79,5 @@ Map<String, dynamic> moldeAtualizado(Map<String, dynamic> campos) => {
       for (final chave in const ['amount', 'description', 'category'])
         if (campos.containsKey(chave)) chave: campos[chave],
       if (campos.containsKey('account_id')) 'account_id': campos['account_id'],
+      if (campos.containsKey('card_id')) 'card_id': campos['card_id'],
     };

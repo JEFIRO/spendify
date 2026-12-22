@@ -72,6 +72,7 @@ class CampoDeMoeda extends StatelessWidget {
   final TextStyle? estilo;
   final ValueChanged<double>? onChanged;
   final String? semanticaLabel;
+  final Color corDoCursor;
 
   const CampoDeMoeda({
     super.key,
@@ -81,6 +82,7 @@ class CampoDeMoeda extends StatelessWidget {
     this.estilo,
     this.onChanged,
     this.semanticaLabel,
+    this.corDoCursor = ContasTokens.azul,
   });
 
   @override
@@ -90,12 +92,25 @@ class CampoDeMoeda extends StatelessWidget {
       keyboardType: const TextInputType.numberWithOptions(decimal: false),
       textAlign: alinhamento,
       style: estilo ?? ContasTokens.valor(ContasTokens.texto),
-      cursorColor: ContasTokens.azul,
+      cursorColor: corDoCursor,
       inputFormatters: [MascaraDeMoedaBr(aceitaNegativo: aceitaNegativo)],
       onChanged: (t) => onChanged?.call(valorDeMoeda(t)),
+      // Como no teclado de caixa, o número entra sempre pelo fim. Tocar no
+      // meio de "R$ 0,00" deixava o cursor antes dos zeros, e digitar
+      // "100000" virava um milhão em vez de mil.
+      onTap: () {
+        if (!controller.selection.isCollapsed) return;
+        controller.selection =
+            TextSelection.collapsed(offset: controller.text.length);
+      },
       decoration: const InputDecoration(
         isDense: true,
+        // O tema do app desenha caixa e fundo em todo campo: sem anular os
+        // três, o valor aparecia dentro de uma pílula no meio da linha.
+        filled: false,
         border: InputBorder.none,
+        enabledBorder: InputBorder.none,
+        focusedBorder: InputBorder.none,
         contentPadding: EdgeInsets.zero,
       ),
     );

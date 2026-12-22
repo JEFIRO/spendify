@@ -1,3 +1,5 @@
+import 'package:spendify/model/finance/card_import.dart';
+
 /// Parser de SMS de bancos e meios de pagamento brasileiros.
 ///
 /// Formatos cobertos (os mais comuns em dez/2026):
@@ -95,6 +97,15 @@ class SmsParserService {
     'estorno', 'estornada', 'estornado', 'reembolso', 'reembolsada',
     'reembolsado', 'devolucao', 'devolvida', 'devolvido',
   ];
+
+  /// A compra foi recusada ou não se completou. É a lista acima sem os
+  /// "cancelado": numa planilha, "cancelamento" costuma ser um crédito de
+  /// verdade.
+  static bool compraNaoAconteceu(String texto) {
+    final limpo = _semAcento(texto);
+    return _recusaKeywords
+        .any((k) => !k.startsWith('cancel') && limpo.contains(k));
+  }
 
   /// Sem acento e em caixa baixa, para as duas listas acima.
   static String _semAcento(String s) {
@@ -386,6 +397,10 @@ class SmsParserService {
     // existe na mensagem e e justamente ele que nao pode virar despesa.
     final semAcento = _semAcento(message);
     if (_recusaKeywords.any(semAcento.contains)) return null;
+
+    // Fatura do cartao fechada, vencendo ou paga: as compras dela ja entraram
+    // uma a uma, e lancar o total de novo dobraria o gasto do mes.
+    if (ehAvisoDeFatura(message)) return null;
 
     final amountMatch = _amountRegex.firstMatch(lower) ??
         _amountKeywordRegex.firstMatch(lower) ??

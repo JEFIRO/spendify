@@ -29,7 +29,10 @@ class EscolhaDeImagem {
 }
 
 class ImagePickerScreen extends StatefulWidget {
-  const ImagePickerScreen({super.key});
+  /// As cores do tema, para quem abre de uma tela clara.
+  final ColorScheme? esquema;
+
+  const ImagePickerScreen({super.key, this.esquema});
 
   @override
   State<ImagePickerScreen> createState() => _ImagePickerScreenState();
@@ -48,16 +51,20 @@ class _ImagePickerScreenState extends State<ImagePickerScreen> {
   @override
   Widget build(BuildContext context) {
     final lista = BankCatalog.buscar(_buscando ? _busca.text : '');
+    final cs = widget.esquema;
+    final fundo = cs?.surfaceContainer ?? ContasTokens.fundo;
+    final corDoTexto = cs?.onSurface ?? ContasTokens.texto;
+    final corDoRotulo = cs?.onSurfaceVariant ?? ContasTokens.rotulo;
 
     return Scaffold(
-      backgroundColor: ContasTokens.fundo,
+      backgroundColor: fundo,
       appBar: AppBar(
-        backgroundColor: ContasTokens.fundo,
-        surfaceTintColor: ContasTokens.fundo,
+        backgroundColor: fundo,
+        surfaceTintColor: fundo,
         elevation: 0,
         leading: IconButton(
           tooltip: 'Voltar',
-          icon: const Icon(Icons.arrow_back, color: ContasTokens.texto),
+          icon: Icon(Icons.arrow_back, color: corDoTexto),
           onPressed: () => Get.back<EscolhaDeImagem>(),
         ),
         titleSpacing: 0,
@@ -65,27 +72,28 @@ class _ImagePickerScreenState extends State<ImagePickerScreen> {
             ? TextField(
                 controller: _busca,
                 autofocus: true,
-                style: ContasTokens.rotuloTexto(ContasTokens.texto),
-                cursorColor: ContasTokens.azul,
+                style: ContasTokens.rotuloTexto(corDoTexto),
+                cursorColor: cs?.primary ?? ContasTokens.azul,
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
                   border: InputBorder.none,
                   hintText: 'Buscar instituição',
-                  hintStyle: ContasTokens.rotuloTexto(ContasTokens.apagado),
+                  hintStyle: ContasTokens.rotuloTexto(
+                      cs?.onSurfaceVariant ?? ContasTokens.apagado),
                 ),
               )
             : Text('Selecionar Imagem',
-                style: ContasTokens.tituloBarra(ContasTokens.texto)),
+                style: ContasTokens.tituloBarra(corDoTexto)),
         actions: [
           IconButton(
             tooltip: 'Usar uma imagem minha',
-            icon: const Icon(Icons.add, color: ContasTokens.texto, size: 24),
+            icon: Icon(Icons.add, color: corDoTexto, size: 24),
             onPressed: _escolherArquivo,
           ),
           IconButton(
             tooltip: _buscando ? 'Fechar busca' : 'Buscar instituição',
             icon: Icon(_buscando ? Icons.close : Icons.search,
-                color: ContasTokens.texto, size: 22),
+                color: corDoTexto, size: 22),
             onPressed: () => setState(() {
               _buscando = !_buscando;
               if (!_buscando) _busca.clear();
@@ -101,15 +109,17 @@ class _ImagePickerScreenState extends State<ImagePickerScreen> {
                   'Nenhuma instituição com esse nome. Você pode trazer uma '
                   'imagem sua pelo "+" ali em cima.',
                   textAlign: TextAlign.center,
-                  style: ContasTokens.rotuloTexto(ContasTokens.rotulo),
+                  style: ContasTokens.rotuloTexto(corDoRotulo),
                 ),
               ),
             )
           : ListView.separated(
               padding: const EdgeInsets.fromLTRB(8, 4, 8, 24),
               itemCount: lista.length,
-              separatorBuilder: (_, __) => const Divider(
-                  height: 1, indent: 88, color: ContasTokens.linhaFina),
+              separatorBuilder: (_, __) => Divider(
+                  height: 1,
+                  indent: 88,
+                  color: cs?.outlineVariant ?? ContasTokens.linhaFina),
               itemBuilder: (_, i) {
                 final banco = lista[i];
                 // Linha à mão, não ListTile: o ListTile aperta a altura do
@@ -132,7 +142,7 @@ class _ImagePickerScreenState extends State<ImagePickerScreen> {
                         Expanded(
                           child: Text(
                             banco.nome,
-                            style: ContasTokens.rotuloTexto(ContasTokens.texto),
+                            style: ContasTokens.rotuloTexto(corDoTexto),
                           ),
                         ),
                       ],
@@ -147,7 +157,7 @@ class _ImagePickerScreenState extends State<ImagePickerScreen> {
   Future<void> _escolherArquivo() async {
     try {
       final arquivo = await FilePicker.pickFile(
-        dialogTitle: 'Escolha a imagem da conta',
+        dialogTitle: 'Escolha a imagem',
         type: FileType.image,
       );
       final caminho = arquivo?.path;

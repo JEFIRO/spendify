@@ -10,6 +10,9 @@ import 'package:spendify/services/voice_parser_service.dart';
 import 'package:spendify/utils/utils.dart';
 import 'package:spendify/config/formatters.dart';
 import 'package:spendify/config/feature_flags.dart';
+import 'package:spendify/view/accounts/account_label.dart';
+import 'package:spendify/model/finance/card_import.dart';
+import 'package:spendify/services/sms_parser_service.dart';
 
 class AddTransactionScreen extends StatefulWidget {
   final String initialType;
@@ -93,7 +96,18 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       return;
     }
 
-    final result = VoiceParserService.parse(text);
+    if (SmsParserService.compraNaoAconteceu(text)) {
+      Get.snackbar('Nada foi preenchido',
+          'Compra recusada ou não concluída não vira lançamento.',
+          snackPosition: SnackPosition.TOP, margin: const EdgeInsets.all(12));
+      return;
+    }
+
+    final result = VoiceParserService.parse(semFinalDoCartao(text));
+    final cartao = result.type == 'expense'
+        ? cartaoDaCompra(text, controller.cartoes)
+        : null;
+    if (cartao != null) controller.escolherCartao(cartao.id!);
 
     if (result.amount != null) {
       final amtStr = result.amount! % 1 == 0
@@ -142,6 +156,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         if (result.category != null) 'categoria',
         if (result.description != null && result.description!.isNotEmpty)
           'descrição',
+        if (cartao != null) 'cartão',
       };
     });
   }
@@ -940,8 +955,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       style: TextStyle(color: textMuted, fontSize: 12)),
                 ),
               ...contas.map((a) => ListTile(
-                    leading: const PhosphorIcon(PhosphorIconsLight.bank,
-                        color: AppColor.primary, size: 21),
+                    leading: SeloDaConta(conta: a),
                     title: Text(a.name,
                         style: TextStyle(color: textPrimary, fontSize: 15)),
                     subtitle: Text(Fmt.money(a.balance ?? 0),

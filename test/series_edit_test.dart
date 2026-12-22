@@ -128,4 +128,19 @@ void main() {
       expect(molde['account_id'], isNull);
     });
   });
+
+  test('11) a conta fixa que passa para o cartão leva o cartão', () {
+    final noCartao = {
+      ...gravados,
+      'account_id': null,
+      'card_id': 'cartao-1',
+      'payment_method': 'credit',
+    };
+    final vai = oQueVaiParaASerie(noCartao);
+    expect(vai['card_id'], 'cartao-1');
+    expect(vai['payment_method'], 'credit');
+    expect(moldeAtualizado(noCartao)['card_id'], 'cartao-1');
+    // Quem não mexe em cartão não apaga o da série.
+    expect(moldeAtualizado(gravados).containsKey('card_id'), isFalse);
+  });
 }

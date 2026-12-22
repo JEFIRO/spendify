@@ -13,15 +13,18 @@ import 'package:spendify/view/accounts/accounts_tokens.dart';
 import 'package:spendify/view/accounts/money_field.dart';
 
 /// A moldura das folhas do módulo: cantos 28, alça no topo, fundo elevado.
+///
+/// [esquema] é das telas claras (Cartões): sem ele, valem as cores do módulo.
 Future<T?> abrirFolhaDoModulo<T>(
   BuildContext context, {
   required Widget Function(BuildContext) conteudo,
   double alturaInicial = 0.85,
   bool rolavel = true,
+  ColorScheme? esquema,
 }) {
   return showModalBottomSheet<T>(
     context: context,
-    backgroundColor: ContasTokens.folha,
+    backgroundColor: esquema?.surfaceContainer ?? ContasTokens.folha,
     barrierColor: Colors.black.withValues(alpha: 0.6),
     isScrollControlled: true,
     useSafeArea: true,
@@ -42,7 +45,8 @@ Future<T?> abrirFolhaDoModulo<T>(
 
 /// A alça de arrastar, no topo da folha.
 class AlcaDaFolha extends StatelessWidget {
-  const AlcaDaFolha({super.key});
+  final ColorScheme? esquema;
+  const AlcaDaFolha({super.key, this.esquema});
 
   @override
   Widget build(BuildContext context) {
@@ -52,7 +56,7 @@ class AlcaDaFolha extends StatelessWidget {
         height: 4,
         margin: const EdgeInsets.only(top: 12, bottom: 8),
         decoration: BoxDecoration(
-          color: const Color(0xFF3A3A3A),
+          color: esquema?.outlineVariant ?? const Color(0xFF3A3A3A),
           borderRadius: BorderRadius.circular(999),
         ),
       ),
@@ -67,21 +71,23 @@ Future<bool> perguntar(
   required String texto,
   required String rotuloConfirmar,
   Color corConfirmar = ContasTokens.azul,
+  ColorScheme? esquema,
 }) async {
+  final corDoTexto = esquema?.onSurface ?? ContasTokens.texto;
+  final corDoRotulo = esquema?.onSurfaceVariant ?? ContasTokens.rotulo;
   final resposta = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      backgroundColor: ContasTokens.popup,
+      backgroundColor: esquema?.surfaceContainerLow ?? ContasTokens.popup,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(ContasTokens.raioPopup),
       ),
-      title: Text(titulo, style: ContasTokens.nomeDaConta(ContasTokens.texto)),
-      content: Text(texto, style: ContasTokens.rotuloTexto(ContasTokens.rotulo)),
+      title: Text(titulo, style: ContasTokens.nomeDaConta(corDoTexto)),
+      content: Text(texto, style: ContasTokens.rotuloTexto(corDoRotulo)),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(false),
-          child: Text('Cancelar',
-              style: ContasTokens.botao(ContasTokens.rotulo)),
+          child: Text('Cancelar', style: ContasTokens.botao(corDoRotulo)),
         ),
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(true),
@@ -99,20 +105,24 @@ Future<void> explicar(
   BuildContext context, {
   required String titulo,
   required String texto,
+  ColorScheme? esquema,
 }) {
+  final corDoTexto = esquema?.onSurface ?? ContasTokens.texto;
+  final corDoRotulo = esquema?.onSurfaceVariant ?? ContasTokens.rotulo;
   return showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
-      backgroundColor: ContasTokens.popup,
+      backgroundColor: esquema?.surfaceContainerLow ?? ContasTokens.popup,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(ContasTokens.raioPopup),
       ),
-      title: Text(titulo, style: ContasTokens.nomeDaConta(ContasTokens.texto)),
-      content: Text(texto, style: ContasTokens.rotuloTexto(ContasTokens.rotulo)),
+      title: Text(titulo, style: ContasTokens.nomeDaConta(corDoTexto)),
+      content: Text(texto, style: ContasTokens.rotuloTexto(corDoRotulo)),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(),
-          child: Text('Entendi', style: ContasTokens.botao(ContasTokens.azul)),
+          child: Text('Entendi',
+              style: ContasTokens.botao(esquema?.primary ?? ContasTokens.azul)),
         ),
       ],
     ),
@@ -235,37 +245,67 @@ Future<void> abrirConfigurarOrdem(BuildContext context) {
   return abrirFolhaDoModulo<void>(
     context,
     alturaInicial: altura,
-    conteudo: (ctx) => const _FolhaDeOrdem(),
+    conteudo: (ctx) => FolhaDeOrdem<Account>(
+      itens: AccountsMonthController.instancia.contas,
+      chaveDe: (c) => c.id ?? c.nome,
+      nomeDe: (c) => c.nome,
+      detalheDe: (c) => c.categoria.nome,
+      retratoDe: (c) => AvatarDaConta(conta: c, tamanho: 36),
+      aoSalvar: AccountsMonthController.instancia.reordenar,
+    ),
   );
 }
 
-class _FolhaDeOrdem extends StatefulWidget {
-  const _FolhaDeOrdem();
+/// A lista de arrastar. Contas e Cartões usam a mesma.
+class FolhaDeOrdem<T> extends StatefulWidget {
+  final List<T> itens;
+  final String Function(T) chaveDe;
+  final String Function(T) nomeDe;
+  final String Function(T) detalheDe;
+  final Widget Function(T) retratoDe;
+  final void Function(List<T>) aoSalvar;
+  final ColorScheme? esquema;
+
+  const FolhaDeOrdem({
+    super.key,
+    required this.itens,
+    required this.chaveDe,
+    required this.nomeDe,
+    required this.detalheDe,
+    required this.retratoDe,
+    required this.aoSalvar,
+    this.esquema,
+  });
 
   @override
-  State<_FolhaDeOrdem> createState() => _FolhaDeOrdemState();
+  State<FolhaDeOrdem<T>> createState() => _FolhaDeOrdemState<T>();
 }
 
-class _FolhaDeOrdemState extends State<_FolhaDeOrdem> {
-  late final List<Account> _ordem =
-      List<Account>.from(AccountsMonthController.instancia.contas);
+class _FolhaDeOrdemState<T> extends State<FolhaDeOrdem<T>> {
+  late final List<T> _ordem = List<T>.from(widget.itens);
 
   @override
   Widget build(BuildContext context) {
+    final cs = widget.esquema;
+    final corDoTexto = cs?.onSurface ?? ContasTokens.texto;
+    final corDoRotulo = cs?.onSurfaceVariant ?? ContasTokens.rotulo;
+    final corDaAcao = cs?.primary ?? ContasTokens.azul;
+    final corSobreAcao = cs?.onPrimary ?? const Color(0xFF101010);
+
     return Column(
       children: [
-        const AlcaDaFolha(),
+        AlcaDaFolha(esquema: cs),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('Configurar ordem',
-                  style: ContasTokens.nomeGrande(ContasTokens.texto)),
+                  style: ContasTokens.nomeGrande(corDoTexto)),
               const SizedBox(height: 6),
               Text(
                 'Arraste para reordenar. A ordem vale em todo o app.',
-                style: ContasTokens.rotuloTexto(ContasTokens.rotulo),
+                style: ContasTokens.rotuloTexto(corDoRotulo),
               ),
             ],
           ),
@@ -286,35 +326,34 @@ class _FolhaDeOrdemState extends State<_FolhaDeOrdem> {
             itemBuilder: (_, i) {
               final c = _ordem[i];
               return Container(
-                key: ValueKey(c.id ?? c.nome),
+                key: ValueKey(widget.chaveDe(c)),
                 margin: const EdgeInsets.only(bottom: 8),
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
-                  color: ContasTokens.card,
+                  color: cs?.surfaceContainerLow ?? ContasTokens.card,
                   borderRadius: BorderRadius.circular(ContasTokens.raioCard),
                 ),
                 child: Row(
                   children: [
-                    AvatarDaConta(conta: c, tamanho: 36),
+                    widget.retratoDe(c),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(c.nome,
-                              style: ContasTokens.rotuloTexto(ContasTokens.texto)),
-                          Text(c.categoria.nome,
-                              style: ContasTokens.rotuloPequeno(
-                                  ContasTokens.rotulo)),
+                          Text(widget.nomeDe(c),
+                              style: ContasTokens.rotuloTexto(corDoTexto)),
+                          Text(widget.detalheDe(c),
+                              style: ContasTokens.rotuloPequeno(corDoRotulo)),
                         ],
                       ),
                     ),
                     ReorderableDragStartListener(
                       index: i,
-                      child: const Padding(
-                        padding: EdgeInsets.all(8),
+                      child: Padding(
+                        padding: const EdgeInsets.all(8),
                         child: Icon(Icons.drag_handle,
-                            color: ContasTokens.rotulo, size: 22),
+                            color: corDoRotulo, size: 22),
                       ),
                     ),
                   ],
@@ -331,19 +370,19 @@ class _FolhaDeOrdemState extends State<_FolhaDeOrdem> {
               width: double.infinity,
               child: FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: ContasTokens.azul,
-                  foregroundColor: const Color(0xFF101010),
+                  backgroundColor: corDaAcao,
+                  foregroundColor: corSobreAcao,
                   padding: const EdgeInsets.symmetric(vertical: 15),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(999),
                   ),
                 ),
                 onPressed: () {
-                  AccountsMonthController.instancia.reordenar(_ordem);
+                  widget.aoSalvar(_ordem);
                   Navigator.of(context).pop();
                 },
                 child: Text('Salvar ordem',
-                    style: ContasTokens.botao(const Color(0xFF101010))),
+                    style: ContasTokens.botao(corSobreAcao)),
               ),
             ),
           ),

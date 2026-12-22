@@ -10,9 +10,13 @@ Future<void> abrirSeletorDeMes(
   BuildContext context,
   SelectedMonthController ctrl,
 ) {
+  // Os textos já seguiam o tema e o fundo não: no claro, sobrava texto escuro
+  // sobre folha escura.
+  final escuro = Theme.of(context).brightness == Brightness.dark;
   return showModalBottomSheet<void>(
     context: context,
-    backgroundColor: const Color(0xFF141414),
+    backgroundColor:
+        escuro ? const Color(0xFF141414) : MonthlyPalette.clara.fundo,
     barrierColor: Colors.black.withValues(alpha: 0.6),
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
@@ -47,6 +51,7 @@ class _FolhaDeMesState extends State<_FolhaDeMes> {
   Widget build(BuildContext context) {
     final pal = MonthlyPalette.of(context);
     final selecionado = widget.ctrl.mesSelecionado.value;
+    final escuro = Theme.of(context).brightness == Brightness.dark;
 
     return SafeArea(
       top: false,
@@ -59,7 +64,7 @@ class _FolhaDeMesState extends State<_FolhaDeMes> {
               width: 36,
               height: 4,
               decoration: BoxDecoration(
-                color: const Color(0xFF3A3A3A),
+                color: escuro ? const Color(0xFF3A3A3A) : pal.linhaBase,
                 borderRadius: BorderRadius.circular(999),
               ),
             ),
@@ -137,7 +142,7 @@ class _BotaoDeMes extends StatelessWidget {
   Widget build(BuildContext context) {
     final pal = MonthlyPalette.of(context);
     final corTexto = !ativo
-        ? const Color(0xFF4A4A4A)
+        ? pal.textoTerciario.withValues(alpha: 0.6)
         : selecionado
             ? pal.textoPrimario
             : pal.textoSecundario;

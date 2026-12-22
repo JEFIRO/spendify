@@ -446,17 +446,22 @@ class ErroDoCard extends StatelessWidget {
         Icon(PhosphorIconsLight.warningCircle, size: 22, color: cs.error),
         const SizedBox(width: 12),
         Expanded(
-          child: Text(
-            mensagem,
-            style: ResumoTokens.rotulo(cs).copyWith(fontSize: 14),
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                mensagem,
+                style: ResumoTokens.rotulo(cs).copyWith(fontSize: 14),
+              ),
+              if (aoTentarDeNovo != null)
+                TextButton(
+                  onPressed: aoTentarDeNovo,
+                  style: TextButton.styleFrom(foregroundColor: cs.primary),
+                  child: const Text('Tentar de novo'),
+                ),
+            ],
           ),
         ),
-        if (aoTentarDeNovo != null)
-          TextButton(
-            onPressed: aoTentarDeNovo,
-            style: TextButton.styleFrom(foregroundColor: cs.primary),
-            child: const Text('Tentar de novo'),
-          ),
       ],
     );
   }

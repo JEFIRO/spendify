@@ -7,6 +7,7 @@
 //
 // A interface existe para o teste poder imitar o banco sem subir nada.
 
+import 'package:spendify/data/repositories/transaction_repository.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/model/transaction_model.dart';
 import 'package:spendify/model/wallet/settlement.dart';
@@ -28,14 +29,21 @@ class SettlementRepository implements SettlementGateway {
       'p_modo': modo.valorNoBanco,
       'p_hoje': _hoje(),
     });
-    return TransactionModel.fromJson(_umaLinha(row));
+    return _naFaturaCerta(TransactionModel.fromJson(_umaLinha(row)));
   }
 
   @override
   Future<TransactionModel> desfazer(String id) async {
     final row =
         await supabaseC.rpc('unsettle_transaction', params: {'p_id': id});
-    return TransactionModel.fromJson(_umaLinha(row));
+    return _naFaturaCerta(TransactionModel.fromJson(_umaLinha(row)));
+  }
+
+  /// Efetivar pode mudar a data, e a data é o que decide a fatura de uma compra
+  /// no cartão.
+  Future<TransactionModel> _naFaturaCerta(TransactionModel t) async {
+    if (t.cardId != null) await TransactionRepository().acertarFatura(t.id!);
+    return t;
   }
 
   /// A função devolve um registro; o PostgREST ora entrega o objeto, ora uma
