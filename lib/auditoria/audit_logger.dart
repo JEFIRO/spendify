@@ -121,7 +121,17 @@ class AuditLogger {
   static String _sessao = novoId();
   static DateTime _inicioDaSessao = DateTime.now();
   static DateTime? _foiParaOFundo;
-  static String telaAtual = 'desconhecida';
+  static String get telaAtual => _telaAtual;
+  static String _telaAtual = 'desconhecida';
+  static set telaAtual(String tela) {
+    _telaAtual = tela;
+    // Se o processo cair, a tela da queda é esta.
+    if (_ciclo == null || _foiParaOFundo != null) return;
+    SharedPreferences.getInstance()
+        .then((p) => _marcarSessao(p, 'aberta'))
+        .ignore();
+  }
+
   static String _rede = 'desconhecida';
   static String? _plano;
   static Map<String, Object?> Function() _dadosDaSessao = () => const {};
@@ -671,6 +681,7 @@ class AuditLogger {
             'inicio': _inicioDaSessao.millisecondsSinceEpoch,
             'visto': DateTime.now().millisecondsSinceEpoch,
             'estado': estado,
+            'tela': _telaAtual,
           }));
 
   /// O app não tem um aviso confiável de que vai morrer: o fim de uma sessão é
@@ -682,12 +693,20 @@ class AuditLogger {
     final j = jsonDecode(texto) as Map<String, dynamic>;
     final visto = DateTime.fromMillisecondsSinceEpoch(j['visto'] as int);
     final id = j['id'] as String;
+    final tela = j['tela'] as String?;
     if (j['estado'] == 'aberta') {
       registrar('encerramento_anormal',
-          severidade: Severidade.fatal, ok: false, sessao: id, em: visto);
+          severidade: Severidade.fatal,
+          ok: false,
+          sessao: id,
+          tela: tela,
+          em: visto);
     }
     registrar('sessao_fim',
-        sessao: id, em: visto, ms: (j['visto'] as int) - (j['inicio'] as int));
+        sessao: id,
+        tela: tela,
+        em: visto,
+        ms: (j['visto'] as int) - (j['inicio'] as int));
   }
 }
 

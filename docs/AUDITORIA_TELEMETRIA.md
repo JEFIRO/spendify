@@ -4,9 +4,10 @@ O registro serve para reconstruir a sessão de quem participa do piloto: o que a
 pessoa fez, quanto demorou, o que falhou e em qual aparelho e versão. As
 consultas prontas estão em [ANALITICO.md](ANALITICO.md).
 
-**Situação:** a migração `0039_auditoria_do_piloto.sql` aguarda revisão e só
-rodou em PostgreSQL local. Enquanto ela não for aplicada, o app funciona igual e
-nada sai do aparelho: a fila espera, e tenta de novo a cada hora.
+**Situação:** as migrações `0039_auditoria_do_piloto.sql` e
+`0042_agendar_retencao_do_diagnostico.sql` estão em produção desde 23/12/2026.
+Quem aceita o termo passa a enviar eventos. Sem o aceite, só sai do aparelho o
+relato que a própria pessoa mandar.
 
 ## Como um dado percorre o caminho
 
@@ -109,8 +110,8 @@ privacidade do produto.
 
 `diagnostico.aplicar_retencao()` apaga eventos, relatos e imagens com mais de 90
 dias. Antes, soma cada mês em `diagnostico.agregado_mensal`, só com grupos de
-três pessoas ou mais. Com a extensão `pg_cron` ativa, a migração a agenda para
-todo dia; **sem ela, alguém precisa agendar**. Confira depois de aplicar:
+três pessoas ou mais. A migração 0042 liga a extensão `pg_cron` e a agenda para
+todo dia às 06:17 UTC. Para conferir:
 
 ```sql
 select jobname, schedule, active from cron.job where jobname = 'retencao-do-diagnostico';

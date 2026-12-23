@@ -102,11 +102,15 @@ class FilaEmDisco {
   }
 
   /// Encerra os lotes abertos. O próximo evento começa um arquivo novo.
-  Future<void> fechar() async {
+  ///
+  /// Entra na ordem das gravações: fechar no meio de uma mandaria e apagaria um
+  /// arquivo que ainda está sendo escrito.
+  Future<void> fechar() {
     _soltarErros();
-    await _gravando;
-    _comum = null;
-    _noComum = 0;
+    return _gravando = _gravando.then((_) {
+      _comum = null;
+      _noComum = 0;
+    });
   }
 
   Future<List<File>> _arquivos() async {
@@ -120,13 +124,21 @@ class FilaEmDisco {
   static String _nome(File f) => f.uri.pathSegments.last;
 
   /// Os lotes prontos para enviar: erros primeiro, depois por ordem de chegada.
-  Future<List<File>> prontos() async {
-    final abertos = {_comum?.path, _deErro?.path};
-    return (await _arquivos())
-        .where((f) =>
-            !abertos.any((a) => a != null && a.endsWith(_nome(f))))
-        .toList()
-      ..sort((a, b) => _nome(a).compareTo(_nome(b)));
+  ///
+  /// Também entra na ordem das gravações: um lote pela metade não está pronto.
+  Future<List<File>> prontos() {
+    final lista = _gravando.then((_) async {
+      final todos = await _arquivos();
+      // Depois de listar: um erro pode ter aberto o seu lote nesse meio-tempo.
+      final abertos = {_comum?.path, _deErro?.path};
+      return todos
+          .where((f) =>
+              !abertos.any((a) => a != null && a.endsWith(_nome(f))))
+          .toList()
+        ..sort((a, b) => _nome(a).compareTo(_nome(b)));
+    });
+    _gravando = lista.then<void>((_) {}, onError: (Object _) {});
+    return lista;
   }
 
   /// Lê um lote. Linha cortada no meio por uma queda é pulada; sem contexto o
@@ -167,7 +179,16 @@ class FilaEmDisco {
   /// Esvazia tudo, inclusive o que estava sendo gravado.
   Future<void> esvaziar() async {
     await fechar();
-    if (await pasta.exists()) await pasta.delete(recursive: true);
+    for (var vez = 1;; vez++) {
+      try {
+        if (await pasta.exists()) await pasta.delete(recursive: true);
+        return;
+      } on FileSystemException {
+        // Um envio que ainda não parou está com um dos lotes na mão.
+        if (vez == 20) rethrow;
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+      }
+    }
   }
 
   Future<int> bytes() async {

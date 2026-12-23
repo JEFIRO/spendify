@@ -50,7 +50,11 @@ class Remetente {
   Future<void> terminar() async => await _enviando;
 
   Future<void> enviar({bool jaTemRede = false}) async {
-    if (_enviando != null || parado) return;
+    // O que está no ar pode ter saído antes do que este pedido quer mandar.
+    while (_enviando != null) {
+      await _enviando;
+    }
+    if (parado) return;
     if (jaTemRede && falhas > 0) _naoAntesDe = null;
     if (_naoAntesDe != null && DateTime.now().isBefore(_naoAntesDe!)) return;
     await (_enviando = _esvaziarFila().whenComplete(() => _enviando = null));

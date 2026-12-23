@@ -1,5 +1,4 @@
--- AGUARDANDO REVISÃO: não aplicar em produção antes do aval do responsável.
--- Validada só em PostgreSQL local (supabase/tests/0019_auditoria_do_piloto.sql).
+-- Em produção desde 23/12/2026. Teste: supabase/tests/0019_auditoria_do_piloto.sql.
 --
 -- Auditoria de uso e diagnóstico do piloto. Catálogo de campos, base legal e
 -- textos: docs/AUDITORIA_TELEMETRIA.md. Consultas: docs/ANALITICO.md.

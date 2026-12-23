@@ -115,7 +115,11 @@ class ObservadorDeTelas extends NavigatorObserver {
     t.silencio?.cancel();
     final quando = t.agora;
     t.silencio = Timer(const Duration(milliseconds: 300), () {
-      if (t.abertas.isEmpty) t.completo ??= quando;
+      if (t.abertas.isNotEmpty) return;
+      t.completo ??= quando;
+      // A resposta não mudou nada na tela: sem isto, o conteúdo "chegaria" só
+      // no próximo quadro, que pode ser o cliente digitando segundos depois.
+      if (t.requisicoes > 0) t.conteudo ??= quando;
     });
   }
 

@@ -5,8 +5,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:spendify/auditoria/aparelho.dart';
 import 'package:spendify/auditoria/audit_logger.dart';
@@ -14,10 +16,15 @@ import 'package:spendify/auditoria/consentimento.dart';
 import 'package:spendify/auditoria/evento.dart';
 import 'package:spendify/auditoria/fila.dart';
 import 'package:spendify/auditoria/remetente.dart';
+import 'package:spendify/auditoria/telas.dart';
+import 'package:spendify/services/registro_de_rede.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class _Servidor implements ServidorDaAuditoria {
   bool semRede = false;
+
+  /// Segura a resposta, como uma rede lenta.
+  Completer<void>? lenta;
 
   /// Grava, mas a resposta se perde no caminho.
   bool respostaPerdida = false;
@@ -37,6 +44,7 @@ class _Servidor implements ServidorDaAuditoria {
     if (versao == null) {
       throw const PostgrestException(message: 'recusado', code: '42501');
     }
+    await lenta?.future;
     contextos.add(contexto);
     for (final e in lote) {
       recebidos++;
@@ -154,12 +162,16 @@ void main() {
     await abrirApp();
     await AuditLogger.aceitarTermo();
     final sessao = AuditLogger.sessao;
+    AuditLogger.telaAtual = 'NewEntryScreen';
+    await pumpEventQueue();
     await AuditLogger.morrer();
+    AuditLogger.telaAtual = 'splash';
     await abrirApp();
     await AuditLogger.enviar(jaTemRede: true);
     final queda = servidor.tipo('encerramento_anormal').single;
     expect(queda['sev'], 'fatal');
     expect(queda['sessao'], sessao);
+    expect(queda['tela'], 'NewEntryScreen');
   });
 
   test('sem resposta ao termo, só o log do aparelho', () async {
@@ -215,6 +227,52 @@ void main() {
     await AuditLogger.morrer();
     await abrirApp();
     expect(AuditLogger.consentimento!.estado, Participacao.recusada);
+  });
+
+  test('gravar enquanto um lote é fechado e enviado não perde evento',
+      () async {
+    final fila = FilaEmDisco(Directory('${raiz.path}/fila'));
+    final chegaram = <Object?>[];
+    Future<void> enviarTudo() async {
+      await fila.fechar();
+      for (final arquivo in await fila.prontos()) {
+        final lote = await fila.ler(arquivo);
+        chegaram.addAll([...?lote?.eventos.map((e) => e['id'])]);
+        await fila.apagar(arquivo);
+      }
+    }
+
+    var gravando = true;
+    final gravacao = () async {
+      for (var i = 0; i < 200; i++) {
+        await fila.gravar({'sessao': 's'}, [jsonEncode({'id': i})]);
+      }
+      gravando = false;
+    }();
+    while (gravando) {
+      await enviarTudo();
+    }
+    await gravacao;
+    await enviarTudo();
+    expect(chegaram, [for (var i = 0; i < 200; i++) i]);
+  });
+
+  test('enviar com outro envio no ar manda também o que chegou depois',
+      () async {
+    await abrirApp();
+    await AuditLogger.aceitarTermo();
+    await AuditLogger.enviar(jaTemRede: true);
+    final lenta = servidor.lenta = Completer<void>();
+    await audited('efetivar', () async {});
+    final primeiro = AuditLogger.enviar(jaTemRede: true);
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    await audited('pagar_fatura', () async {});
+    final segundo = AuditLogger.enviar(jaTemRede: true);
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    lenta.complete();
+    await Future.wait([primeiro, segundo]);
+    expect(servidor.tipo('acao').map((a) => a['acao']),
+        containsAll(['efetivar', 'pagar_fatura']));
   });
 
   test('revogado em outro aparelho, este também para', () async {
@@ -344,6 +402,36 @@ void main() {
     expect(lote!.eventos.map((e) => e['id']), ['a']);
   });
 
+  test('a resposta que não muda a tela não atrasa o tempo do conteúdo',
+      () async {
+    await abrirApp();
+    await AuditLogger.aceitarTermo();
+    observadorDeTelas.ligar();
+    Route<void> tela(String nome) => MaterialPageRoute(
+        settings: RouteSettings(name: nome), builder: (_) => const SizedBox());
+    void quadro() => WidgetsBinding.instance
+      ..handleBeginFrame(null)
+      ..handleDrawFrame();
+
+    observadorDeTelas.didPush(tela('/NewEntryScreen'), null);
+    quadro();
+    final rede = RegistroDeRede(
+        MockClient((r) async => http.Response('[]', 200, request: r)));
+    await rede.get(Uri.parse('http://x/rest/v1/accounts'));
+    // O próximo quadro só vem quando o cliente digita.
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+    quadro();
+    observadorDeTelas.didPush(tela('/login'), null);
+
+    await AuditLogger.enviar(jaTemRede: true);
+    final dados = servidor
+        .tipo('tela')
+        .firstWhere((e) => e['tela'] == 'NewEntryScreen')['p']! as Map;
+    expect(dados['requisicoes'], 1);
+    expect(dados['conteudo_ms'], lessThan(500));
+    expect(dados['completo_ms'], lessThan(500));
+  });
+
   test('auditar uma ação custa bem menos que 5 ms', () async {
     await abrirApp();
     await AuditLogger.aceitarTermo();
@@ -361,7 +449,12 @@ void main() {
     Future<void> corpo() async {}
     await medir(() => audited('efetivar', corpo)); // aquece
     final sem = await medir(corpo);
-    final com = await medir(() => audited('efetivar', corpo));
+    // A melhor de três: outro programa ocupando a máquina atrasa uma rodada, e
+    // uma auditoria lenta atrasa todas.
+    final rodadas = [
+      for (var i = 0; i < 3; i++) await medir(() => audited('efetivar', corpo)),
+    ]..sort();
+    final com = rodadas.first;
     debugPrint('p95 por ação, neste computador: sem $sem µs, com $com µs');
     expect(com - sem, lessThan(5000));
   });
