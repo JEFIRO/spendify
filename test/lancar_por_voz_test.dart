@@ -11,6 +11,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:spendify/config/app_theme.dart';
 import 'package:spendify/controller/finance/accounts_controller.dart';
@@ -23,6 +24,7 @@ import 'package:spendify/model/finance/category_seed.dart';
 import 'package:spendify/model/finance_models.dart';
 import 'package:spendify/model/wallet/dictation.dart';
 import 'package:spendify/model/wallet/entry_form.dart';
+import 'package:spendify/view/wallet/add_transaction_screen.dart';
 import 'package:spendify/view/wallet/new_entry_screen.dart';
 import 'package:spendify/widgets/bottom_navigation.dart';
 
@@ -172,6 +174,91 @@ void main() {
         File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
     expect(manifesto, contains('android.speech.RecognitionService'));
     expect(manifesto, contains('android.permission.RECORD_AUDIO'));
+  });
+
+  group('a folha da voz', () {
+    const canal = MethodChannel('plugin.csdcorp.com/speech_to_text');
+    late int escutas;
+    String? frase;
+
+    /// O que o Android conta ao app, pelo mesmo canal do aparelho.
+    Future<void> avisar(
+        WidgetTester tester, String metodo, String valor) async {
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+          canal.name,
+          canal.codec.encodeMethodCall(MethodCall(metodo, valor)),
+          (_) {});
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    Future<void> abrir(WidgetTester tester) async {
+      escutas = 0;
+      frase = null;
+      final mensageiro = tester.binding.defaultBinaryMessenger;
+      mensageiro.setMockMethodCallHandler(canal, (c) async {
+        if (c.method == 'listen') escutas++;
+        return true;
+      });
+      addTearDown(() => mensageiro.setMockMethodCallHandler(canal, null));
+      await tester.binding.setSurfaceSize(const Size(360, 760));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(_app(const Scaffold()));
+      ouvirLancamento().then((v) => frase = v);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await avisar(tester, 'notifyStatus', 'listening');
+    }
+
+    /// Fecha a folha e deixa vencer os prazos do plugin e do aviso.
+    Future<void> pronto(WidgetTester tester) async {
+      await tester.tap(find.text('Pronto'));
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+    }
+
+    testWidgets('para de dizer que ouve quando o Android para de ouvir',
+        (tester) async {
+      await abrir(tester);
+      expect(find.text('Ouvindo…'), findsOneWidget);
+
+      await avisar(tester, 'notifyStatus', 'notListening');
+      await avisar(tester, 'notifyStatus', 'doneNoResult');
+
+      expect(find.text('Ouvindo…'), findsNothing);
+      expect(find.text('Parei de ouvir'), findsOneWidget);
+      await pronto(tester);
+    });
+
+    testWidgets('dá para falar de novo sem fechar', (tester) async {
+      await abrir(tester);
+      await avisar(tester, 'notifyStatus', 'notListening');
+      await avisar(tester, 'notifyStatus', 'doneNoResult');
+
+      await tester.tap(find.byIcon(PhosphorIconsLight.microphone));
+      await tester.pump(const Duration(milliseconds: 100));
+      await avisar(tester, 'notifyStatus', 'listening');
+      expect(escutas, 2);
+      expect(find.text('Ouvindo…'), findsOneWidget);
+
+      await avisar(
+          tester,
+          'textRecognition',
+          '{"alternates":[{"recognizedWords":"gastei 50 reais no mercado",'
+              '"confidence":0.9}],"finalResult":true}');
+      await pronto(tester);
+      expect(frase, 'gastei 50 reais no mercado');
+    });
+
+    testWidgets('a segunda vez que se abre também avisa', (tester) async {
+      await abrir(tester);
+      await pronto(tester);
+      await abrir(tester);
+      await avisar(tester, 'notifyStatus', 'notListening');
+      expect(find.text('Parei de ouvir'), findsOneWidget);
+      await pronto(tester);
+    });
   });
 
   group('o formulário abre com o que foi dito', () {

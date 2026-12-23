@@ -1259,7 +1259,7 @@ class _VoiceSheetState extends State<_VoiceSheet>
     _pulse2 = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 1600));
     Future.delayed(const Duration(milliseconds: 800), () {
-      if (mounted) {
+      if (mounted && widget.isListening.value) {
         _pulse2.repeat();
       }
     });
@@ -1278,6 +1278,7 @@ class _VoiceSheetState extends State<_VoiceSheet>
 
   @override
   void dispose() {
+    widget.speech.statusListener = null;
     _pulse1.dispose();
     _pulse2.dispose();
     if (widget.speech.isListening) {
@@ -1286,21 +1287,47 @@ class _VoiceSheetState extends State<_VoiceSheet>
     super.dispose();
   }
 
-  void _startListening() {
-    widget.speech.listen(
-      onResult: (result) => widget.voiceText.value = result.recognizedWords,
-      listenFor: const Duration(seconds: 25),
-      pauseFor: const Duration(seconds: 5),
-      localeId: 'pt_BR',
-      listenOptions:
-          SpeechListenOptions(cancelOnError: true, partialResults: true),
-    );
+  Future<void> _startListening() async {
+    // O Android encerra a escuta sozinho depois de um silêncio, e é por aqui
+    // que ele conta. O ouvinte é trocado a cada folha porque o plugin guarda
+    // só o da primeira vez.
+    widget.speech.statusListener = _aoMudarEscuta;
+    widget.voiceText.value = '';
     widget.isListening.value = true;
+    try {
+      // Sem encerrar a escuta anterior, o relógio dela segue correndo e corta
+      // a nova.
+      await widget.speech.cancel();
+      await widget.speech.listen(
+        onResult: (result) => widget.voiceText.value = result.recognizedWords,
+        listenFor: const Duration(seconds: 25),
+        pauseFor: const Duration(seconds: 5),
+        localeId: 'pt_BR',
+        listenOptions:
+            SpeechListenOptions(cancelOnError: true, partialResults: true),
+      );
+    } catch (_) {
+      _aoMudarEscuta(SpeechToText.notListeningStatus);
+    }
+  }
+
+  void _aoMudarEscuta(String status) {
+    if (!mounted) return;
+    switch (status) {
+      case SpeechToText.listeningStatus:
+        widget.isListening.value = true;
+        _pulse1.repeat();
+        _pulse2.repeat();
+      case SpeechToText.notListeningStatus:
+        widget.isListening.value = false;
+        _pulse1.reset();
+        _pulse2.reset();
+    }
   }
 
   Future<void> _stop() async {
+    widget.speech.statusListener = null;
     await widget.speech.stop();
-    widget.isListening.value = false;
     if (mounted) {
       Get.back(result: true);
     }
@@ -1374,32 +1401,48 @@ class _VoiceSheetState extends State<_VoiceSheet>
                     ),
                   ),
                   // Solid mic button
-                  Container(
-                    width: 68,
-                    height: 68,
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: AppColor.primaryGradient,
-                    ),
-                    child: const Center(
-                      child: PhosphorIcon(PhosphorIconsLight.microphone,
-                          color: Colors.white, size: 28),
-                    ),
-                  ),
+                  Obx(() => Semantics(
+                        button: !widget.isListening.value,
+                        label:
+                            widget.isListening.value ? null : 'Falar de novo',
+                        child: GestureDetector(
+                          onTap:
+                              widget.isListening.value ? null : _startListening,
+                          child: Container(
+                            width: 68,
+                            height: 68,
+                            decoration: const BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: AppColor.primaryGradient,
+                            ),
+                            child: const Center(
+                              child: PhosphorIcon(PhosphorIconsLight.microphone,
+                                  color: Colors.white, size: 28),
+                            ),
+                          ),
+                        ),
+                      )),
                 ],
               ),
             ),
             const SizedBox(height: 20),
 
-            Text('Ouvindo…',
-                style: TextStyle(
-                    color: textPrimary,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700)),
+            Obx(() => Semantics(
+                  liveRegion: true,
+                  child: Text(
+                      widget.isListening.value ? 'Ouvindo…' : 'Parei de ouvir',
+                      style: TextStyle(
+                          color: textPrimary,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700)),
+                )),
             const SizedBox(height: 4),
-            Text('Fale naturalmente — valor, lugar, categoria',
+            Obx(() => Text(
+                widget.isListening.value
+                    ? 'Fale naturalmente — valor, lugar, categoria'
+                    : 'Toque no microfone para falar de novo',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: textMuted, fontSize: 13)),
+                style: TextStyle(color: textMuted, fontSize: 13))),
             const SizedBox(height: 18),
 
             // Live transcript
@@ -1422,7 +1465,11 @@ class _VoiceSheetState extends State<_VoiceSheet>
                   ),
                 ),
                 child: Text(
-                  text.isEmpty ? 'Pode falar…' : text,
+                  text.isNotEmpty
+                      ? text
+                      : widget.isListening.value
+                          ? 'Pode falar…'
+                          : 'Não ouvi nada',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: text.isEmpty ? textMuted : textPrimary,
