@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/main.dart';
+import 'package:spendify/services/erro_de_email.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
@@ -35,7 +36,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       await supabaseC.auth.resetPasswordForEmail(email);
       if (mounted) setState(() => _sent = true);
     } catch (e) {
-      CustomToast.errorToast('Erro', e.toString());
+      CustomToast.errorToast('Não deu para enviar', erroDeEmail(e));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }

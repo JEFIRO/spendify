@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/routes/app_pages.dart';
+import 'package:spendify/services/erro_de_email.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -101,7 +102,7 @@ class RegisterController extends GetxController {
       } catch (e) {
         isLoading.value = false;
         debugPrint("Error during registration: $e");
-        CustomToast.errorToast("Erro", e.toString());
+        CustomToast.errorToast("Não deu para criar a conta", erroDeEmail(e));
       }
     } else {
       CustomToast.errorToast("Erro", "Preencha nome, e-mail e senha");
