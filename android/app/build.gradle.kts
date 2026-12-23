@@ -62,6 +62,11 @@ android {
             signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
         }
+        // Só na medição (-Pperf=true): instala ao lado do app, com outro id, e
+        // não encosta na sessão nem nos dados de quem usa o aparelho.
+        if (project.hasProperty("perf")) {
+            getByName("profile") { applicationIdSuffix = ".perf" }
+        }
     }
 }
 

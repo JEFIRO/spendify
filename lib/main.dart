@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -9,6 +10,7 @@ import 'package:spendify/controller/theme_controller.dart';
 import 'package:spendify/routes/app_pages.dart';
 import 'package:spendify/services/connectivity_service.dart';
 import 'package:spendify/services/notification_service.dart';
+import 'package:spendify/services/registro_de_rede.dart';
 import 'package:spendify/services/widget_service.dart';
 import 'package:spendify/widgets/app_shell_keys.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -30,6 +32,8 @@ Future<void> main() async {
   await Supabase.initialize(
     url: supaUri!,
     anonKey: supaAnon!,
+    // Mede cada chamada em debug e profile; o release sai sem isto.
+    httpClient: kReleaseMode ? null : RegistroDeRede(),
   );
 
   runApp(const MyApp());

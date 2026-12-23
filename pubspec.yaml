@@ -70,6 +70,9 @@ dev_dependencies:
   image: ^4.2.0
   flutter_test:
     sdk: flutter
+  # O roteiro de medição (integration_test/). Fora do build de release.
+  integration_test:
+    sdk: flutter
 flutter_launcher_icons:
   android: "launcher_icon"
   ios: true
