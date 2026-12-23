@@ -29,10 +29,15 @@ void main() {
     expect(versaoDosTextos, isNot('2026-12-1'));
   });
 
-  test('a tela de aceite diz o mesmo que a política', () {
-    final tela =
-        File('lib/view/profile/privacy_screen.dart').readAsStringSync();
-    expect(tela, contains('pode enviar o áudio pela internet'));
-    expect(tela, isNot(contains('Nada é enviado')));
+  test('o aceite diz o mesmo que a política, nas duas telas que o pedem', () {
+    expect(textoDoAceiteDeAudio, contains('pode enviar o áudio pela internet'));
+    for (final tela in [
+      'lib/view/profile/privacy_screen.dart',
+      'lib/view/wallet/aceite_de_audio.dart',
+    ]) {
+      final fonte = File(tela).readAsStringSync();
+      expect(fonte, contains('textoDoAceiteDeAudio'), reason: tela);
+      expect(fonte, isNot(contains('Nada é enviado')), reason: tela);
+    }
   });
 }

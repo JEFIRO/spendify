@@ -17,6 +17,7 @@ import 'package:spendify/config/app_theme.dart';
 import 'package:spendify/controller/finance/accounts_controller.dart';
 import 'package:spendify/controller/finance/cards_controller.dart';
 import 'package:spendify/controller/monthly/selected_month_controller.dart';
+import 'package:spendify/controller/privacy_controller.dart';
 import 'package:spendify/data/monthly_source.dart';
 import 'package:spendify/data/repositories/cards_repository.dart';
 import 'package:spendify/model/finance/category.dart';
@@ -27,6 +28,9 @@ import 'package:spendify/model/wallet/entry_form.dart';
 import 'package:spendify/view/wallet/add_transaction_screen.dart';
 import 'package:spendify/view/wallet/new_entry_screen.dart';
 import 'package:spendify/widgets/bottom_navigation.dart';
+
+import 'apoio/banco_de_mentira.dart';
+import 'apoio/supabase_de_mentira.dart';
 
 class _Mes implements MonthlySource {
   @override
@@ -111,9 +115,11 @@ EntryFormController _form(TransactionType t) =>
     Get.find<EntryFormController>(tag: t.name);
 
 void main() {
+  var banco = BancoDeMentira();
   setUpAll(() async {
     await initializeDateFormatting('pt_BR', null);
     await _carregarRoboto();
+    await iniciarSupabase((r) => banco.responder(r));
   });
   setUp(() => SharedPreferences.setMockInitialValues({}));
   tearDown(() async => Get.deleteAll(force: true));
@@ -179,7 +185,21 @@ void main() {
   group('a folha da voz', () {
     const canal = MethodChannel('plugin.csdcorp.com/speech_to_text');
     late int escutas;
+    late List<String> chamadas;
     String? frase;
+    var respondeu = false;
+
+    List<LinhaDoBanco> aceites() => banco.tabelas['consents'] ??= [];
+    LinhaDoBanco aceite({String? revogadoEm}) => {
+          'id': 'a1',
+          'user_id': usuarioDeTeste,
+          'tipo': 'audio',
+          'versao': versaoDosTextos,
+          'aceito_em': '2026-12-01T10:00:00Z',
+          'revogado_em': revogadoEm,
+        };
+
+    setUp(() => banco = BancoDeMentira());
 
     /// O que o Android conta ao app, pelo mesmo canal do aparelho.
     Future<void> avisar(
@@ -191,22 +211,36 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
 
-    Future<void> abrir(WidgetTester tester) async {
+    /// Toca em "Falar" e espera o que vier: o pedido de aceite ou a folha.
+    Future<void> tocarEmFalar(WidgetTester tester,
+        {double largura = 360, double fonte = 1}) async {
       escutas = 0;
+      chamadas = [];
       frase = null;
+      respondeu = false;
       final mensageiro = tester.binding.defaultBinaryMessenger;
       mensageiro.setMockMethodCallHandler(canal, (c) async {
+        chamadas.add(c.method);
         if (c.method == 'listen') escutas++;
         return true;
       });
       addTearDown(() => mensageiro.setMockMethodCallHandler(canal, null));
-      await tester.binding.setSurfaceSize(const Size(360, 760));
+      await tester.binding.setSurfaceSize(Size(largura, 760));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      await tester.pumpWidget(_app(const Scaffold()));
-      ouvirLancamento().then((v) => frase = v);
+      await tester.pumpWidget(_app(const Scaffold(), fonte: fonte));
+      ouvirLancamento().then((v) {
+        frase = v;
+        respondeu = true;
+      });
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
+    }
+
+    /// A folha, para quem já aceitou.
+    Future<void> abrir(WidgetTester tester) async {
+      if (aceites().isEmpty) aceites().add(aceite());
+      await tocarEmFalar(tester);
       await avisar(tester, 'notifyStatus', 'listening');
     }
 
@@ -217,6 +251,75 @@ void main() {
         await tester.pump(const Duration(milliseconds: 500));
       }
     }
+
+    testWidgets('na primeira vez pede o aceite antes de tocar no microfone',
+        (tester) async {
+      await tocarEmFalar(tester);
+      expect(find.text(textoDoAceiteDeAudio), findsOneWidget);
+      expect(chamadas, isEmpty);
+
+      await tester.tap(find.text('Agora não'));
+      await tester.pumpAndSettle();
+      expect(respondeu, isTrue);
+      expect(frase, isNull);
+      expect(chamadas, isEmpty);
+      expect(aceites(), isEmpty);
+    });
+
+    testWidgets('aceitar registra, abre a escuta e não pergunta de novo',
+        (tester) async {
+      await tocarEmFalar(tester);
+      await tester.tap(find.text('Aceitar e falar'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(aceites().single, containsPair('tipo', 'audio'));
+      expect(aceites().single, containsPair('versao', versaoDosTextos));
+      expect(escutas, 1);
+      await pronto(tester);
+
+      await tocarEmFalar(tester);
+      expect(find.text(textoDoAceiteDeAudio), findsNothing);
+      expect(escutas, 1);
+      await pronto(tester);
+      expect(aceites(), hasLength(1));
+    });
+
+    testWidgets('sem rede o aceite não vale, e dá para tentar de novo',
+        (tester) async {
+      banco.rede = Rede.semRede;
+      await tocarEmFalar(tester);
+      await tester.tap(find.text('Aceitar e falar'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.textContaining('Confira a conexão'), findsOneWidget);
+      expect(chamadas, isEmpty);
+
+      banco.rede = Rede.boa;
+      await tester.tap(find.text('Aceitar e falar'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(aceites(), hasLength(1));
+      expect(escutas, 1);
+      await pronto(tester);
+    });
+
+    testWidgets('aceite revogado não vale', (tester) async {
+      aceites().add(aceite(revogadoEm: '2026-12-02T10:00:00Z'));
+      await tocarEmFalar(tester);
+      expect(find.text(textoDoAceiteDeAudio), findsOneWidget);
+      expect(chamadas, isEmpty);
+      await tester.tap(find.text('Agora não'));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('o pedido cabe em 320 com letra grande', (tester) async {
+      await tocarEmFalar(tester, largura: 320, fonte: 1.5);
+      expect(tester.takeException(), isNull);
+      expect(find.text('Aceitar e falar').hitTestable(), findsOneWidget);
+      expect(find.text('Agora não').hitTestable(), findsOneWidget);
+      await tester.tap(find.text('Agora não'));
+      await tester.pumpAndSettle();
+    });
 
     testWidgets('para de dizer que ouve quando o Android para de ouvir',
         (tester) async {

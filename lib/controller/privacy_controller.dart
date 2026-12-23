@@ -17,6 +17,12 @@ import 'le_do_banco.dart';
 /// consentimento apontar para algo que o cliente nunca leu.
 const String versaoDosTextos = '2026-12-4';
 
+/// O que se aceita em "Registro por áudio", igual em Privacidade e dados e
+/// antes da primeira fala.
+const String textoDoAceiteDeAudio =
+    'O serviço de voz do celular transforma sua fala em texto e pode enviar o '
+    'áudio pela internet para isso. O app não guarda o áudio.';
+
 class PrivacyController extends GetxController with LeDoBanco {
   PrivacyController({PrivacyRepository? repo})
       : _repo = repo ?? const PrivacyRepository();
@@ -74,8 +80,10 @@ class PrivacyController extends GetxController with LeDoBanco {
         falhou: 'Não deu para salvar este aviso.',
       );
 
-  bool aceitou(String tipo) =>
-      consentimentos.any((c) => c['tipo'] == tipo && c['revogado_em'] == null);
+  bool aceitou(String tipo) => valendo(consentimentos, tipo);
+
+  static bool valendo(List<Map<String, dynamic>> aceites, String tipo) =>
+      aceites.any((c) => c['tipo'] == tipo && c['revogado_em'] == null);
 
   Future<void> aceitar(String tipo) async {
     final id = const Uuid().v4();

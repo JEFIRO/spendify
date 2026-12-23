@@ -18,13 +18,16 @@ import 'package:spendify/model/finance/card_import.dart';
 import 'package:spendify/model/wallet/mudanca.dart';
 import 'package:spendify/services/sms_parser_service.dart';
 import 'package:spendify/view/shared/na_frente.dart';
+import 'package:spendify/view/wallet/aceite_de_audio.dart';
 
-/// Ouve uma frase e devolve o que foi dito. Nulo quando a pessoa desistiu ou
-/// quando a frase conta uma compra que não aconteceu.
+/// Ouve uma frase e devolve o que foi dito. Nulo quando a pessoa desistiu, não
+/// aceitou o uso do áudio ou contou uma compra que não aconteceu.
 ///
 /// Sem permissão de microfone, ou sem serviço de voz no aparelho, a folha
 /// deixa escrever a frase.
 Future<String?> ouvirLancamento() async {
+  if (!await pedirAceiteDeAudio()) return null;
+
   final speech = SpeechToText();
   final voiceText = ''.obs;
   final isListening = false.obs;
