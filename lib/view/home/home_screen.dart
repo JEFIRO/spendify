@@ -12,7 +12,6 @@ import 'package:spendify/controller/monthly/selected_month_controller.dart';
 import 'package:spendify/controller/permanentes.dart';
 import 'package:spendify/view/monthly/monthly_summary_header.dart';
 import 'package:spendify/view/monthly/monthly_tokens.dart';
-import 'package:spendify/view/monthly/monthly_transaction_list.dart';
 import 'package:spendify/controller/goals_controller/goals_controller.dart';
 import 'package:spendify/controller/savings_controller/savings_controller.dart';
 import 'package:spendify/controller/wallet_controller/wallet_controller.dart';
@@ -55,10 +54,6 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Âncora do primeiro sliver. O botão "voltar ao topo" rola até ela — a home
   /// não tem ScrollController, pelo motivo explicado em `_deslocamento`.
   final GlobalKey _topo = GlobalKey();
-
-  /// Uma chave por transação, para o toque num ponto do gráfico rolar até a
-  /// linha correspondente da lista.
-  final Map<String, GlobalKey> _chaves = {};
 
   /// O cabeçalho saiu de dentro da rolagem: ele encolhe por este valor, que
   /// as notificações de rolagem alimentam.
@@ -131,20 +126,6 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _anotarMetricas(ScrollMetricsNotification n) {
     if (n.depth == 0) _anotar(n.metrics);
     return false;
-  }
-
-  GlobalKey _chaveDe(String id) => _chaves.putIfAbsent(id, () => GlobalKey());
-
-  Future<void> _irAte(String id) async {
-    await WidgetsBinding.instance.endOfFrame;
-    final ctx = _chaves[id]?.currentContext;
-    if (ctx == null || !ctx.mounted) return;
-    await Scrollable.ensureVisible(
-      ctx,
-      alignment: 0.25,
-      duration: const Duration(milliseconds: 320),
-      curve: Curves.easeOutCubic,
-    );
   }
 
   @override
@@ -243,26 +224,6 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
 
-                      // De volta ao mês selecionado: os lançamentos
-                      ObxNaVez(() {
-                        if (mes.esperando) {
-                          return const SliverToBoxAdapter(
-                              child: ListaCarregando());
-                        }
-                        if (mes.transacoes.isEmpty) {
-                          return SliverToBoxAdapter(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 48),
-                              child: ListaVazia(mes: mes.mesSelecionado.value),
-                            ),
-                          );
-                        }
-                        return SliverList.list(
-                          children:
-                              gruposDeTransacoes(ctrl: mes, chaveDe: _chaveDe),
-                        );
-                      }),
-
                       // Folga para o FAB "+" e para o botão de voltar ao topo
                       // nunca cobrirem o último card.
                       SliverToBoxAdapter(
@@ -291,7 +252,6 @@ class _HomeScreenState extends State<HomeScreen> {
               deslocamento: _deslocamento,
               ctrl: mes,
               fundo: fundo,
-              onTocarPonto: _irAte,
               valoresVisiveis: ctrl.isAmountVisible,
             ),
           ),
@@ -358,14 +318,12 @@ class _CabecalhoFixo extends StatelessWidget {
   final ValueListenable<double> deslocamento;
   final SelectedMonthController ctrl;
   final Color fundo;
-  final ValueChanged<String>? onTocarPonto;
   final RxBool? valoresVisiveis;
 
   const _CabecalhoFixo({
     required this.deslocamento,
     required this.ctrl,
     required this.fundo,
-    this.onTocarPonto,
     this.valoresVisiveis,
   });
 
@@ -407,7 +365,6 @@ class _CabecalhoFixo extends StatelessWidget {
     final corpoDoMes = RepaintBoundary(
       child: MonthlySummaryBody(
         ctrl: ctrl,
-        onTocarPonto: onTocarPonto,
         valoresVisiveis: valoresVisiveis,
       ),
     );
