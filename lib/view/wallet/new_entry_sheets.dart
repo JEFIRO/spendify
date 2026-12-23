@@ -91,7 +91,6 @@ Future<void> escolherRepeticao(
   final escolha = await abrirSheet<Repeticao>(
     context,
     titulo: 'Repetição',
-    rolavel: false,
     construir: (ctx) => ListView(
       shrinkWrap: true,
       padding: EdgeInsets.zero,
@@ -108,7 +107,7 @@ Future<void> escolherRepeticao(
   );
   if (escolha != null) {
     f.repeticao.value = escolha;
-    if (escolha.repete && f.vezes.value < 2) f.vezes.value = 2;
+    if (escolha.temContagem && f.vezes.value < 2) f.vezes.value = 2;
   }
 }
 

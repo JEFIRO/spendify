@@ -88,7 +88,12 @@ Future<void> abrirFolha(
   required List<Widget> campos,
   required String rotuloBotao,
   required VoidCallback onConfirmar,
+
+  /// O que falta preencher, ou nulo quando está tudo certo. Com algo faltando
+  /// a folha fica aberta e mostra o recado.
+  String? Function()? validar,
 }) {
+  final falta = ValueNotifier<String?>(null);
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -125,12 +130,27 @@ Future<void> abrirFolha(
               const SizedBox(height: AppDimens.spaceLG),
               ...campos,
               const SizedBox(height: AppDimens.spaceXL),
+              ValueListenableBuilder<String?>(
+                valueListenable: falta,
+                builder: (_, texto, __) => texto == null
+                    ? const SizedBox.shrink()
+                    : Padding(
+                        padding:
+                            const EdgeInsets.only(bottom: AppDimens.spaceMD),
+                        child: Text(
+                          texto,
+                          style: AppTypography.bodyLarge(AppColor.expense),
+                        ),
+                      ),
+              ),
               // Sem style local: forma, altura, raio e rótulo vêm do
               // elevatedButtonTheme, que já é o botão primário do sistema.
               ElevatedButton(
                 onPressed: () {
                   // O segundo toque chega com a folha já saindo.
                   if (ModalRoute.isCurrentOf(ctx) == false) return;
+                  falta.value = validar?.call();
+                  if (falta.value != null) return;
                   onConfirmar();
                   Navigator.of(ctx).pop();
                 },

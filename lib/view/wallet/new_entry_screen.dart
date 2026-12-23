@@ -267,6 +267,12 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
       return;
     }
 
+    // O molde da conta fixa guarda uma categoria só.
+    if (f.repeticao.value.ehFixa && f.multicategoria.value) {
+      _avisar('Conta fixa tem uma categoria só. Desligue a divisão.');
+      return;
+    }
+
     final userId = supabaseC.auth.currentUser?.id;
     if (userId == null) {
       _avisar('Sua sessão expirou. Entre de novo para salvar.');
@@ -318,6 +324,23 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
               )
             ];
 
+      // A fixa é um molde: daqui sai só a ocorrência deste mês, ligada a ele, e
+      // as próximas nascem sozinhas, esperando confirmação.
+      final fixa = !rep.ehFixa
+          ? null
+          : RecurrenceModel(
+              id: const Uuid().v4(),
+              userId: userId,
+              description: descricao,
+              amount: valor,
+              type: widget.tipo.valorNoBanco,
+              category: f.categoria.value?.nome ?? 'Outros',
+              accountId: cartao == null ? f.contaId.value : null,
+              cardId: cartaoId,
+              dayOfMonth: f.diaDaFixa,
+              startDate: base,
+            );
+
       final linhas = <LinhaMudada>[];
       for (var i = 0; i < total; i++) {
         // Um grupo por ocorrência: a divisão de janeiro não é a de fevereiro.
@@ -343,6 +366,7 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
             date: data,
             accountId: f.contaId.value,
             cardId: cartaoId,
+            recurrenceId: fixa?.id,
             paymentMethod: cartao == null ? null : 'credit',
             confirmationStatus: confirmada ? 'confirmed' : 'pending',
             source: _ditado == null ? 'manual' : 'audio',
@@ -374,10 +398,16 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
         gravar: () => audited(
           nome,
           dados: {'faixa_valor': Redactor.faixaDeValor(valor)},
-          () => parcelada
-              ? _gravarParcelas(cartao, base, linhas)
-              : _repo.gravar(linhas),
+          () async {
+            // O molde primeiro: a ocorrência aponta para ele.
+            if (fixa != null) await FinanceRepository().createRecurrence(fixa);
+            return parcelada
+                ? _gravarParcelas(cartao, base, linhas)
+                : _repo.gravar(linhas);
+          },
         ),
+        // Desfazer tiraria a ocorrência e deixaria a conta fixa valendo.
+        comDesfazer: fixa == null,
       );
     } catch (e) {
       debugPrint('NewEntryScreen: falha ao salvar — $e');
@@ -900,7 +930,17 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
         duration: const Duration(milliseconds: 200),
         curve: Curves.easeOutCubic,
         alignment: Alignment.topCenter,
-        child: !rep.repete
+        child: rep.ehFixa
+            ? Padding(
+                padding: const EdgeInsets.fromLTRB(_colunaDoIcone, 0, 24, 16),
+                child: Text(
+                  'Todo mês, no dia ${f.diaDaFixa}. As próximas aparecem em '
+                  '"A confirmar". Para pausar, use o menu Contas fixas.',
+                  style: const TextStyle(
+                      color: _rotuloCinza, fontSize: 14, height: 1.4),
+                ),
+              )
+            : !rep.temContagem
             ? const SizedBox(width: double.infinity)
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -321,6 +321,11 @@ void _folhaDeRecorrencia(
     titulo: 'Nova conta fixa',
     cores: cores,
     rotuloBotao: 'Cadastrar',
+    validar: () {
+      if (descricao.text.trim().isEmpty) return 'Escreva o que é.';
+      if (parseValorBr(valor.text) <= 0) return 'Informe o valor.';
+      return null;
+    },
     campos: [
       Obx(() => SegmentedButton<String>(
             segments: const [

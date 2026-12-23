@@ -48,6 +48,7 @@ extension TransactionTypeX on TransactionType {
 /// De quanto em quanto tempo o lançamento se repete.
 enum Repeticao {
   naoRecorrente,
+  fixa,
   diaria,
   semanal,
   quinzenal,
@@ -61,6 +62,8 @@ extension RepeticaoX on Repeticao {
     switch (this) {
       case Repeticao.naoRecorrente:
         return 'Não recorrente';
+      case Repeticao.fixa:
+        return 'Fixa (todo mês)';
       case Repeticao.diaria:
         return 'Diária';
       case Repeticao.semanal:
@@ -77,6 +80,12 @@ extension RepeticaoX on Repeticao {
   }
 
   bool get repete => this != Repeticao.naoRecorrente;
+
+  /// Sem fim marcado: vira conta fixa, e cada mês nasce quando chega a hora.
+  bool get ehFixa => this == Repeticao.fixa;
+
+  /// Tem número de vezes a escolher. A fixa não tem: vale até ser pausada.
+  bool get temContagem => repete && !ehFixa;
 
   /// Em parcelada o valor digitado é o TOTAL, dividido entre as parcelas. Nas
   /// outras, é o valor de cada ocorrência.
@@ -95,6 +104,7 @@ extension RepeticaoX on Repeticao {
         return base.add(Duration(days: 7 * indice));
       case Repeticao.quinzenal:
         return base.add(Duration(days: 14 * indice));
+      case Repeticao.fixa:
       case Repeticao.mensal:
       case Repeticao.parcelada:
         return _somaMeses(base, indice);
@@ -188,7 +198,10 @@ class EntryFormController extends GetxController {
       ? valor / vezes.value
       : valor;
 
-  int get ocorrencias => repeticao.value.repete ? vezes.value : 1;
+  int get ocorrencias => repeticao.value.temContagem ? vezes.value : 1;
+
+  /// O dia da conta fixa. Vai até 28 porque nem todo mês tem 29, 30 ou 31.
+  int get diaDaFixa => dataDoMes.day.clamp(1, 28);
 
   /// A data que manda: é ela que decide em que mês o lançamento aparece.
   ///

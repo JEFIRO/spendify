@@ -81,6 +81,11 @@ class RecurrenceRunner {
       // encher "A confirmar" com o mês inteiro no dia 1º faria o cliente
       // confirmar coisa que ainda não aconteceu.
       if (hoje.day < r.dayOfMonth) return false;
+      // A que começa num mês à frente ainda não vale neste.
+      if (DateTime(r.startDate.year, r.startDate.month)
+          .isAfter(DateTime(hoje.year, hoje.month))) {
+        return false;
+      }
       return true;
     }).toList();
   }
