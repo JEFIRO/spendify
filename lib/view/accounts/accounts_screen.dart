@@ -112,6 +112,7 @@ class _ContasScreenState extends State<ContasScreen> {
               cursorColor: ContasTokens.azul,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
+                filled: false,
                 border: InputBorder.none,
                 hintText: 'Buscar conta',
                 hintStyle: ContasTokens.rotuloTexto(ContasTokens.apagado),

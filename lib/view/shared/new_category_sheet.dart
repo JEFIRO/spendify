@@ -287,6 +287,7 @@ class _SheetState extends State<_Sheet> {
                       hintText: widget.ehSubcategoria ? 'Subcategoria' : 'Nome',
                       hintStyle: const TextStyle(color: _cinzaTexto),
                       errorText: _erro,
+                      filled: false,
                       isDense: true,
                       border: const UnderlineInputBorder(
                           borderSide: BorderSide(color: _linha)),

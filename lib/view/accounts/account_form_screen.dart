@@ -278,6 +278,8 @@ class _ContaFormScreenState extends State<ContaFormScreen> {
               textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(
                 isDense: true,
+                // O tema claro pinta o campo de branco, e a letra aqui é branca.
+                filled: false,
                 border: InputBorder.none,
                 hintText: 'Nome',
                 hintStyle: ContasTokens.campoGrande(ContasTokens.apagado),
@@ -483,6 +485,7 @@ class _ContaFormScreenState extends State<ContaFormScreen> {
               cursorColor: ContasTokens.azul,
               decoration: InputDecoration(
                 isDense: true,
+                filled: false,
                 border: InputBorder.none,
                 hintText: 'Número da conta',
                 hintStyle: ContasTokens.rotuloTexto(ContasTokens.apagado),
@@ -529,6 +532,7 @@ class _ContaFormScreenState extends State<ContaFormScreen> {
               textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(
                 isDense: true,
+                filled: false,
                 border: InputBorder.none,
                 hintText: 'Dados adicionais',
                 hintStyle: ContasTokens.rotuloTexto(ContasTokens.apagado),

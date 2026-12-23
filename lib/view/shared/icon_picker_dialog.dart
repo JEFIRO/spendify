@@ -117,6 +117,7 @@ class _DialogoDeIconesState extends State<_DialogoDeIcones> {
                   icon: Icon(Icons.search, color: _cinzaTexto),
                   hintText: 'Pesquisar ícones',
                   hintStyle: TextStyle(color: _cinzaTexto),
+                  filled: false,
                   border: InputBorder.none,
                 ),
               ),

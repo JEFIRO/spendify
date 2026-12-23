@@ -76,6 +76,7 @@ class _ImagePickerScreenState extends State<ImagePickerScreen> {
                 cursorColor: cs?.primary ?? ContasTokens.azul,
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
+                  filled: false,
                   border: InputBorder.none,
                   hintText: 'Buscar instituição',
                   hintStyle: ContasTokens.rotuloTexto(
