@@ -5,6 +5,8 @@
 // Por isso Início, Contas, Cartões e a lista mudam no mesmo quadro, e uma falha
 // de rede devolve todos ao mesmo lugar.
 
+import 'dart:async';
+
 import 'package:get/get.dart';
 import 'package:spendify/model/wallet/mudanca.dart';
 
@@ -12,6 +14,13 @@ class Mudancas {
   Mudancas();
 
   static final instancia = Mudancas();
+
+  /// Verdadeiro dentro da gravação de uma ação que já está na tela. O cache usa
+  /// isto para não reler com pressa o que o cliente já está vendo certo.
+  static bool get aTelaJaMostra => Zone.current[Mudancas] == true;
+
+  static Future<T> gravando<T>(Future<T> Function() gravar) =>
+      runZoned(gravar, zoneValues: const {Mudancas: true});
 
   /// Cresce quando algo muda no que já está na tela: refazer a conta.
   final versao = 0.obs;
@@ -97,7 +106,27 @@ class Mudancas {
 }
 
 /// Faz a leitura e diz de quando ela é, no relógio das mudanças.
+///
+/// Vinda do cache, ela é de antes do pedido: sem saber disso, o que o cliente fez
+/// nesse meio-tempo sumiria da tela.
 Future<(T, int)> datado<T>(Future<T> Function() ler) async {
-  final em = Mudancas.instancia.agora();
-  return (await ler(), em);
+  final idade = IdadeDaLeitura(Mudancas.instancia.agora());
+  final dados = await runZoned(() async => await ler(),
+      zoneValues: {IdadeDaLeitura: idade});
+  return (dados, idade.em);
+}
+
+/// A idade da leitura que está correndo. Várias consultas numa leitura só valem
+/// pela mais velha.
+class IdadeDaLeitura {
+  IdadeDaLeitura(this.em);
+
+  int em;
+
+  static IdadeDaLeitura? get aqui =>
+      Zone.current[IdadeDaLeitura] as IdadeDaLeitura?;
+
+  void vale(int lidaEm) {
+    if (lidaEm < em) em = lidaEm;
+  }
 }

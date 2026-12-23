@@ -13,10 +13,18 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:developer' as developer;
+import 'dart:io' show HttpClient;
 
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart';
+
+/// O cliente HTTP do app. O padrão fecha a conexão com 15 s sem uso, e abrir
+/// outra custa de meio a um segundo no 4G: quem para para ler o mês pagava isso
+/// no toque seguinte.
+http.Client clienteDeRede() =>
+    IOClient(HttpClient()..idleTimeout = const Duration(minutes: 1));
 
 class ChamadaDeRede {
   final String metodo;
@@ -37,8 +45,11 @@ class ChamadaDeRede {
   /// O que a auditoria pendurou aqui: a ação que pediu esta chamada.
   final Object? marca;
 
-  ChamadaDeRede._(
-      this.metodo, this.alvo, this.filtros, this.tela, this.marca)
+  /// Lida antes de alguém pedir: nenhuma tela está esperando por ela.
+  final bool adiantada;
+
+  ChamadaDeRede._(this.metodo, this.alvo, this.filtros, this.tela, this.marca,
+      {required this.adiantada})
       : inicio = developer.Timeline.now;
 
   bool get emVoo => fim == null;
@@ -50,7 +61,8 @@ class ChamadaDeRede {
 }
 
 class RegistroDeRede extends http.BaseClient {
-  RegistroDeRede([http.Client? cliente]) : _cliente = cliente ?? http.Client() {
+  RegistroDeRede([http.Client? cliente])
+      : _cliente = cliente ?? clienteDeRede() {
     atual = this;
   }
 
@@ -69,14 +81,20 @@ class RegistroDeRede extends http.BaseClient {
 
   int get emVoo => chamadas.where((c) => c.emVoo).length;
 
+  /// O que [corpo] pedir à rede não é da tela aberta nem da ação em curso.
+  static T adiantando<T>(T Function() corpo) =>
+      runZoned(corpo, zoneValues: const {#leituraAdiantada: true});
+
   @override
   Future<http.StreamedResponse> send(http.BaseRequest pedido) async {
+    final adiantada = Zone.current[#leituraAdiantada] == true;
     final c = ChamadaDeRede._(
       pedido.method,
       _alvo(pedido.url),
       kReleaseMode ? '' : _filtros(pedido.url),
       Get.currentRoute,
-      marcaDaChamada?.call(),
+      adiantada ? null : marcaDaChamada?.call(),
+      adiantada: adiantada,
     );
     if (!kReleaseMode) {
       chamadas.addLast(c);

@@ -6,6 +6,7 @@
 
 import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:spendify/data/repositories/finance_repository.dart';
+import 'package:spendify/data/repositories/livro_do_mes.dart';
 import 'package:spendify/data/repositories/transaction_repository.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/model/finance/card_invoice.dart';
@@ -35,25 +36,23 @@ class CardsRepository {
 
   /// Compras, estornos e pagamentos de todos os cartões, desde o começo: o
   /// saldo anterior de uma fatura depende de todas as que vieram antes.
-  Future<List<TransactionModel>> movimentos() async {
-    const pagina = 1000;
-    final todas = <TransactionModel>[];
-    // O PostgREST corta em 1000 linhas por resposta, sem avisar. Sem paginar,
-    // um cliente antigo veria faturas menores do que são.
-    while (true) {
-      final linhas = await supabaseC
-          .from('transactions')
-          .select()
-          .eq('user_id', _uid)
-          .or('card_id.not.is.null,card_invoice_id.not.is.null')
-          .order('date', ascending: true)
-          .order('id', ascending: true)
-          .range(todas.length, todas.length + pagina - 1);
-      todas.addAll(
-          linhas.map<TransactionModel>((r) => TransactionModel.fromJson(r)));
-      if (linhas.length < pagina) return todas;
-    }
-  }
+  ///
+  /// Só o que a conta da fatura e o extrato usam. Quem abre um lançamento relê a
+  /// linha inteira.
+  Future<List<TransactionModel>> movimentos() async => [
+        for (final l in await paginado((de, ate) => supabaseC
+            .from('transactions')
+            .select('id, user_id, amount, description, type, category, date, '
+                'created_at, account_id, card_id, card_invoice_id, '
+                'installment_purchase_id, installment_number, '
+                'installments_total, confirmation_status, flow')
+            .eq('user_id', _uid)
+            .or('card_id.not.is.null,card_invoice_id.not.is.null')
+            .order('date', ascending: true)
+            .order('id', ascending: true)
+            .range(de, ate)))
+          TransactionModel.fromJson(l),
+      ];
 
   // ─────────────────────────────────────────────────────────── cartão
 
@@ -100,27 +99,24 @@ class CardsRepository {
         .eq('id', id);
   });
 
-  Future<void> arquivar(String id) => audited('arquivar_cartao', () => supabaseC
+  Future<void> arquivar(String id) =>
+      audited('arquivar_cartao', () => supabaseC
       .from('cards')
       .update({'archived': true, 'is_default': false}).eq('id', id));
 
   Future<void> desarquivar(String id) =>
-      audited('desarquivar_cartao', () =>
-          supabaseC.from('cards').update({'archived': false}).eq('id', id));
+      audited('desarquivar_cartao', () => supabaseC.from('cards').update({'archived': false}).eq('id', id));
 
   /// As compras ficam no histórico, sem o cartão (ver `delete_card`, 0035).
   Future<void> excluir(String id) =>
-      audited('excluir_cartao', () =>
-          supabaseC.rpc('delete_card', params: {'p_card_id': id}));
+      audited('excluir_cartao', () => supabaseC.rpc('delete_card', params: {'p_card_id': id}));
 
   Future<void> reordenar(List<CardModel> naNovaOrdem) =>
-      audited('reordenar_cartoes', () async {
-    for (var i = 0; i < naNovaOrdem.length; i++) {
-      final c = naNovaOrdem[i];
-      if (c.id == null || c.sortOrder == i) continue;
-      await supabaseC.from('cards').update({'sort_order': i}).eq('id', c.id!);
-    }
-  });
+      audited('reordenar_cartoes', () => Future.wait([
+        for (var i = 0; i < naNovaOrdem.length; i++)
+          if (naNovaOrdem[i] case final c when c.id != null && c.sortOrder != i)
+            supabaseC.from('cards').update({'sort_order': i}).eq('id', c.id!),
+      ]));
 
   Future<void> _desligarPadraoAtual({String? exceto}) async {
     var q = supabaseC
@@ -135,8 +131,7 @@ class CardsRepository {
   // ─────────────────────────────────────────────────────────── fatura
 
   /// O mínimo que veio impresso na fatura. Null apaga.
-  Future<void> informarMinimo(FaturaDoCartao f, double? valor) =>
-      audited('informar_minimo', () async {
+  Future<void> informarMinimo(FaturaDoCartao f, double? valor) => audited('informar_minimo', () async {
     final id = await _garantirFatura(f);
     await supabaseC
         .from('card_invoices')
@@ -158,8 +153,7 @@ class CardsRepository {
       ));
 
   Future<void> desfazerPagamento(String pagamentoId) =>
-      audited('desfazer_pagamento_da_fatura', () =>
-          _tx.undoInvoicePayment(pagamentoId));
+      audited('desfazer_pagamento_da_fatura', () => _tx.undoInvoicePayment(pagamentoId));
 
   /// A fatura na tela pode ainda não ter linha no banco (só saldo que rolou, ou
   /// compra antiga sem fatura). Pagar exige que ela e as compras dela estejam

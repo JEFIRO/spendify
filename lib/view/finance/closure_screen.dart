@@ -8,6 +8,7 @@ import 'package:spendify/controller/finance/closure_controller.dart';
 import 'package:spendify/model/month_closure_model.dart';
 import 'package:spendify/view/finance/finance_widgets.dart';
 import 'package:spendify/view/finance/pending_screen.dart';
+import 'package:spendify/view/shared/esqueleto.dart';
 
 class ClosureScreen extends StatelessWidget {
   const ClosureScreen({super.key});
@@ -27,10 +28,6 @@ class ClosureScreen extends StatelessWidget {
                 color: cores.texto, fontSize: 17, fontWeight: FontWeight.w600)),
       ),
       body: Obx(() {
-        if (ctrl.carregando.value && ctrl.fechamento.value == null) {
-          return const Center(child: CircularProgressIndicator());
-        }
-
         final mes = ctrl.mes.value;
         final outros = ctrl.historico
             .where((f) =>
@@ -38,18 +35,22 @@ class ClosureScreen extends StatelessWidget {
             .toList();
 
         return RefreshIndicator(
-          onRefresh: ctrl.carregar,
+          onRefresh: ctrl.atualizar,
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
             children: [
               _Navegador(ctrl: ctrl, cores: cores),
               const SizedBox(height: 18),
-              _Estado(ctrl: ctrl, cores: cores),
-              const SizedBox(height: 16),
-              if (ctrl.editavel) ...[
-                _Pendentes(ctrl: ctrl, cores: cores),
+              if (ctrl.esperando)
+                const Esqueleto(bloco: 120, linhas: 2, altura: 56)
+              else ...[
+                _Estado(ctrl: ctrl, cores: cores),
                 const SizedBox(height: 16),
-                _BotaoEncerrar(ctrl: ctrl, cores: cores),
+                if (ctrl.editavel) ...[
+                  _Pendentes(ctrl: ctrl, cores: cores),
+                  const SizedBox(height: 16),
+                  _BotaoEncerrar(ctrl: ctrl, cores: cores),
+                ],
               ],
               // "Meses anteriores" sem o mês que a tela já mostra inteiro
               // logo acima. Sem este filtro, dezembro aparecia duas vezes na

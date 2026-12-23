@@ -6,14 +6,15 @@
 // A regra é a mesma nos dois lugares, então ela sai do controlador e passa
 // a ser chamada pelos dois.
 
+import 'dart:async';
+
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:spendify/auditoria/audit_logger.dart';
-import 'package:spendify/controller/finance/accounts_month_controller.dart';
-import 'package:spendify/controller/finance/cards_controller.dart';
-import 'package:spendify/controller/monthly/selected_month_controller.dart';
+import 'package:spendify/controller/permanentes.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/routes/app_pages.dart';
+import 'package:spendify/services/cache_de_leitura.dart';
 import 'package:spendify/services/fila_de_operacoes.dart';
 import 'package:spendify/services/mudancas.dart';
 import 'package:spendify/view/shared/acao_imediata.dart';
@@ -47,15 +48,10 @@ Future<void> sairDaConta() async {
     }
     esquecerFalhas();
     Mudancas.instancia.limpar();
-    if (Get.isRegistered<SelectedMonthController>()) {
-      Get.find<SelectedMonthController>().limpar();
+    for (final c in permanentes) {
+      c.limpar();
     }
-    if (Get.isRegistered<AccountsMonthController>()) {
-      Get.find<AccountsMonthController>().limpar();
-    }
-    if (Get.isRegistered<CardsController>()) {
-      Get.find<CardsController>().limpar();
-    }
+    unawaited(CacheDeLeitura.atual?.limpar());
     Get.offAllNamed(Routes.LOGIN);
   }
 }

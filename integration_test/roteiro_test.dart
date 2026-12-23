@@ -22,6 +22,7 @@ import 'package:spendify/controller/home_controller/home_controller.dart';
 import 'package:spendify/controller/wallet_controller/wallet_controller.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/routes/app_pages.dart';
+import 'package:spendify/services/cache_de_leitura.dart';
 import 'package:spendify/services/connectivity_service.dart';
 import 'package:spendify/services/notification_service.dart';
 import 'package:spendify/services/registro_de_rede.dart';
@@ -81,7 +82,9 @@ Future<void> _rodar(
   }
 }
 
-/// O mesmo que `main()` faz, com o endereço do gateway no lugar do projeto.
+/// O mesmo que `main()` faz, com o endereço do gateway no lugar do projeto e
+/// sem a auditoria do piloto, que a linha de base não tinha: os lotes que ela
+/// envia entrariam na conta das telas.
 Future<void> _subir(Json plano) async {
   GoogleFonts.config.allowRuntimeFetching = true;
   await initializeDateFormatting('pt_BR', null);
@@ -100,8 +103,9 @@ Future<void> _subir(Json plano) async {
   await Supabase.initialize(
     url: _gateway,
     anonKey: 'local',
-    httpClient: RegistroDeRede(),
+    httpClient: CacheDeLeitura(RegistroDeRede()),
   );
+  if (!manter) await esvaziarCache();
   final login = plano['login'] as String?;
   if (login == null) {
     await supabaseC.auth.signOut(scope: SignOutScope.local);

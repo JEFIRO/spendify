@@ -5,6 +5,7 @@
 // esta interface, então trocar a fonte não mexe em nenhuma tela.
 
 import 'package:spendify/model/monthly/monthly_transaction.dart';
+import 'package:spendify/model/wallet/mudanca.dart';
 
 /// Um mês carregado: com que saldo ele começou e o que aconteceu nele.
 class MesCarregado {
@@ -36,6 +37,12 @@ abstract class MonthlySource {
 /// A fonte que guarda o mês lido e sabe refazê-lo sem ir à rede, com o que o
 /// cliente acabou de mudar por cima.
 abstract interface class MesRecalculavel {
-  /// Nulo quando [mes] não é o último que ela leu.
+  /// Nulo quando ela ainda não leu [mes].
   MesCarregado? recalcular(DateTime mes);
+
+  /// A linha inteira de um lançamento dos meses já lidos, como está agora.
+  Linha? linhaDe(String id);
+
+  /// Ao sair da conta.
+  void esquecer();
 }

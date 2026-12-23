@@ -479,29 +479,36 @@ class EsqueletoDoCard extends StatelessWidget {
   /// Um bloco largo no topo, para o arco e a rosca.
   final double alturaDoBloco;
 
+  /// Para as telas que são escuras nos dois temas.
+  final bool escuro;
+
   const EsqueletoDoCard({
     super.key,
     this.linhas = 3,
     this.alturaDaLinha = 48,
     this.alturaDoBloco = 0,
+    this.escuro = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final base = escuro ? AppColor.darkElevated : cs.surfaceContainerHigh;
+    final brilho = escuro ? AppColor.darkBorder : cs.surfaceContainerHighest;
 
     Widget barra(double altura, double raio) => Container(
           height: altura,
           width: double.infinity,
           decoration: BoxDecoration(
-            color: cs.surfaceContainerHighest,
+            color: brilho,
             borderRadius: BorderRadius.circular(raio),
           ),
         );
 
     return Shimmer.fromColors(
-      baseColor: cs.surfaceContainerHigh,
-      highlightColor: cs.surfaceContainerHighest,
+      enabled: !MediaQuery.disableAnimationsOf(context),
+      baseColor: base,
+      highlightColor: brilho,
       period: const Duration(milliseconds: 1400),
       child: Column(
         children: [

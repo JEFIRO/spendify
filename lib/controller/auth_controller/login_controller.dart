@@ -141,6 +141,13 @@ class LoginController extends GetxController {
     final userId = user.id;
     await pedirTermoSePreciso();
 
+    // As duas perguntas saem juntas: nenhuma depende da resposta da outra.
+    final (quem, profile) = await (
+      _linhaDe('users', 'role', 'id', userId),
+      _linhaDe('user_profiles', 'onboarding_complete, diagnosis_complete',
+          'user_id', userId),
+    ).wait;
+
     // Profissional vai direto ao painel dele.
     //
     // Esta checagem é irmã da do splash, e as duas precisam existir: o splash
@@ -148,59 +155,60 @@ class LoginController extends GetxController {
     // Sem ela, o profissional caía no onboarding logo após o login e só
     // chegava ao painel se fechasse e abrisse o app — pedindo, no caminho, a
     // renda de alguém que não lança dinheiro nenhum.
-    try {
-      final quem = await supabaseC
-          .from('users')
-          .select('role')
-          .eq('id', userId)
-          .maybeSingle();
-      if (quem != null && quem['role'] == 'professional') {
-        Get.offAll(() => const ProfessionalHome());
-        return;
-      }
-    } catch (e) {
-      debugPrint('LoginController: leitura de role falhou — $e');
+    if (quem != null && quem['role'] == 'professional') {
+      Get.offAll(() => const ProfessionalHome());
+      return;
     }
 
     // Ensure user row exists in public.users (stores name, email, balance).
     // ignoreDuplicates keeps existing balance untouched for returning users.
-    try {
-      await supabaseC.from('users').upsert(
-        {
-          'id': userId,
-          'email': user.email ?? '',
-          'name': user.userMetadata?['full_name'] ??
-              user.userMetadata?['name'] ??
-              '',
-          'url': user.userMetadata?['avatar_url'] ?? '',
-        },
-        onConflict: 'id',
-        ignoreDuplicates: true,
-      );
-    } catch (e) {
-      debugPrint('LoginController: users upsert failed — $e');
+    if (quem == null) {
+      try {
+        await supabaseC.from('users').upsert(
+          {
+            'id': userId,
+            'email': user.email ?? '',
+            'name': user.userMetadata?['full_name'] ??
+                user.userMetadata?['name'] ??
+                '',
+            'url': user.userMetadata?['avatar_url'] ?? '',
+          },
+          onConflict: 'id',
+          ignoreDuplicates: true,
+        );
+      } catch (e) {
+        debugPrint('LoginController: users upsert failed — $e');
+      }
     }
 
-    try {
-      final profile = await supabaseC
-          .from('user_profiles')
-          .select('onboarding_complete, diagnosis_complete')
-          .eq('user_id', userId)
-          .maybeSingle();
-      // Três destinos: quem não fez o onboarding vai para ele; quem fez mas
-      // não concluiu o diagnóstico vai para o diagnóstico; o resto vai para casa.
-      final fezOnboarding = profile != null && profile['onboarding_complete'] == true;
-      final fezDiagnostico = profile != null && profile['diagnosis_complete'] == true;
+    // Três destinos: quem não fez o onboarding vai para ele; quem fez mas
+    // não concluiu o diagnóstico vai para o diagnóstico; o resto vai para casa.
+    final fezOnboarding =
+        profile != null && profile['onboarding_complete'] == true;
+    final fezDiagnostico =
+        profile != null && profile['diagnosis_complete'] == true;
 
-      if (!fezOnboarding) {
-        Get.offAllNamed(Routes.ONBOARDING);
-      } else if (!fezDiagnostico) {
-        Get.offAllNamed(Routes.DIAGNOSIS);
-      } else {
-        Get.offAll(const BottomNav());
-      }
-    } catch (_) {
+    if (!fezOnboarding) {
       Get.offAllNamed(Routes.ONBOARDING);
+    } else if (!fezDiagnostico) {
+      Get.offAllNamed(Routes.DIAGNOSIS);
+    } else {
+      Get.offAll(const BottomNav());
+    }
+  }
+
+  /// A linha do cliente em [tabela]; nula se ela não existe ou não deu para ler.
+  Future<Map<String, dynamic>?> _linhaDe(
+      String tabela, String colunas, String chave, String userId) async {
+    try {
+      return await supabaseC
+          .from(tabela)
+          .select(colunas)
+          .eq(chave, userId)
+          .maybeSingle();
+    } catch (e) {
+      debugPrint('LoginController: leitura de $tabela falhou — $e');
+      return null;
     }
   }
 

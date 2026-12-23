@@ -42,7 +42,7 @@ class CardDeContas extends StatelessWidget {
       // Lidos dentro do Obx: é o que faz o card recalcular quando o mês muda e
       // quando a carga das contas termina.
       final geracao = ctrl.geracao.value;
-      final carregando = ctrl.carregando.value;
+      final esperando = ctrl.esperando;
 
       final doResumo = ctrl.contas.where((c) => c.exibirNoResumo).toList()
         ..sort((a, b) => a.ordem.compareTo(b.ordem));
@@ -69,7 +69,7 @@ class CardDeContas extends StatelessWidget {
         ],
         filho: Builder(
           builder: (_) {
-            if (carregando && ctrl.contas.isEmpty) {
+            if (esperando) {
               return const EsqueletoDoCard(linhas: 3, alturaDaLinha: 56);
             }
             if (doResumo.isEmpty) {

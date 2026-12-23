@@ -9,6 +9,7 @@ import 'package:spendify/model/transaction_model.dart';
 import 'package:spendify/services/mudancas.dart';
 import 'package:spendify/view/finance/finance_widgets.dart';
 import 'package:spendify/view/accounts/account_label.dart';
+import 'package:spendify/view/shared/esqueleto.dart';
 import 'package:spendify/view/shared/lista_animada.dart';
 
 /// Devolve sempre a mesma instância. O contador do Perfil observa este
@@ -76,8 +77,8 @@ class _PendingScreenState extends State<PendingScreen> {
         );
       }),
       body: Obx(() {
-        if (ctrl.carregando.value && ctrl.pendentes.isEmpty) {
-          return const Center(child: CircularProgressIndicator());
+        if (ctrl.esperando) {
+          return const Esqueleto.tela(bloco: 64, altura: 84);
         }
         if (ctrl.pendentes.isEmpty) {
           return FinVazioPuxavel(
@@ -85,11 +86,11 @@ class _PendingScreenState extends State<PendingScreen> {
             texto: 'Nada esperando confirmação.\n'
                 'O que o app adivinhar aparece aqui antes de valer.',
             cores: cores,
-            aoPuxar: ctrl.carregar,
+            aoPuxar: ctrl.atualizar,
           );
         }
         return RefreshIndicator(
-          onRefresh: ctrl.carregar,
+          onRefresh: ctrl.atualizar,
           // O aviso é o primeiro item (nulo): rola junto com os outros.
           child: ListaAnimada<TransactionModel?>(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),

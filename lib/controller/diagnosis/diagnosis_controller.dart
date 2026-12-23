@@ -17,6 +17,7 @@ import 'package:spendify/model/finance_models.dart';
 import 'package:spendify/routes/app_pages.dart';
 import 'package:spendify/widgets/bottom_navigation.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
+import 'package:uuid/uuid.dart';
 
 class ContaRascunho {
   String nome;
@@ -93,6 +94,11 @@ class DiagnosisController extends GetxController {
   final Rxn<DateTime> objetivoData = Rxn<DateTime>();
 
   final RxBool isSaving = false.obs;
+
+  /// O id de cada rascunho, o mesmo em toda tentativa: se uma falhar no meio,
+  /// salvar de novo não cadastra outra vez o que já entrou.
+  final _ids = Expando<String>();
+  String _idDe(Object rascunho) => _ids[rascunho] ??= const Uuid().v4();
 
   @override
   void onClose() {
@@ -193,72 +199,67 @@ class DiagnosisController extends GetxController {
         return;
       }
 
-      await supabaseC.from('user_profiles').upsert({
-        'user_id': userId,
-        'income_kind': tipoRenda.value,
-        'income_fixed': rendaFixa,
-        'income_variable': rendaVariavel,
-        'diagnosis_complete': true,
-        'diagnosis_completed_at': DateTime.now().toIso8601String(),
-      });
-
-      // As contas vão primeiro: o cartão pode apontar para uma delas como
-      // conta de pagamento, então precisa do id já gravado.
-      final idsDasContas = <String, String>{};
-      for (final c in contas) {
-        final salva = await _repo.createAccount(AccountModel(
-          userId: userId,
-          name: c.nome,
-          kind: c.tipo,
-          initialBalance: c.saldo,
-        ));
-        if (salva.id != null) idsDasContas[c.nome] = salva.id!;
-      }
-
-      for (final c in cartoes) {
-        await _repo.createCard(CardModel(
-          userId: userId,
-          name: c.nome,
-          creditLimit: c.limite,
-          closingDay: c.fechamento,
-          dueDay: c.vencimento,
-        ));
-      }
-
-      for (final d in dividas) {
-        await _repo.createDebt(DebtModel(
-          userId: userId,
-          name: d.nome,
-          creditor: d.credor,
-          originalAmount: d.restante,
-          remainingAmount: d.restante,
-          installmentAmount: d.parcela,
-          installmentsTotal: d.parcelas,
-        ));
-      }
-
-      for (final r in recorrencias) {
-        await _repo.createRecurrence(RecurrenceModel(
-          userId: userId,
-          description: r.descricao,
-          amount: r.valor,
-          type: r.tipo,
-          category: r.categoria,
-          dayOfMonth: r.dia,
-          startDate: DateTime.now(),
-        ));
-      }
-
       final nomeObjetivo = objetivoNomeController.text.trim();
       final valorObjetivo = parseValor(objetivoValorController.text);
-      if (nomeObjetivo.isNotEmpty && valorObjetivo > 0) {
-        await supabaseC.from('savings_goals').insert({
+
+      // Nada aqui depende do que outro gravou: sai tudo de uma vez.
+      await Future.wait([
+        supabaseC.from('user_profiles').upsert({
           'user_id': userId,
-          'name': nomeObjetivo,
-          'target_amount': valorObjetivo,
-          'target_date': objetivoData.value?.toIso8601String(),
-        });
-      }
+          'income_kind': tipoRenda.value,
+          'income_fixed': rendaFixa,
+          'income_variable': rendaVariavel,
+          'diagnosis_complete': true,
+          'diagnosis_completed_at': DateTime.now().toIso8601String(),
+        }),
+        for (final c in contas)
+          _repo.createAccount(AccountModel(
+            id: _idDe(c),
+            userId: userId,
+            name: c.nome,
+            kind: c.tipo,
+            initialBalance: c.saldo,
+          )),
+        for (final c in cartoes)
+          _repo.createCard(CardModel(
+            id: _idDe(c),
+            userId: userId,
+            name: c.nome,
+            creditLimit: c.limite,
+            closingDay: c.fechamento,
+            dueDay: c.vencimento,
+          )),
+        for (final d in dividas)
+          _repo.createDebt(DebtModel(
+            id: _idDe(d),
+            userId: userId,
+            name: d.nome,
+            creditor: d.credor,
+            originalAmount: d.restante,
+            remainingAmount: d.restante,
+            installmentAmount: d.parcela,
+            installmentsTotal: d.parcelas,
+          )),
+        for (final r in recorrencias)
+          _repo.createRecurrence(RecurrenceModel(
+            id: _idDe(r),
+            userId: userId,
+            description: r.descricao,
+            amount: r.valor,
+            type: r.tipo,
+            category: r.categoria,
+            dayOfMonth: r.dia,
+            startDate: DateTime.now(),
+          )),
+        if (nomeObjetivo.isNotEmpty && valorObjetivo > 0)
+          supabaseC.from('savings_goals').upsert({
+            'id': _idDe(objetivoData),
+            'user_id': userId,
+            'name': nomeObjetivo,
+            'target_amount': valorObjetivo,
+            'target_date': objetivoData.value?.toIso8601String(),
+          }, ignoreDuplicates: true),
+      ]);
 
       Get.offAll(() => const BottomNav());
     } catch (e) {

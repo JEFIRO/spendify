@@ -73,7 +73,7 @@ class CardDeEconomiaMensal extends StatelessWidget {
             aoEscolher: () => prefs.ocultar(CardDoResumo.economia),
           ),
         ],
-        filho: mes.carregando.value && mes.transacoes.isEmpty
+        filho: mes.esperando
             ? const EsqueletoDoCard(linhas: 2, alturaDoBloco: 148)
             : LayoutBuilder(
                 builder: (context, limites) {

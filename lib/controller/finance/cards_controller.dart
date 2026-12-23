@@ -7,7 +7,7 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
-import 'package:spendify/controller/finance/accounts_month_controller.dart';
+import 'package:spendify/controller/le_do_banco.dart';
 import 'package:spendify/controller/monthly/selected_month_controller.dart';
 import 'package:spendify/data/repositories/cards_repository.dart';
 import 'package:spendify/main.dart';
@@ -20,7 +20,7 @@ import 'package:spendify/services/mudancas.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
 import 'package:uuid/uuid.dart';
 
-class CardsController extends GetxController {
+class CardsController extends GetxController with LeDoBanco {
   CardsController({
     CardsRepository? repo,
     String? Function()? sessao,
@@ -50,14 +50,14 @@ class CardsController extends GetxController {
 
   final RxList<CardModel> _todos = <CardModel>[].obs;
   final RxList<AccountModel> contas = <AccountModel>[].obs;
-  List<CardInvoiceModel> _faturas = const [];
+  final RxList<CardInvoiceModel> _faturas = <CardInvoiceModel>[].obs;
   List<TransactionModel> _movimentos = const [];
 
   /// O que veio do banco, antes das mudanças da tela, e de quando é.
-  List<TransactionModel> _movimentosLidos = const [];
-  List<AccountModel> _contasLidas = const [];
-  var _lidoEm = 0;
+  var _movimentosLidos = (const <TransactionModel>[], 0);
+  var _contasLidas = (const <AccountModel>[], 0);
 
+  @override
   final RxBool carregando = true.obs;
   final RxBool salvando = false.obs;
 
@@ -77,11 +77,11 @@ class CardsController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    // Trocar o mês passa por uma carga do SelectedMonthController; o que se
-    // lança em qualquer tela chega pelas mudanças.
-    ever<int>(mes.cargas, (_) => carregar());
+    // O que se lança em qualquer tela chega pelas mudanças.
     ever<int>(Mudancas.instancia.versao, (_) => _refazer());
-    // As faturas de todos os meses já estão aqui: a troca não espera a carga.
+    // O mínimo informado e o cartão mudam no toque: a cadeia guardada, não.
+    everAll([_faturas, _todos], (_) => _cadeias.clear());
+    // As faturas de todos os meses já estão aqui: a troca não lê nada.
     ever<DateTime>(mes.mesSelecionado, (_) {
       if (!nadaCarregado) geracao.value++;
     });
@@ -90,51 +90,53 @@ class CardsController extends GetxController {
 
   // ── Leitura ───────────────────────────────────────────────────────────────
 
-  var _pedido = 0;
-
+  @override
   Future<void> carregar() async {
     if (usuarioId == null) {
       carregando.value = false;
       return;
     }
-    final este = ++_pedido;
-    final em = Mudancas.instancia.agora();
-    carregando.value = true;
-    try {
-      final r = await Future.wait<Object>([
-        _repo.cartoes(),
-        _repo.faturas(),
-        _repo.movimentos(),
-        _repo.contas(),
-      ]);
-      // Resposta fora de ordem: só a última carga vale.
-      if (este != _pedido) return;
-      _faturas = r[1] as List<CardInvoiceModel>;
-      _movimentosLidos = r[2] as List<TransactionModel>;
-      _contasLidas = r[3] as List<AccountModel>;
-      _lidoEm = em;
+    await super.carregar();
+  }
+
+  @override
+  Future<Mostrar> ler() async {
+    final (todos, (faturas, _), movimentos, contas) = await (
+      _repo.cartoes(),
+      // Dos totais da view só entram as datas e o mínimo: o que o cliente lança
+      // não as muda.
+      datado(_repo.faturas),
+      datado(_repo.movimentos),
+      datado(_repo.contas),
+    ).wait;
+    return () {
+      _faturas.assignAll(faturas);
+      _movimentosLidos = movimentos;
+      _contasLidas = contas;
       _aplicarMudancas();
-      _todos.assignAll(r[0] as List<CardModel>);
+      _todos.assignAll(todos);
       falhou.value = false;
       if (nadaCarregado) geracao.value++;
-    } catch (e) {
-      debugPrint('CardsController: falha ao carregar — $e');
-      if (este == _pedido) falhou.value = true;
-    } finally {
-      if (este == _pedido) carregando.value = false;
-    }
+    };
+  }
+
+  @override
+  void aoFalhar(Object erro) {
+    falhou.value = true;
+    carregando.value = false;
   }
 
   void _aplicarMudancas() {
-    final mudancas = Mudancas.instancia.depoisDe(_lidoEm);
+    final mudancas = Mudancas.instancia;
     _movimentos = comMudancas(
-      _movimentosLidos,
-      mudancas,
+      _movimentosLidos.$1,
+      mudancas.depoisDe(_movimentosLidos.$2),
       id: (t) => t.id,
       de: TransactionModel.fromJson,
       cabe: (l) => l['card_id'] != null || l['card_invoice_id'] != null,
     );
-    contas.assignAll(_contasLidas.map((c) => c.comSaldo(mudancas)));
+    final mudou = mudancas.depoisDe(_contasLidas.$2);
+    contas.assignAll(_contasLidas.$1.map((c) => c.comSaldo(mudou)));
     _cadeias.clear();
     _versao.value++;
   }
@@ -146,12 +148,14 @@ class CardsController extends GetxController {
 
   /// Esquece tudo ao sair da conta: este controlador sobrevive ao logout, e
   /// quem entrar depois não pode ver os cartões de quem saiu.
+  @override
   void limpar() {
-    _pedido++;
+    super.limpar();
     geracao.value = 0;
-    _faturas = const [];
-    _movimentos = _movimentosLidos = const [];
-    _contasLidas = const [];
+    _faturas.clear();
+    _movimentos = const [];
+    _movimentosLidos = (const [], 0);
+    _contasLidas = (const [], 0);
     contas.clear();
     _todos.clear();
     _cadeias.clear();
@@ -218,48 +222,87 @@ class CardsController extends GetxController {
         () async {
           final antes = porId(c.id);
           if (antes == null) {
-            await _repo.criar(c.copyWith(sortOrder: _todos.length));
+            final criado =
+                await _repo.criar(c.copyWith(sortOrder: _todos.length));
+            _todos.assignAll([..._semOutroPadrao(criado), criado]);
+            return;
+          }
+          await _repo.atualizar(c,
+              antes: antes, faturas: _faturas, movimentos: _movimentos);
+          if (c.closingDay != antes.closingDay || c.dueDay != antes.dueDay) {
+            // As faturas foram refeitas com os dias novos: o cartão só muda na
+            // tela junto com elas.
+            await carregar();
           } else {
-            await _repo.atualizar(c,
-                antes: antes, faturas: _faturas, movimentos: _movimentos);
+            _todos.assignAll([
+              for (final x in _semOutroPadrao(c)) x.id == c.id ? c : x,
+            ]);
           }
         },
         falha: 'Não foi possível salvar o cartão.',
         sucesso: c.id == null ? 'Cartão criado.' : 'Cartão atualizado.',
       );
 
-  Future<bool> arquivar(CardModel c) => _escrever(
-        () => _repo.arquivar(c.id!),
-        falha: 'Não foi possível arquivar.',
-        sucesso: '${c.name} foi arquivado.',
+  /// Padrão é um só: o que era deixa de ser quando [c] passa a ser.
+  Iterable<CardModel> _semOutroPadrao(CardModel c) =>
+      _todos.map((x) => c.isDefault ? x.copyWith(isDefault: false) : x);
+
+  Future<bool> arquivar(CardModel c) => mudar(
+        _todos,
+        (atual) => [
+          for (final x in atual)
+            x.id == c.id ? x.copyWith(archived: true, isDefault: false) : x,
+        ],
+        gravar: () => _repo.arquivar(c.id!),
+        falhou: 'Não foi possível arquivar ${c.name}.',
+        deu: () =>
+            CustomToast.successToast('Pronto', '${c.name} foi arquivado.'),
       );
 
-  Future<bool> desarquivar(CardModel c) => _escrever(
-        () => _repo.desarquivar(c.id!),
-        falha: 'Não foi possível desarquivar.',
-        sucesso: '${c.name} voltou para a lista.',
+  Future<bool> desarquivar(CardModel c) => mudar(
+        _todos,
+        (atual) => [
+          for (final x in atual) x.id == c.id ? x.copyWith(archived: false) : x,
+        ],
+        gravar: () => _repo.desarquivar(c.id!),
+        falhou: 'Não foi possível desarquivar ${c.name}.',
+        deu: () => CustomToast.successToast(
+            'Pronto', '${c.name} voltou para a lista.'),
       );
 
-  Future<bool> excluir(CardModel c) => _escrever(
-        () => _repo.excluir(c.id!),
-        falha: 'Não foi possível excluir. Se houver compras num mês já '
-            'fechado, arquive o cartão.',
-        sucesso: '${c.name} foi excluído.',
+  Future<bool> excluir(CardModel c) => mudar(
+        _todos,
+        (atual) => [
+          for (final x in atual)
+            if (x.id != c.id) x,
+        ],
+        gravar: () => _repo.excluir(c.id!),
+        falhou: 'Não foi possível excluir ${c.name}. Se houver compras num mês '
+            'já fechado, arquive o cartão.',
+        deu: () =>
+            CustomToast.successToast('Pronto', '${c.name} foi excluído.'),
       );
 
-  Future<void> reordenar(List<CardModel> naNovaOrdem) async {
-    _todos.assignAll([
-      for (var i = 0; i < naNovaOrdem.length; i++)
-        naNovaOrdem[i].copyWith(sortOrder: i),
-      ...arquivados,
-    ]);
-    await _escrever(() => _repo.reordenar(naNovaOrdem),
-        falha: 'Não foi possível salvar a ordem.');
-  }
+  Future<void> reordenar(List<CardModel> naNovaOrdem) => mudar(
+        _todos,
+        (atual) => [
+          for (var i = 0; i < naNovaOrdem.length; i++)
+            naNovaOrdem[i].copyWith(sortOrder: i),
+          for (final c in atual)
+            if (c.archived) c,
+        ],
+        gravar: () => _repo.reordenar(naNovaOrdem),
+        falhou: 'Não foi possível salvar a ordem.',
+      );
 
-  Future<bool> informarMinimo(FaturaDoCartao f, double? valor) => _escrever(
-        () => _repo.informarMinimo(f, valor),
-        falha: 'Não foi possível guardar o mínimo.',
+  Future<bool> informarMinimo(FaturaDoCartao f, double? valor) => mudar(
+        _faturas,
+        (atual) => [
+          for (final x in atual)
+            x.id == f.ciclo.faturaId ? x.comMinimo(valor) : x,
+        ],
+        gravar: () => _repo.informarMinimo(f, valor),
+        falhou: 'Não foi possível guardar o mínimo.',
       );
 
   /// O id nasce com a folha de pagamento e vai junto no toque: tocar duas
@@ -282,7 +325,7 @@ class CardsController extends GetxController {
           data: data,
         ),
         falha: 'Não foi possível pagar a fatura.',
-        mexeNoDinheiro: true,
+        relendo: true,
       );
 
   /// O pagamento como `pay_card_invoice` vai gravar, para a fatura e a conta
@@ -340,28 +383,22 @@ class CardsController extends GetxController {
   Future<bool> desfazerPagamento(String pagamentoId) => _escrever(
         () => _repo.desfazerPagamento(pagamentoId),
         falha: 'Não foi possível desfazer o pagamento.',
-        mexeNoDinheiro: true,
+        relendo: true,
       );
 
   Future<bool> _escrever(
     Future<void> Function() acao, {
     required String falha,
     String? sucesso,
-    bool mexeNoDinheiro = false,
+    bool relendo = false,
   }) async {
     if (salvando.value) return false;
     salvando.value = true;
     try {
       await acao();
-      if (mexeNoDinheiro) {
-        // A carga do mês puxa a deste controlador junto (ver onInit).
-        await Future.wait([
-          mes.carregar(),
-          if (Get.isRegistered<AccountsMonthController>())
-            AccountsMonthController.instancia.carregar(),
-        ]);
-      }
-      await carregar();
+      // Aqui a tela só muda com a resposta do banco: quem chama espera por ela
+      // para o aviso não contradizer o que se vê.
+      if (relendo) await carregar();
       if (sucesso != null) CustomToast.successToast('Pronto', sucesso);
       return true;
     } catch (e) {

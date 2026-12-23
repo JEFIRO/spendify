@@ -71,8 +71,8 @@ void main() {
       '_desligarPadraoAtual', '_garantirFatura', '_ensure', 'acertarFatura', //
       '_navigateAfterAuth', 'markAsImported',
       '_gravar', '_inserir', // o que a fila grava por trás da tela
+      '_comOsPadroes', // cria a linha padrão na primeira leitura
       'registrar', // o histórico de ações sensíveis (0029)
-      'preferencias', // cria a linha padrão na primeira leitura
     };
     // Sem ação do cliente por trás, ou leitura feita por RPC.
     const semAcao = {

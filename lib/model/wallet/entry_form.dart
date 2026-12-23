@@ -16,6 +16,7 @@ import 'package:spendify/data/repositories/categories_repository.dart';
 import 'package:spendify/model/finance/category.dart';
 import 'package:spendify/model/transaction_model.dart';
 import 'package:spendify/model/wallet/split.dart';
+import 'package:spendify/services/cache_de_leitura.dart';
 import 'package:spendify/view/shared/icon_catalog.dart';
 
 enum TransactionType { income, expense }
@@ -278,17 +279,21 @@ class EntryFormController extends GetxController {
   /// repositório semeia a lista que o app já mostrava.
   Future<void> carregarCategorias() async {
     carregandoCategorias.value = true;
+    await _leitura.rodar();
+    carregandoCategorias.value = false;
+  }
+
+  late final _leitura = LeituraDeTela(() async {
     try {
       final lista = await _categorias.doTipo(
           tipo.ehReceita ? TipoDeCategoria.receita : TipoDeCategoria.despesa);
-      receberCategorias(lista);
+      if (!LeituraDeTela.superada) receberCategorias(lista);
     } catch (_) {
       // Sem rede a tela continua utilizável: o cliente digita e salva, e a
       // categoria é a que já estava. Travar o formulário seria pior.
-    } finally {
-      carregandoCategorias.value = false;
+      LeituraDeTela.falhou();
     }
-  }
+  });
 
   /// A lista chegou: guarda e decide qual fica escolhida.
   void receberCategorias(List<Categoria> lista) {
@@ -486,6 +491,7 @@ class EntryFormController extends GetxController {
 
   @override
   void onClose() {
+    _leitura.encerrar();
     descricao.dispose();
     observacoes.dispose();
     super.onClose();

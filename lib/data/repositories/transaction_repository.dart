@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:spendify/data/repositories/finance_repository.dart';
+import 'package:spendify/data/repositories/livro_do_mes.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/model/finance/card_invoice.dart' show soODia;
 import 'package:spendify/model/finance_models.dart';
@@ -82,24 +83,16 @@ class TransactionRepository {
         .toList();
   }
 
+  /// As do mês, de um tipo só. O tipo se separa aqui: a consulta é a mesma da
+  /// tela inicial, e quem vem de lá já a tem na mão.
   Future<List<TransactionModel>> doMes({
     required DateTime mes,
     required String tipo,
-  }) async {
-    final inicio = DateTime(mes.year, mes.month, 1);
-    final fim = DateTime(mes.year, mes.month + 1, 0);
-    final rows = await supabaseC
-        .from('transactions')
-        .select()
-        .eq('user_id', _uid)
-        .eq('type', tipo)
-        .gte('date', _ymd(inicio))
-        .lte('date', _ymd(fim))
-        .order('date', ascending: false);
-    return rows
-        .map<TransactionModel>((r) => TransactionModel.fromJson(r))
-        .toList();
-  }
+  }) async =>
+      [
+        for (final l in await LivroDoMes.linhasDe(mes))
+          if (l['type'] == tipo) TransactionModel.fromJson(l),
+      ];
 
   /// O que venceu antes deste mês e ninguém efetivou. A lista as mostra por
   /// cima do mês corrente quando o cliente mantém "Sempre listar vencidas":
@@ -111,7 +104,7 @@ class TransactionRepository {
     final inicio = DateTime(mes.year, mes.month, 1);
     final rows = await supabaseC
         .from('transactions')
-        .select()
+        .select(LivroDoMes.colunas)
         .eq('user_id', _uid)
         .eq('type', tipo)
         .eq('confirmation_status', 'pending')
@@ -126,7 +119,11 @@ class TransactionRepository {
   /// Uma linha só, relida depois de efetivar ou editar.
   Future<TransactionModel?> byId(String id) async {
     final rows =
-        await supabaseC.from('transactions').select().eq('id', id).limit(1);
+        await supabaseC
+            .from('transactions')
+            .select(LivroDoMes.colunas)
+            .eq('id', id)
+            .limit(1);
     if (rows.isEmpty) return null;
     return TransactionModel.fromJson(rows.first);
   }
@@ -135,7 +132,7 @@ class TransactionRepository {
   Future<List<TransactionModel>> daSerie(String recurrenceId) async {
     final rows = await supabaseC
         .from('transactions')
-        .select()
+        .select(LivroDoMes.colunas)
         .eq('user_id', _uid)
         .eq('recurrence_id', recurrenceId)
         .order('date');
@@ -167,7 +164,7 @@ class TransactionRepository {
   Future<List<TransactionModel>> pending() async {
     final rows = await supabaseC
         .from('transactions')
-        .select()
+        .select(LivroDoMes.colunas)
         .eq('user_id', _uid)
         .eq('confirmation_status', 'pending')
         .order('date');
@@ -410,24 +407,6 @@ class TransactionRepository {
     ];
   }
 
-  Future<String> transferBetweenAccounts({
-    required String fromAccountId,
-    required String toAccountId,
-    required double amount,
-    required DateTime date,
-    String description = 'Transferência',
-  }) => audited('transferir', () async {
-    final pernas = pernasDaTransferencia(
-      fromAccountId: fromAccountId,
-      toAccountId: toAccountId,
-      amount: amount,
-      date: date,
-      description: description,
-    );
-    await _inserir([for (final p in pernas) p.toLinha()]);
-    return pernas.first.transferGroupId!;
-  });
-
   /// Pagamento de fatura, inteiro ou em parte. Sai da conta, abate a fatura e
   /// **não** vira despesa.
   ///
@@ -466,7 +445,11 @@ class TransactionRepository {
   ///
   /// (Uma dívida que tenha nascido de uma compra já lançada aqui seria outro
   /// caso, e aí sim duplicaria. Hoje nada cria dívida desse jeito.)
+  ///
+  /// [id] é o do lançamento e nasce na tela, então repetir a mesma chamada não
+  /// paga duas vezes.
   Future<void> payDebtInstallment({
+    required String id,
     required DebtModel debt,
     required String fromAccountId,
     required double amount,
@@ -475,47 +458,55 @@ class TransactionRepository {
     if (amount <= 0) {
       throw ArgumentError('O valor da parcela precisa ser maior que zero.');
     }
-    final date = paidOn ?? DateTime.now();
+    final (linha, jaPaga) = await (
+      supabaseC.from('debts').select().eq('id', debt.id!).single(),
+      supabaseC.from('transactions').select('id').eq('id', id).maybeSingle(),
+    ).wait;
+    final noBanco = DebtModel.fromJson(linha);
+    // A tentativa anterior foi até o fim; só a resposta se perdeu.
+    if (jaPaga != null && noBanco.installmentsPaid != debt.installmentsPaid) {
+      return;
+    }
+    if (jaPaga == null) {
+      await _inserir([
+        TransactionModel(
+          id: id,
+          userId: _uid,
+          amount: amount,
+          description: 'Parcela — ${debt.name}',
+          type: 'expense',
+          category: 'Dívidas',
+          date: paidOn ?? DateTime.now(),
+          accountId: fromAccountId,
+          debtId: debt.id,
+          paymentMethod: 'debit',
+          source: 'debt_payment',
+          confirmationStatus: 'confirmed',
+        ).toLinha(),
+      ]);
+    }
 
-    await add(TransactionModel(
-      userId: _uid,
-      amount: amount,
-      description: 'Parcela — ${debt.name}',
-      type: 'expense',
-      category: 'Dívidas',
-      date: date,
-      accountId: fromAccountId,
-      debtId: debt.id,
-      paymentMethod: 'debit',
-      source: 'debt_payment',
-      confirmationStatus: 'confirmed',
-    ));
-
-    // Nunca deixa o saldo devedor passar de zero: pagar mais do que falta
-    // quita, não vira crédito a favor.
-    final resta = (debt.remainingAmount - amount).clamp(0.0, double.infinity);
-    final pagas = debt.installmentsPaid + 1;
-
+    final depois = noBanco.comParcelaPaga(amount);
     await supabaseC.from('debts').update({
-      'remaining_amount': resta,
-      'installments_paid': pagas,
+      'remaining_amount': depois.remainingAmount,
+      'installments_paid': depois.installmentsPaid,
       // 'settled' é o vocabulário do schema; 'paid' não existe lá.
-      if (resta == 0) 'status': 'settled',
+      if (depois.remainingAmount == 0) 'status': 'settled',
     }).eq('id', debt.id!);
   });
 
-  /// Contribuição para meta de poupança. Também é transferência: guardar
-  /// dinheiro não é gastar. Se entrasse como despesa, inflaria o mês e a
-  /// margem do cliente ficaria errada.
-  Future<String> contributeToSavings({
+  /// Contribuição para meta de poupança, ainda por gravar. Também é
+  /// transferência: guardar dinheiro não é gastar. Se entrasse como despesa,
+  /// inflaria o mês e a margem do cliente ficaria errada.
+  List<TransactionModel> contribuicaoParaMeta({
     required String fromAccountId,
     String? savingsAccountId,
     required double amount,
     required DateTime date,
     String description = 'Contribuição para meta',
-  }) => audited('guardar_na_meta', () async {
+  }) {
     if (savingsAccountId != null) {
-      return transferBetweenAccounts(
+      return pernasDaTransferencia(
         fromAccountId: fromAccountId,
         toAccountId: savingsAccountId,
         amount: amount,
@@ -524,23 +515,23 @@ class TransactionRepository {
       );
     }
     // Sem conta de poupança cadastrada, registra só a saída.
-    final group = _uuid.v4();
-    await supabaseC.from('transactions').insert({
-      'user_id': _uid,
-      'amount': amount,
-      'description': description,
-      'type': 'transfer',
-      'category': 'Transferência',
-      'date': _ymd(date),
-      'account_id': fromAccountId,
-      'transfer_group_id': group,
-      'flow': 'out',
-      'payment_method': 'transfer',
-      'source': 'manual',
-      'confirmation_status': 'confirmed',
-    });
-    return group;
-  });
+    return [
+      TransactionModel(
+        id: _uuid.v4(),
+        userId: _uid,
+        amount: amount,
+        description: description,
+        type: 'transfer',
+        category: 'Transferência',
+        date: date,
+        accountId: fromAccountId,
+        transferGroupId: _uuid.v4(),
+        flow: 'out',
+        paymentMethod: 'transfer',
+        source: 'manual',
+      ),
+    ];
+  }
 
   // ─────────────────────────────────────────────────────── parcelamento
 

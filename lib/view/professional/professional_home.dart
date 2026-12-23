@@ -12,6 +12,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/services/sair_da_conta.dart';
 import 'package:spendify/view/professional/client_detail_screen.dart';
+import 'package:spendify/view/shared/esqueleto.dart';
 
 class ProfessionalHome extends StatelessWidget {
   const ProfessionalHome({super.key});
@@ -32,8 +33,8 @@ class ProfessionalHome extends StatelessWidget {
         actions: [_MenuDaConta(cores: cores)],
       ),
       body: Obx(() {
-        if (ctrl.carregando.value && ctrl.clientes.isEmpty) {
-          return const Center(child: CircularProgressIndicator());
+        if (ctrl.esperando) {
+          return const Esqueleto.tela(altura: 108);
         }
         if (ctrl.clientes.isEmpty) {
           return FinVazioPuxavel(
@@ -41,12 +42,12 @@ class ProfessionalHome extends StatelessWidget {
             texto: 'Nenhum cliente vinculado ainda.\n'
                 'Quando houver, eles aparecem aqui com o mês deles.',
             cores: cores,
-            aoPuxar: ctrl.carregar,
+            aoPuxar: ctrl.atualizar,
           );
         }
 
         return RefreshIndicator(
-          onRefresh: ctrl.carregar,
+          onRefresh: ctrl.atualizar,
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
             children: [

@@ -11,6 +11,7 @@ import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/model/finance/category.dart';
 import 'package:spendify/model/finance/category_seed.dart';
+import 'package:spendify/services/cache_de_leitura.dart';
 
 class CategoriesRepository {
   String get _uid {
@@ -25,31 +26,36 @@ class CategoriesRepository {
   /// e assim cada linha chega plana, do jeito que `fromJson` espera.
   Future<List<Categoria>> doTipo(TipoDeCategoria tipo,
       {bool semearSeVazio = true}) async {
-    final linhas = await supabaseC
-        .from('categories')
-        .select()
-        .eq('user_id', _uid)
-        .eq('type', tipo.noBanco)
-        // Crescente, à mão: o cliente do Supabase ordena DECRESCENTE por
-        // padrão, e sem isto "Outros" — que é a primeira da semente, com
-        // ordem 0 — caía no fim da lista, que é justo onde ela não serve.
-        .order('sort_order', ascending: true)
-        .order('name', ascending: true);
+    final (linhas, subs) = await (
+      supabaseC
+          .from('categories')
+          .select()
+          .eq('user_id', _uid)
+          .eq('type', tipo.noBanco)
+          // Crescente, à mão: o cliente do Supabase ordena DECRESCENTE por
+          // padrão, e sem isto "Outros" — que é a primeira da semente, com
+          // ordem 0 — caía no fim da lista, que é justo onde ela não serve.
+          .order('sort_order', ascending: true)
+          .order('name', ascending: true),
+      supabaseC
+          .from('subcategories')
+          .select()
+          .eq('user_id', _uid)
+          .order('name'),
+    ).wait;
 
     if (linhas.isEmpty && semearSeVazio) {
-      await semear(tipo);
-      return doTipo(tipo, semearSeVazio: false);
+      // O vazio pode ser o guardado de ontem, e semear em cima da lista de
+      // verdade duplicaria tudo.
+      return LeituraDeTela.direto(() async {
+        final agora = await doTipo(tipo, semearSeVazio: false);
+        if (agora.isNotEmpty) return agora;
+        await semear(tipo);
+        return doTipo(tipo, semearSeVazio: false);
+      });
     }
 
     final categorias = linhas.map<Categoria>(Categoria.fromJson).toList();
-    if (categorias.isEmpty) return categorias;
-
-    final subs = await supabaseC
-        .from('subcategories')
-        .select()
-        .eq('user_id', _uid)
-        .inFilter(
-            'category_id', [for (final c in categorias) c.id!]).order('name');
 
     final porCategoria = <String, List<Subcategoria>>{};
     for (final linha in subs) {

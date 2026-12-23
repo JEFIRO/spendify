@@ -7,23 +7,34 @@
 //
 // GetX porque é o que o projeto inteiro já usa (controller por feature).
 
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:spendify/auditoria/audit_logger.dart';
+import 'package:spendify/controller/le_do_banco.dart';
 import 'package:spendify/data/monthly_source.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:spendify/model/monthly/daily_spots.dart';
 import 'package:spendify/data/repositories/monthly_ledger_repository.dart';
 import 'package:spendify/model/monthly/monthly_transaction.dart';
+import 'package:spendify/model/wallet/mudanca.dart';
+import 'package:spendify/services/cache_de_leitura.dart';
+import 'package:spendify/services/leitura_adiantada.dart';
 import 'package:spendify/services/mudancas.dart';
 
 /// Um ponto da linha de saldo: a transação e o saldo logo depois dela.
-class SelectedMonthController extends GetxController {
+class SelectedMonthController extends GetxController with LeDoBanco {
   /// Sem fonte explicita, usa o ledger real. A entrada de demonstracao
   /// injeta o mock.
   SelectedMonthController({MonthlySource? fonte})
       : _fonte = fonte ?? MonthlyLedgerRepository();
 
   final MonthlySource _fonte;
+
+  @visibleForTesting
+  MonthlySource get fonte => _fonte;
 
   // ── Estado ───────────────────────────────────────────────────────────────
 
@@ -32,6 +43,7 @@ class SelectedMonthController extends GetxController {
     DateTime.now().month,
   ).obs;
 
+  @override
   final RxBool carregando = false.obs;
   final RxList<Transaction> transacoes = <Transaction>[].obs;
   final RxList<PontoDoEixo> pontos = <PontoDoEixo>[].obs;
@@ -57,10 +69,12 @@ class SelectedMonthController extends GetxController {
   /// mudou conta do valor antigo ao novo.
   final RxInt geracao = 0.obs;
   DateTime? _mesNaTela;
+  DateTime? _hojeNaTela;
 
-  /// Cresce só quando o mês veio do banco. Contas e Cartões releem por aqui: o
-  /// que o cliente muda na tela eles já refazem sozinhos.
+  /// Cresce quando alguém pede para reler o mês que já estava lido. Contas e
+  /// Cartões releem junto.
   final RxInt cargas = 0.obs;
+  DateTime? _mesLido;
 
   // ── Limites de navegação ─────────────────────────────────────────────────
 
@@ -75,9 +89,29 @@ class SelectedMonthController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    // O controlador é um só e vive enquanto o app vive: o ouvinte também.
+    // O controlador é um só e vive enquanto o app vive: os ouvintes também.
     ever(Mudancas.instancia.versao, (_) => _recalcular());
+    ever(geracao, (_) => _adiantarDaquiAPouco());
     carregar();
+  }
+
+  Timer? _adiantar;
+
+  /// Com o mês na tela e o dedo parado, os vizinhos são lidos; depois deles, as
+  /// telas mais usadas.
+  void _adiantarDaquiAPouco() {
+    _adiantar?.cancel();
+    if (CacheDeLeitura.atual == null) return;
+    _adiantar = Timer(LeituraAdiantada.espera, () async {
+      final mes = mesSelecionado.value;
+      await LeituraAdiantada.vizinhosDe(
+        mes,
+        ler: _fonte.carregar,
+        cabe: (m) => !m.isBefore(primeiroMes) && !m.isAfter(ultimoMes),
+        aindaVale: () => mes == mesSelecionado.value,
+      );
+      await LeituraAdiantada.telas();
+    });
   }
 
   // ── Ações ────────────────────────────────────────────────────────────────
@@ -101,6 +135,8 @@ class SelectedMonthController extends GetxController {
     if (alvo == mesSelecionado.value) return;
     mesSelecionado.value = alvo;
     destacada.value = null;
+    // O mês que já foi lido aparece neste mesmo quadro; a leitura só confere.
+    if (_recalcular()) jaMostra();
     audited('trocar_de_mes', carregar);
   }
 
@@ -108,13 +144,17 @@ class SelectedMonthController extends GetxController {
 
   // ── Carga e cálculo ──────────────────────────────────────────────────────
 
-  /// Ordem das cargas: uma resposta atrasada não pode cobrir uma mais nova.
-  var _pedidos = 0;
+  @override
+  DateTime get assunto => mesSelecionado.value;
 
   /// Esquece tudo ao sair da conta: este controlador sobrevive ao logout, e
   /// quem entrar depois não pode ver os números de quem saiu.
+  @override
   void limpar() {
-    _pedidos++;
+    super.limpar();
+    _adiantar?.cancel();
+    LeituraAdiantada.esquecer();
+    if (_fonte case final MesRecalculavel fonte) fonte.esquecer();
     _mesNaTela = null;
     transacoes.clear();
     pontos.clear();
@@ -128,43 +168,58 @@ class SelectedMonthController extends GetxController {
     carregando.value = false;
   }
 
-  Future<void> carregar() async {
-    carregando.value = true;
+  @override
+  Future<Mostrar> ler() async {
     final mes = mesSelecionado.value;
-    final pedido = ++_pedidos;
-
     final carregado = await _fonte.carregar(mes);
-
-    // Guarda contra respostas fora de ordem: se o usuário trocou de mês
-    // enquanto esta carga estava no ar, o resultado é descartado.
-    // O mesmo vale para duas cargas do mesmo mês: só a última pedida conta.
-    if (mes != mesSelecionado.value || pedido != _pedidos) return;
-
-    _aplicar(mes, carregado);
-    carregando.value = false;
-    cargas.value++;
+    return () {
+      final deNovo = mes == _mesLido && !LeituraDeTela.silenciosa;
+      _mesLido = mes;
+      _aplicar(mes, carregado);
+      if (deNovo) cargas.value++;
+    };
   }
 
-  /// O cliente mudou um lançamento: o mês se refaz no mesmo quadro, com o que
-  /// já está em memória.
-  void _recalcular() {
+  /// O cliente mudou um lançamento, ou voltou a um mês já lido: ele se refaz no
+  /// mesmo quadro, com o que está em memória. Falso quando não está.
+  bool _recalcular() {
     if (_fonte case final MesRecalculavel fonte) {
       final mes = mesSelecionado.value;
       final refeito = fonte.recalcular(mes);
-      if (refeito != null) _aplicar(mes, refeito);
+      if (refeito == null) return false;
+      _aplicar(mes, refeito);
+      return true;
     }
+    return false;
   }
+
+  /// A linha inteira de um lançamento que alguma tela do mês mostra, para os
+  /// detalhes abrirem com ela.
+  Linha? linhaDe(String id) => switch (_fonte) {
+        final MesRecalculavel fonte => fonte.linhaDe(id),
+        _ => null,
+      };
 
   void _aplicar(DateTime mes, MesCarregado carregado) {
     final lista = carregado.transacoes.toList()
       ..sort((a, b) => a.data.compareTo(b.data));
     final inicial = carregado.saldoInicial;
+    final agora = DateTime.now();
+
+    // Reler e achar tudo igual não redesenha nada.
+    final hoje = DateTime(agora.year, agora.month, agora.day);
+    if (mes == _mesNaTela &&
+        hoje == _hojeNaTela &&
+        inicial == saldoInicial.value &&
+        listEquals(lista, transacoes)) {
+      return;
+    }
+    _hojeNaTela = hoje;
 
     // Linha do gráfico: um ponto por dia com movimentação, somando o dia.
     // A regra mora numa função pura, testada em test/daily_spots_test.dart.
     // A curva toca só nas datas marcadas no eixo. `hoje` entra explícito
     // para a regra ficar testável.
-    final agora = DateTime.now();
     final novosPontos = buildPoints(lista, inicial, mes, agora);
     final novosPrevistos = buildPrevistoSpots(lista, inicial, mes, agora);
 

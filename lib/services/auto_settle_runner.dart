@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:spendify/auditoria/audit_logger.dart';
+import 'package:spendify/data/repositories/livro_do_mes.dart';
 import 'package:spendify/data/repositories/settlement_repository.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/model/transaction_model.dart';
@@ -16,8 +17,7 @@ class AutoSettleRunner {
   static final _repo = SettlementRepository();
 
   /// Quantas foram efetivadas agora.
-  static Future<int> rodar({DateTime? hoje}) =>
-      audited('efetivar_sozinho', () async {
+  static Future<int> rodar({DateTime? hoje}) => audited('efetivar_sozinho', () async {
     final uid = supabaseC.auth.currentUser?.id;
     if (uid == null) return 0;
 
@@ -25,13 +25,13 @@ class AutoSettleRunner {
     try {
       final rows = await supabaseC
           .from('transactions')
-          .select()
+          .select(LivroDoMes.colunas)
           .eq('user_id', uid)
           .eq('auto_settle', true)
           .eq('confirmation_status', 'pending')
           .limit(200);
 
-      var feitas = 0;
+      final vencidas = <String>[];
       for (final linha in rows) {
         final t = TransactionModel.fromJson(linha);
         final venceu = situacaoDe(
@@ -42,11 +42,18 @@ class AutoSettleRunner {
             Situacao.atrasada;
         // Sem conta nem cartão ninguém efetiva por ela: fica pendente até o
         // cliente dizer de onde sai.
-        if (!venceu || !t.temDestino) continue;
-        await _repo.efetivar(t.id!, ModoDeEfetivacao.vencimento);
-        feitas++;
+        if (venceu && t.temDestino) vencidas.add(t.id!);
       }
-      return feitas;
+
+      // Dez de cada vez: uma atrás da outra, cada conta era mais uma ida e
+      // volta ao servidor.
+      for (var i = 0; i < vencidas.length; i += 10) {
+        await Future.wait([
+          for (final id in vencidas.skip(i).take(10))
+            _repo.efetivar(id, ModoDeEfetivacao.vencimento),
+        ]);
+      }
+      return vencidas.length;
     } catch (e) {
       AuditLogger.marcarFalha(e);
       // Falhar aqui não trava a abertura: o cliente ainda efetiva na mão.

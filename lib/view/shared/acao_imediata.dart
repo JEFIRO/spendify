@@ -8,6 +8,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:spendify/data/repositories/transaction_repository.dart';
+import 'package:spendify/main.dart';
 import 'package:spendify/model/wallet/mudanca.dart';
 import 'package:spendify/services/fila_de_operacoes.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -76,8 +77,14 @@ Operacao _mudar(String acao, List<LinhaMudada> linhas, [Gravacao? gravar]) =>
 Operacao _desfazer(List<LinhaMudada> linhas) => _mudar('desfazer', linhas,
     () => TransactionRepository().gravar(linhas, desfazer: true));
 
+/// O mesmo aviso de falha para o que não é lançamento: uma conta, uma meta.
+void avisarFalha(Object erro, String falhou, {required VoidCallback repetir}) {
+  final barra = scaffoldMessengerKey.currentState;
+  if (barra != null) _Aviso(barra, null)._naoGravou(erro, falhou, repetir);
+}
+
 /// O que não gravou e espera o cliente decidir.
-final _falhas = <({Operacao op, String aviso, VoidCallback repetir})>[];
+final _falhas = <({Operacao? op, String aviso, VoidCallback repetir})>[];
 
 /// Ao sair da conta: o que era de um cliente não é repetido por outro.
 void esquecerFalhas() => _falhas.clear();
@@ -102,19 +109,17 @@ class _Aviso {
     final foi = FilaDeOperacoes.instancia.enfileirar(op, aoFalhar: (erro) {
       // Quem já desfez não precisa saber que nem chegou a gravar.
       if (desfeita) return;
-      // O que o banco recusou por regra ele recusa de novo.
-      if (_motivo(erro) case final motivo?) return _mostrar(motivo);
-      _falhas.add((
-        op: op,
-        aviso: falhou,
-        repetir: () => enviar(op,
+      _naoGravou(
+        erro,
+        falhou,
+        () => enviar(op,
             falhou: falhou, feito: feito, desfazer: desfazer, botao: botao),
-      ));
-      _mostrarFalhas();
+        op: op,
+      );
     });
     if (!foi) return false;
     // Quem mexeu de novo na linha já decidiu por ela.
-    _falhas.removeWhere((f) => f.op.tocaEm(op));
+    _falhas.removeWhere((f) => f.op?.tocaEm(op) ?? false);
 
     HapticFeedback.lightImpact();
     if (feito != null) {
@@ -129,6 +134,14 @@ class _Aviso {
       _mostrar(feito, acao: rotulo, aoTocar: aoTocar);
     }
     return true;
+  }
+
+  void _naoGravou(Object erro, String aviso, VoidCallback repetir,
+      {Operacao? op}) {
+    // O que o banco recusou por regra ele recusa de novo.
+    if (_motivo(erro) case final motivo?) return _mostrar(motivo);
+    _falhas.add((op: op, aviso: aviso, repetir: repetir));
+    _mostrarFalhas();
   }
 
   /// Um aviso só, com um botão que repete tudo o que falhou.
@@ -185,6 +198,13 @@ class _Aviso {
 
   /// O recado do próprio banco, quando ele recusou por uma regra que o cliente
   /// entende: mês fechado, fatura já paga.
-  static String? _motivo(Object erro) =>
-      erro is PostgrestException && erro.code == 'P0001' ? erro.message : null;
+  static String? _motivo(Object erro) => switch (erro) {
+        PostgrestException(code: 'P0001', :final message) => message,
+        // O mesmo código serve à regra escrita por nós e à restrição da tabela,
+        // que o Postgres recusa em inglês e com nome de coluna.
+        PostgrestException(code: '23514', :final message)
+            when !message.contains('check constraint') =>
+          message,
+        _ => null,
+      };
 }

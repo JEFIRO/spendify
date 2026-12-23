@@ -141,7 +141,9 @@ export function paraCsv(entrada, saida) {
       meus.slice(0, 6).map(([n, q]) => `${n} ${q}`).join(', '),
       Object.entries(contagem).map(([a, n]) => (n > 1 ? `${a} ×${n}` : a)).join(', '),
       [...new Set((l.chamadas ?? []).map((c) => c.tela))].join(', '),
-      [l.erro, l.nota].filter(Boolean).join('; ')].map(cel).join(';'));
+      [l.erro, l.nota, l.adiantadas
+        && `ao mesmo tempo, ${l.adiantadas} leituras adiantadas (${l.adiantadas_kb} kB)`,
+      ].filter(Boolean).join('; ')].map(cel).join(';'));
   }
   // BOM: sem ele o Excel em português abre os acentos trocados.
   fs.writeFileSync(saida, `\uFEFF${csv.join('\n')}\n`);

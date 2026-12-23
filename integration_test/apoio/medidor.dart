@@ -62,6 +62,10 @@ class Medidor {
 
   Iterable<ChamadaDeRede> get _rede => RegistroDeRede.atual!.chamadas;
 
+  /// O que a tela aberta espera. A leitura adiantada corre ao mesmo tempo, mas
+  /// ninguém está parado por ela: sai numa conta própria.
+  bool get _aTelaEspera => _rede.any((c) => c.emVoo && !c.adiantada);
+
   /// Faz [gesto] e mede até a tela assentar.
   ///
   /// [ate] segura o fim da medição até algo aparecer: a abertura do app passa
@@ -126,7 +130,10 @@ class Medidor {
   }
 
   /// Espera a tela parar: sem chamada em voo, sem carga e sem texto mudando.
-  Future<void> repousar({int silencio = 300, int limite = 12000}) async {
+  ///
+  /// O silêncio é maior que os 400 ms que o app espera antes de ler os meses
+  /// vizinhos: o passo seguinte começa com essa leitura terminada.
+  Future<void> repousar({int silencio = 600, int limite = 12000}) async {
     final jaOlhava = _olhando;
     if (!jaOlhava) _olhar();
     final fim = DateTime.now().add(Duration(milliseconds: limite));
@@ -156,9 +163,11 @@ class Medidor {
       // Uma tela que só pede dados depois do primeiro quadro ainda não
       // assentou, mesmo que nada tenha mudado até aqui.
       if (agora - _toque < 600000) continue;
-      final fimDaRede =
-          _rede.skip(antes).fold(0, (m, c) => (c.fim ?? 0) > m ? c.fim! : m);
-      if (RegistroDeRede.atual!.emVoo == 0 &&
+      final fimDaRede = _rede
+          .skip(antes)
+          .where((c) => !c.adiantada)
+          .fold(0, (m, c) => (c.fim ?? 0) > m ? c.fim! : m);
+      if (!_aTelaEspera &&
           !(_olhando && (_quadros.lastOrNull?.carregando ?? false)) &&
           agora - _mudouEm > 450000 &&
           agora - fimDaRede > 450000) {
@@ -265,7 +274,12 @@ class Medidor {
 
   static final _digito = RegExp(r'\d');
 
-  Json _resumir(List<ChamadaDeRede> chamadas) {
+  Json _resumir(List<ChamadaDeRede> todas) {
+    final chamadas = [
+      for (final c in todas)
+        if (!c.adiantada) c
+    ];
+    final adiantadas = todas.where((c) => c.adiantada);
     final inicial = _inicial!;
     final fimDoQuadro = {
       for (final q in _tempos)
@@ -354,6 +368,11 @@ class Medidor {
       'fps': emMovimento == 0 ? null : (intervalos * 1e6 / emMovimento).round(),
       'memoria_mb': (ProcessInfo.currentRss / 1048576).round(),
       if (!mudou && _quadros.isNotEmpty) 'nota': 'nada mudou na tela',
+      if (adiantadas.isNotEmpty) ...{
+        'adiantadas': adiantadas.length,
+        'adiantadas_kb':
+            (adiantadas.fold<int>(0, (s, c) => s + c.bytes) / 1024).round(),
+      },
       if (_olhadas > 0) 'olhar_ms': _custoDeOlhar / _olhadas / 1000,
       'chamadas': [
         for (final c in chamadas)

@@ -8,6 +8,7 @@ import 'package:spendify/controller/splits_controller/splits_controller.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/model/group_model.dart';
 import 'package:spendify/model/split_model.dart';
+import 'package:spendify/view/shared/esqueleto.dart';
 import 'package:spendify/view/splits/add_split_screen.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
 import 'package:spendify/config/formatters.dart';
@@ -161,19 +162,9 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
             ),
           ),
 
-          // ✅ Only loading state is reactive
-          Obx(() {
-            if (_ctrl.isLoading.value) {
-              return const SliverFillRemaining(
-                child: Center(child: CircularProgressIndicator()),
-              );
-            }
-            return const SliverToBoxAdapter(child: SizedBox.shrink());
-          }),
-
           // ✅ Only balances section is reactive
           Obx(() {
-            if (_ctrl.isLoading.value)
+            if (_ctrl.esperando)
               return const SliverToBoxAdapter(child: SizedBox.shrink());
             if (_ctrl.myBalances.isEmpty && _ctrl.simplifiedDebts.isEmpty) {
               return const SliverToBoxAdapter(child: SizedBox.shrink());
@@ -204,10 +195,11 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                         ),
                       ),
                       const Spacer(),
-                      Text(
-                        '${_ctrl.splits.length} total',
-                        style: TextStyle(color: textMuted, fontSize: 13),
-                      ),
+                      if (!_ctrl.esperando)
+                        Text(
+                          '${_ctrl.splits.length} total',
+                          style: TextStyle(color: textMuted, fontSize: 13),
+                        ),
                     ],
                   ),
                 )),
@@ -215,8 +207,14 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
 
           // ✅ Only splits list is reactive
           Obx(() {
-            if (_ctrl.isLoading.value)
-              return const SliverToBoxAdapter(child: SizedBox.shrink());
+            if (_ctrl.esperando) {
+              return const SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 20),
+                  child: Esqueleto(linhas: 5),
+                ),
+              );
+            }
             if (_ctrl.splits.isEmpty) {
               return SliverToBoxAdapter(
                 child: _EmptySplits(isDark: isDark, textMuted: textMuted),

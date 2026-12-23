@@ -18,6 +18,7 @@ import 'package:spendify/model/wallet/mudanca.dart';
 import 'package:spendify/model/wallet/settlement.dart';
 import 'package:spendify/services/mudancas.dart';
 import 'package:spendify/view/shared/acao_imediata.dart';
+import 'package:spendify/view/shared/esqueleto.dart';
 import 'package:spendify/view/shared/lista_animada.dart';
 import 'package:spendify/view/shared/valor_contado.dart';
 import 'package:spendify/view/wallet/entry_detail_screen.dart';
@@ -207,9 +208,8 @@ class _EntryListScreenState extends State<EntryListScreen> {
                 aoLimpar: c.limparFiltros,
               ),
             Expanded(
-              child: c.carregando.value && itens.isEmpty
-                  ? const Center(
-                      child: CircularProgressIndicator(strokeWidth: 2))
+              child: c.esperando
+                  ? const Esqueleto.tela(linhas: 8, altura: 64, escuro: true)
                   : itens.isEmpty
                       ? _Vazio(tipo: widget.tipo)
                       : RefreshIndicator(

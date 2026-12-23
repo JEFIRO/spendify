@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
+import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:spendify/controller/home_controller/home_controller.dart';
+import 'package:spendify/controller/le_do_banco.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/model/group_model.dart';
 import 'package:spendify/model/settlement_model.dart';
@@ -11,13 +14,14 @@ import 'package:spendify/model/split_model.dart';
 import 'package:spendify/services/notification_service.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
 
-class SplitsController extends GetxController {
+class SplitsController extends GetxController with LeDoBanco {
   final String groupId;
   SplitsController({required this.groupId});
 
   var splits = <SplitModel>[].obs;
   var members = <GroupMember>[].obs;
-  var isLoading = false.obs;
+  @override
+  final carregando = false.obs;
   var isSubmitting = false.obs;
 
   // Set true while GroupDetailScreen is mounted — suppresses notifications
@@ -29,7 +33,10 @@ class SplitsController extends GetxController {
   // Simplified debt list for the whole group
   var simplifiedDebts = <DebtEntry>[].obs;
 
+  static const _uuid = Uuid();
+
   RealtimeChannel? _channel;
+  Worker? _contas;
   bool _loadPending = false;
 
   @override
@@ -37,68 +44,58 @@ class SplitsController extends GetxController {
     super.onInit();
     final uid = supabaseC.auth.currentUser?.id;
     if (uid == null) return;
-    _load();
+    _contas = ever(splits, (_) => _recomputeBalances());
+    carregar();
     _subscribe();
   }
 
   @override
   void onClose() {
     _channel?.unsubscribe();
+    _contas?.dispose();
     super.onClose();
   }
 
   // ── Load ─────────────────────────────────────────────────────────────────────
 
-  Future<void> _load() async {
-    isLoading.value = true;
-    try {
-      await Future.wait([fetchMembers(), fetchSplits()]);
-      _recomputeBalances();
-    } finally {
-      isLoading.value = false;
-    }
+  static const _comCotas = 'id, group_id, title, total_amount, paid_by, '
+      'category, date, notes, created_by, created_at, '
+      'split_shares(id, split_id, user_id, amount_owed, is_settled, '
+      'settled_at)';
+
+  static SplitModel _divisao(Map<String, dynamic> m) => SplitModel.fromMap(m)
+    ..shares = [
+      for (final s in m['split_shares'] as List? ?? const [])
+        SplitShare.fromMap(s as Map<String, dynamic>),
+    ];
+
+  @override
+  Future<Mostrar> ler() async {
+    final (membros, divisoes) = await (
+      supabaseC
+          .from('group_members')
+          .select('group_id, user_id, display_name, joined_at')
+          .eq('group_id', groupId),
+      supabaseC
+          .from('splits')
+          .select(_comCotas)
+          .eq('group_id', groupId)
+          .order('date', ascending: false),
+    ).wait;
+    return () {
+      // Os nomes antes: as contas do grupo saem com eles.
+      members.assignAll(membros.map(GroupMember.fromMap));
+      splits.assignAll(divisoes.map(_divisao));
+    };
   }
 
+  /// Outra pessoa do grupo gravou: o que está guardado aqui não sabe disso.
   Future<void> _debouncedLoad() async {
     if (_loadPending) return;
     _loadPending = true;
     await Future.delayed(const Duration(milliseconds: 300));
     _loadPending = false;
-    await _load();
-  }
-
-  Future<void> fetchMembers() async {
-    try {
-      final res = await supabaseC
-          .from('group_members')
-          .select()
-          .eq('group_id', groupId);
-      members.value = res.map((m) => GroupMember.fromMap(m)).toList();
-    } catch (e) {
-      debugPrint('fetchMembers error: $e');
-    }
-  }
-
-  Future<void> fetchSplits() async {
-    try {
-      final res = await supabaseC
-          .from('splits')
-          .select('*, split_shares(*)')
-          .eq('group_id', groupId)
-          .order('date', ascending: false);
-
-      splits.value = res.map((m) {
-        final split = SplitModel.fromMap(m);
-        final sharesRaw = m['split_shares'] as List? ?? [];
-        // ✅ Use .value on RxList to trigger reactivity
-        split.shares = sharesRaw
-            .map((s) => SplitShare.fromMap(s as Map<String, dynamic>))
-            .toList();
-        return split;
-      }).toList();
-    } catch (e) {
-      debugPrint('fetchSplits error: $e');
-    }
+    if (!isClosed) await atualizar();
   }
 
   // ── Realtime ──────────────────────────────────────────────────────────────────
@@ -129,10 +126,7 @@ class SplitsController extends GetxController {
             column: 'group_id',
             value: groupId,
           ),
-          callback: (_) async {
-            await fetchSplits();
-            _recomputeBalances();
-          },
+          callback: (_) async => _debouncedLoad(),
         )
         // split_shares has no group_id but acceptable since scoped per group
         .onPostgresChanges(
@@ -162,7 +156,7 @@ class SplitsController extends GetxController {
             value: groupId,
           ),
           callback: (payload) async {
-            await fetchMembers();
+            await atualizar();
 
             // Local notification when someone else joins this group
             try {
@@ -210,7 +204,7 @@ class SplitsController extends GetxController {
               );
             } catch (_) {}
 
-            await fetchMembers();
+            await atualizar();
           },
         )
         .subscribe();
@@ -234,15 +228,11 @@ class SplitsController extends GetxController {
 
       final res = await supabaseC
           .from('splits')
-          .select('*, split_shares(*)')
+          .select(_comCotas)
           .eq('id', splitId)
           .single();
 
-      final split = SplitModel.fromMap(res);
-      final sharesRaw = res['split_shares'] as List? ?? [];
-      split.shares = sharesRaw
-          .map((s) => SplitShare.fromMap(s as Map<String, dynamic>))
-          .toList();
+      final split = _divisao(res);
 
       final shareIdx = split.shares.indexWhere((sh) => sh.userId == uid);
       final hasShare = shareIdx != -1;
@@ -276,7 +266,10 @@ class SplitsController extends GetxController {
 
   // ── Create split ──────────────────────────────────────────────────────────────
 
+  /// [id] nasce com o formulário: salvar de novo depois de uma falha grava por
+  /// cima da mesma despesa, em vez de criar outra.
   Future<bool> createSplit({
+    required String id,
     required String title,
     required double totalAmount,
     required String paidByUserId,
@@ -291,57 +284,56 @@ class SplitsController extends GetxController {
       if (uid == null) return false;
 
       final dateStr = date.toIso8601String().substring(0, 10);
+      final divisao = {
+        'id': id,
+        'group_id': groupId,
+        'title': title.trim(),
+        'total_amount': totalAmount,
+        'paid_by': paidByUserId,
+        'category': category,
+        'date': dateStr,
+        'notes': (notes?.trim().isEmpty ?? true) ? null : notes?.trim(),
+        'created_by': uid,
+      };
+      final cotas = [
+        for (final e in shares.entries)
+          {
+            'id': _uuid.v5(id, e.key),
+            'split_id': id,
+            'user_id': e.key,
+            'amount_owed': e.value,
+            'is_settled': e.key == paidByUserId,
+          },
+      ];
+      final minha = paidByUserId == uid ? shares[uid] ?? 0 : 0;
 
-      final res = await supabaseC
-          .from('splits')
-          .insert({
-            'group_id': groupId,
-            'title': title.trim(),
-            'total_amount': totalAmount,
-            'paid_by': paidByUserId,
-            'category': category,
-            'date': dateStr,
-            'notes': (notes?.trim().isEmpty ?? true) ? null : notes?.trim(),
-            'created_by': uid,
-          })
-          .select()
-          .single();
-
-      final splitId = res['id'] as String;
-
-      final shareRows = shares.entries
-          .map((e) => {
-                'split_id': splitId,
-                'user_id': e.key,
-                'amount_owed': e.value,
-                'is_settled': e.key == paidByUserId,
-              })
-          .toList();
-
-      await supabaseC.from('split_shares').insert(shareRows);
-
-      if (paidByUserId == uid) {
-        final myShare = shares[uid] ?? 0;
-        if (myShare > 0) {
-          await supabaseC.from('transactions').insert({
+      await supabaseC.from('splits').upsert(divisao);
+      await Future.wait([
+        supabaseC.from('split_shares').upsert(cotas),
+        if (minha > 0)
+          supabaseC.from('transactions').upsert({
+            'id': _uuid.v5(id, 'transactions'),
             'user_id': uid,
-            'amount': myShare,
+            'amount': minha,
             'description': title.trim(),
             'type': 'expense',
             'category': category,
             'date': dateStr,
             'source': 'split',
-            'split_id': splitId,
-          });
+            'split_id': id,
+          }),
+      ]);
 
-          try {
-            final homeC = Get.find<HomeController>();
-            await homeC.fetchTotalBalanceData();
-          } catch (_) {}
-        }
-      }
-
-      await _load();
+      splits.assignAll([
+        _divisao({
+          ...divisao,
+          'created_at': DateTime.now().toIso8601String(),
+          'split_shares': cotas,
+        }),
+        for (final s in splits)
+          if (s.id != id) s,
+      ]..sort((a, b) => b.date.compareTo(a.date)));
+      if (minha > 0) _avisarInicio();
       CustomToast.successToast('Adicionado', 'Despesa dividida');
       return true;
     } catch (e) {
@@ -359,68 +351,73 @@ class SplitsController extends GetxController {
   Future<void> settleShare({
     required SplitShare share,
     required SplitModel split,
-  }) => audited('quitar_cota', () async {
-    try {
-      final uid = supabaseC.auth.currentUser?.id;
-      if (uid == null) return;
+  }) async {
+    final uid = supabaseC.auth.currentUser?.id;
+    if (uid == null) return;
 
-      await supabaseC.from('split_shares').update({
-        'is_settled': true,
-        'settled_at': DateTime.now().toIso8601String(),
-      }).eq('id', share.id);
-
-      await supabaseC.from('settlements').insert({
-        'group_id': groupId,
-        'from_user': share.userId,
-        'to_user': split.paidBy,
-        'amount': share.amountOwed,
-      });
-
-      await fetchSplits();
-      _recomputeBalances();
-
-// Transaction for the payer (income)
-      if (split.paidBy == uid) {
-        final settlerName = _nameOf(share.userId);
-        await supabaseC.from('transactions').insert({
+    final agora = DateTime.now();
+    // Os ids saem da cota: quitar de novo a mesma não lança duas vezes.
+    Map<String, dynamic> lancamento(String tipo, String descricao) => {
+          'id': _uuid.v5(share.id, tipo),
           'user_id': uid,
           'amount': share.amountOwed,
-          'description': '$settlerName quitou "${split.title}"',
-          'type': 'income',
+          'description': descricao,
+          'type': tipo,
           'category': split.category,
-          'date': DateTime.now().toIso8601String().substring(0, 10),
+          'date': agora.toIso8601String().substring(0, 10),
           'source': 'settlement',
           'split_id': split.id,
-        });
-      }
+        };
+    final lancamentos = [
+      // Transaction for the payer (income)
+      if (split.paidBy == uid)
+        lancamento(
+            'income', '${_nameOf(share.userId)} quitou "${split.title}"'),
+      // Transaction for the debtor (expense)
+      if (share.userId == uid)
+        lancamento(
+            'expense', '"${split.title}" quitado com ${_nameOf(split.paidBy)}'),
+    ];
 
-// Transaction for the debtor (expense)
-      if (share.userId == uid) {
-        final payerName = _nameOf(split.paidBy);
-        await supabaseC.from('transactions').insert({
-          'user_id': uid,
-          'amount': share.amountOwed,
-          'description': '"${split.title}" quitado com $payerName',
-          'type': 'expense',
-          'category': split.category,
-          'date': DateTime.now().toIso8601String().substring(0, 10),
-          'source': 'settlement',
-          'split_id': split.id,
-        });
-      }
+    final quitada = share.copyWith(isSettled: true, settledAt: agora);
+    await mudar(
+      splits,
+      (atual) => [
+        for (final s in atual) s.id == split.id ? s.comCota(quitada) : s,
+      ],
+      gravar: () => audited('quitar_cota', () async {
+        await supabaseC.from('split_shares').update({
+          'is_settled': true,
+          'settled_at': agora.toIso8601String(),
+        }).eq('id', share.id);
+        await Future.wait([
+          supabaseC.from('settlements').upsert({
+            'id': _uuid.v5(share.id, 'settlements'),
+            'group_id': groupId,
+            'from_user': share.userId,
+            'to_user': split.paidBy,
+            'amount': share.amountOwed,
+          }, ignoreDuplicates: true),
+          if (lancamentos.isNotEmpty)
+            supabaseC
+                .from('transactions')
+                .upsert(lancamentos, ignoreDuplicates: true),
+        ]);
+      }),
+      falhou: 'Não foi possível quitar a cota.',
+      deu: () {
+        CustomToast.successToast('Quitado', 'Cota marcada como quitada');
+        if (lancamentos.isNotEmpty) _avisarInicio();
+      },
+    );
+  }
 
-      try {
-        final homeC = Get.find<HomeController>();
-        await homeC.fetchTotalBalanceData();
-      } catch (_) {}
-
-      CustomToast.successToast('Quitado', 'Cota marcada como quitada');
-    } catch (e) {
-      AuditLogger.marcarFalha(e);
-      debugPrint('settleShare error: $e');
-      CustomToast.errorToast('Erro', 'Não foi possível quitar a cota');
-    }
-  });
+  /// O que se lança aqui não passa pela tela de lançar: sem isto, os avisos de
+  /// orçamento não ficam sabendo.
+  void _avisarInicio() {
+    if (!Get.isRegistered<HomeController>()) return;
+    unawaited(Get.find<HomeController>().fetchTotalBalanceData());
+  }
 
   // ── Balance computation ───────────────────────────────────────────────────────
 

@@ -9,6 +9,7 @@ import 'package:spendify/controller/finance/accounts_controller.dart';
 import 'package:spendify/controller/finance/accounts_month_controller.dart';
 import 'package:spendify/model/finance_models.dart';
 import 'package:spendify/view/finance/finance_widgets.dart';
+import 'package:spendify/view/shared/esqueleto.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
 import 'package:spendify/view/accounts/account_label.dart';
 
@@ -47,8 +48,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
     super.initState();
     if (!widget.abrirTransferencia) return;
     // Espera o carregamento: a folha precisa de pelo menos duas contas.
-    ever<bool>(ctrl.carregando, (carregando) {
-      if (carregando || !mounted) return;
+    once<bool>(ctrl.carregando, (_) {
+      if (!mounted) return;
       final cores = FinCores(Theme.of(context).brightness == Brightness.dark);
       if (ctrl.contas.length >= 2) {
         _folhaDeTransferencia(context, ctrl, cores);
@@ -58,7 +59,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
           'Cadastre duas contas para poder transferir.',
         );
       }
-    });
+    }, condition: () => !ctrl.carregando.value);
   }
 
   @override
@@ -92,8 +93,8 @@ class _AccountsScreenState extends State<AccountsScreen> {
             style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
       ),
       body: Obx(() {
-        if (ctrl.carregando.value && ctrl.contas.isEmpty) {
-          return const Center(child: CircularProgressIndicator());
+        if (ctrl.esperando) {
+          return const Esqueleto.tela(bloco: 96);
         }
         if (ctrl.contas.isEmpty) {
           return FinCartaoVazio(
@@ -103,7 +104,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
           );
         }
         return RefreshIndicator(
-          onRefresh: ctrl.carregar,
+          onRefresh: ctrl.atualizar,
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 96),
             children: [

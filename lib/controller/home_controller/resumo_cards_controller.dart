@@ -12,6 +12,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:spendify/controller/le_do_banco.dart';
 import 'package:spendify/data/repositories/categories_repository.dart';
 import 'package:spendify/model/finance/category.dart';
 
@@ -20,7 +21,7 @@ import 'package:spendify/model/finance/category.dart';
 /// amarrado aqui num comentário em vez de num rótulo de tela.
 enum CardDoResumo { contas, cartoes, economia, ultimasDespesas, porCategoria }
 
-class ResumoCardsController extends GetxController {
+class ResumoCardsController extends GetxController with LeDoBanco {
   ResumoCardsController({CategoriesRepository? repo})
       : _repo = repo ?? CategoriesRepository();
 
@@ -50,18 +51,15 @@ class ResumoCardsController extends GetxController {
   // ── Categorias ────────────────────────────────────────────────────────────
 
   final RxList<Categoria> categoriasDeDespesa = <Categoria>[].obs;
-  final RxBool carregandoCategorias = false.obs;
 
-  /// Verdadeiro quando a leitura falhou. A rosca não fica vazia por causa
-  /// disso: ela cai no modo sem lista (ver `computeDespesasPorCategoria`), e o
-  /// menu do card oferece tentar de novo.
-  final RxBool falhouAoCarregarCategorias = false.obs;
+  @override
+  final RxBool carregando = false.obs;
 
   @override
   void onInit() {
     super.onInit();
     _lerPreferencias();
-    carregarCategorias();
+    carregar();
   }
 
   // ── Preferências ──────────────────────────────────────────────────────────
@@ -128,21 +126,22 @@ class ResumoCardsController extends GetxController {
   /// As categorias de despesa do cliente — é delas que saem a cor, o ícone e o
   /// "Considerar em Despesas por Categoria" de cada fatia da rosca.
   ///
-  /// Uma carga só: a lista não muda com o mês, e refazê-la a cada troca de mês
-  /// seria uma consulta por seta apertada.
-  Future<void> carregarCategorias() async {
-    if (carregandoCategorias.value) return;
-    carregandoCategorias.value = true;
-    falhouAoCarregarCategorias.value = false;
-    try {
-      final lista = await _repo.doTipo(TipoDeCategoria.despesa);
-      categoriasDeDespesa.assignAll(lista);
-    } catch (e) {
-      debugPrint('ResumoCardsController: falha ao ler as categorias — $e');
-      falhouAoCarregarCategorias.value = true;
-    } finally {
-      carregandoCategorias.value = false;
-    }
+  /// Uma carga só: a lista não muda com o mês. Se falhar, a rosca não fica
+  /// vazia: cai no modo sem lista (ver `computeDespesasPorCategoria`), e a
+  /// leitura se repete sozinha.
+  Future<void> carregarCategorias() => carregar();
+
+  @override
+  Future<Mostrar> ler() async {
+    final lista = await _repo.doTipo(TipoDeCategoria.despesa);
+    return () => categoriasDeDespesa.assignAll(lista);
+  }
+
+  /// As categorias são de quem saiu; quais cards aparecem é do aparelho.
+  @override
+  void limpar() {
+    super.limpar();
+    categoriasDeDespesa.clear();
   }
 
   /// A categoria pelo nome gravado no lançamento, ignorando caixa e espaço.
@@ -153,19 +152,16 @@ class ResumoCardsController extends GetxController {
   }
 
   /// Desmarca "Considerar em Despesas por Categoria" — o "Ocultar do Resumo"
-  /// do menu de uma fatia. Grava no banco e tira a fatia da rosca na hora.
+  /// do menu de uma fatia. Tira a fatia da rosca na hora e grava por trás.
   Future<bool> ocultarCategoriaDoResumo(String nome) async {
     final c = categoriaPeloNome(nome);
     if (c == null || c.id == null) return false;
     final atualizada = c.copyWith(mostrarNoResumo: false);
-    try {
-      await _repo.atualizar(atualizada);
-      final i = categoriasDeDespesa.indexWhere((x) => x.id == c.id);
-      if (i >= 0) categoriasDeDespesa[i] = atualizada;
-      return true;
-    } catch (e) {
-      debugPrint('ResumoCardsController: falha ao ocultar categoria — $e');
-      return false;
-    }
+    return mudar(
+      categoriasDeDespesa,
+      (atual) => [for (final x in atual) x.id == c.id ? atualizada : x],
+      gravar: () => _repo.atualizar(atualizada),
+      falhou: 'Não foi possível ocultar a categoria.',
+    );
   }
 }

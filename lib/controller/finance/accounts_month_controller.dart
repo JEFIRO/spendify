@@ -6,9 +6,11 @@
 // detalhes ou na home recalcula tudo pelo mesmo caminho, e por isso as telas
 // não têm como divergir.
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:spendify/auditoria/audit_logger.dart';
+import 'package:spendify/controller/le_do_banco.dart';
 import 'package:spendify/controller/monthly/selected_month_controller.dart';
 import 'package:spendify/data/repositories/accounts_repository.dart';
 import 'package:spendify/data/repositories/transaction_repository.dart';
@@ -21,7 +23,7 @@ import 'package:spendify/services/mudancas.dart';
 import 'package:spendify/view/shared/acao_imediata.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
 
-class AccountsMonthController extends GetxController {
+class AccountsMonthController extends GetxController with LeDoBanco {
   AccountsMonthController({
     AccountsRepository? repo,
     String? Function()? sessao,
@@ -51,22 +53,26 @@ class AccountsMonthController extends GetxController {
 
   final RxList<Account> contas = <Account>[].obs;
   final RxList<Transaction> historico = <Transaction>[].obs;
+  @override
   final RxBool carregando = false.obs;
   final RxBool salvando = false.obs;
 
   /// Cresce quando chega outro mês, para o AnimatedSwitcher animar a troca
   /// mesmo quando os números coincidem.
   final RxInt geracao = 0.obs;
+  DateTime? _mesNaTela;
 
   DateTime get mesSelecionado => mes.mesSelecionado.value;
 
   @override
   void onInit() {
     super.onInit();
-    // Trocar o mês passa por uma carga do SelectedMonthController, e o que se
-    // lança em qualquer tela chega pelas mudanças. Escutar só o mês deixava o
-    // card "Contas" com o saldo de antes do lançamento enquanto o topo já
-    // mostrava o novo.
+    // O mês já lido aparece junto com o da tela inicial, no mesmo quadro. O que
+    // se lança em qualquer tela chega pelas mudanças.
+    ever<DateTime>(mes.mesSelecionado, (_) {
+      if (_refazer()) jaMostra();
+      carregar();
+    });
     ever<int>(mes.cargas, (_) => carregar());
     ever<int>(Mudancas.instancia.versao, (_) => _refazer());
     carregar();
@@ -74,72 +80,52 @@ class AccountsMonthController extends GetxController {
 
   // ── Leitura ───────────────────────────────────────────────────────────────
 
-  /// Ordem das cargas: uma resposta atrasada não pode cobrir uma mais nova.
-  var _pedidos = 0;
-  var _aplicado = 0;
+  @override
+  DateTime get assunto => mesSelecionado;
 
-  /// O histórico como veio do banco, até o fim de qual mês e de quando ele é.
-  var _lido = const <Transaction>[];
-  DateTime? _mesLido;
-  var _lidoEm = 0;
-
+  @override
   Future<void> carregar() async {
-    if (usuarioId == null) return;
-    carregando.value = true;
+    if (usuarioId != null) await super.carregar();
+  }
+
+  @override
+  Future<Mostrar> ler() async {
     final alvo = mesSelecionado;
-    final pedido = ++_pedidos;
-    final em = Mudancas.instancia.agora();
-    try {
-      final lista = await _repo.contas();
-      final linhas = await _repo.historicoAteOFimDe(alvo);
+    final (lista, linhas) =
+        await (_repo.contas(), _repo.historicoAteOFimDe(alvo)).wait;
+    return () {
+      if (!listEquals(lista, contas)) contas.assignAll(lista);
+      _mostrar(alvo, linhas);
+    };
+  }
 
-      // Guarda contra resposta fora de ordem: se o mês mudou enquanto a carga
-      // estava no ar, o resultado é descartado.
-      if (alvo != mesSelecionado || pedido < _aplicado) return;
-      _aplicado = pedido;
-
-      final outroMes = _mesLido != alvo;
-      contas.assignAll(lista);
-      _lido = linhas;
-      _mesLido = alvo;
-      _lidoEm = em;
-      historico.assignAll(_comMudancas());
-      if (outroMes) geracao.value++;
-    } catch (e) {
-      debugPrint('AccountsMonthController: falha ao carregar — $e');
+  @override
+  void aoFalhar(Object erro) =>
       CustomToast.errorToast('Erro', 'Não foi possível carregar as contas.');
-    } finally {
-      carregando.value = false;
-    }
+
+  void _mostrar(DateTime mes, List<Transaction> linhas) {
+    if (!listEquals(linhas, historico)) historico.assignAll(linhas);
+    if (mes == _mesNaTela) return;
+    _mesNaTela = mes;
+    geracao.value++;
   }
 
-  List<Transaction> _comMudancas() {
-    final mes = _mesLido!;
-    final fim = DateTime(mes.year, mes.month + 1);
-    return comMudancas(
-      _lido,
-      Mudancas.instancia.depoisDe(_lidoEm),
-      id: (t) => t.id,
-      de: (l) => AccountsRepository.movimentacao(l)!,
-      cabe: (l) => l['account_id'] != null && entreDatas(l, ate: fim),
-    );
+  /// O cliente mudou um lançamento, ou voltou a um mês já lido: os saldos mudam
+  /// no mesmo quadro, sem rede. Falso quando o mês não está em memória.
+  bool _refazer() {
+    final linhas = AccountsRepository.recalcular(mesSelecionado);
+    if (linhas == null) return false;
+    _mostrar(mesSelecionado, linhas);
+    return true;
   }
-
-  /// O cliente mudou um lançamento: os saldos mudam no mesmo quadro, sem rede.
-  void _refazer() {
-    if (_mesLido != null) historico.assignAll(_comMudancas());
-  }
-
-  /// Depois de mexer numa conta, o topo da home também muda: saldo inicial e
-  /// arquivamento entram no saldo consolidado que ele mostra.
-  Future<void> _recarregarTudo() =>
-      Future.wait([carregar(), mes.carregar()]);
 
   /// Esquece tudo ao sair da conta: este controlador sobrevive ao logout, e
   /// quem entrar depois não pode ver o saldo de quem saiu.
+  @override
   void limpar() {
-    _aplicado = ++_pedidos;
-    _mesLido = null;
+    super.limpar();
+    AccountsRepository.esquecer();
+    _mesNaTela = null;
     contas.clear();
     historico.clear();
     geracao.value++;
@@ -189,13 +175,19 @@ class AccountsMonthController extends GetxController {
 
     salvando.value = true;
     try {
-      if (conta.id == null) {
-        // Nasce no fim da ordem: conta nova não se mete no meio da lista.
-        await _repo.criar(conta.copyWith(ordem: contas.length));
-      } else {
-        await _repo.atualizar(conta);
-      }
-      await _recarregarTudo();
+      // Nasce no fim da ordem: conta nova não se mete no meio da lista.
+      final salva = conta.id == null
+          ? await _repo.criar(conta.copyWith(ordem: contas.length))
+          : await _repo.atualizar(conta);
+      contas.assignAll([
+        for (final c in contas)
+          if (c.id == salva.id)
+            salva
+          else
+            // Padrão é uma só.
+            salva.padrao ? c.copyWith(padrao: false) : c,
+        if (porId(salva.id) == null) salva,
+      ]);
       CustomToast.successToast(
         'Pronto',
         conta.id == null ? 'Conta criada.' : 'Conta atualizada.',
@@ -212,37 +204,44 @@ class AccountsMonthController extends GetxController {
 
   Future<void> arquivar(Account conta) async {
     if (conta.id == null) return;
-    try {
-      await _repo.arquivar(conta.id!);
-      await _recarregarTudo();
-      CustomToast.successToast('Pronto', '${conta.nome} foi arquivada.');
-    } catch (e) {
-      debugPrint('AccountsMonthController: falha ao arquivar — $e');
-      CustomToast.errorToast('Erro', 'Não foi possível arquivar.');
-    }
+    await mudar(
+      contas,
+      (atual) => [
+        for (final c in atual)
+          if (c.id != conta.id) c,
+      ],
+      gravar: () => _repo.arquivar(conta.id!),
+      falhou: 'Não foi possível arquivar ${conta.nome}.',
+      deu: () =>
+          CustomToast.successToast('Pronto', '${conta.nome} foi arquivada.'),
+    );
   }
 
   Future<void> excluir(Account conta) async {
     if (conta.id == null) return;
-    try {
-      await _repo.excluir(conta.id!);
-      await _recarregarTudo();
-      CustomToast.successToast('Pronto', '${conta.nome} foi excluída.');
-    } catch (e) {
-      debugPrint('AccountsMonthController: falha ao excluir — $e');
-      CustomToast.errorToast('Erro', 'Não foi possível excluir a conta.');
-    }
+    await mudar(
+      contas,
+      (atual) => [
+        for (final c in atual)
+          if (c.id != conta.id) c,
+      ],
+      gravar: () => _repo.excluir(conta.id!),
+      falhou: 'Não foi possível excluir ${conta.nome}.',
+      deu: () =>
+          CustomToast.successToast('Pronto', '${conta.nome} foi excluída.'),
+    );
   }
 
   Future<void> definirPadrao(Account conta) async {
     if (conta.id == null) return;
-    try {
-      await _repo.definirPadrao(conta.id!);
-      await carregar();
-    } catch (e) {
-      debugPrint('AccountsMonthController: falha ao definir padrão — $e');
-      CustomToast.errorToast('Erro', 'Não foi possível definir a conta padrão.');
-    }
+    await mudar(
+      contas,
+      (atual) => [
+        for (final c in atual) c.copyWith(padrao: c.id == conta.id),
+      ],
+      gravar: () => _repo.definirPadrao(conta.id!),
+      falhou: 'Não foi possível definir a conta padrão.',
+    );
   }
 
   /// Ajuste de saldo: o usuário diz quanto a conta tem hoje e a diferença vai
@@ -250,20 +249,19 @@ class AccountsMonthController extends GetxController {
   /// de corrigir sem sujar o extrato.
   Future<void> ajustarSaldo(Account conta, double saldoDesejado) async {
     if (conta.id == null) return;
-    final resumo = resumoDe(conta);
-    final diferenca = saldoDesejado - resumo.saldoFinal;
+    final diferenca = saldoDesejado - resumoDe(conta).saldoFinal;
     if (diferenca == 0) return;
-    try {
-      await _repo.ajustarSaldoInicial(
-        conta.id!,
-        conta.saldoInicial + diferenca,
-      );
-      await _recarregarTudo();
-      CustomToast.successToast('Pronto', 'Saldo ajustado.');
-    } catch (e) {
-      debugPrint('AccountsMonthController: falha ao ajustar saldo — $e');
-      CustomToast.errorToast('Erro', 'Não foi possível ajustar o saldo.');
-    }
+    final inicial = conta.saldoInicial + diferenca;
+    await mudar(
+      contas,
+      (atual) => [
+        for (final c in atual)
+          c.id == conta.id ? c.copyWith(saldoInicial: inicial) : c,
+      ],
+      gravar: () => _repo.ajustarSaldoInicial(conta.id!, inicial),
+      falhou: 'Não foi possível ajustar o saldo de ${conta.nome}.',
+      deu: () => CustomToast.successToast('Pronto', 'Saldo ajustado.'),
+    );
   }
 
   /// Transferência entre contas próprias. Duas pernas, uma linha cada, feitas
@@ -300,19 +298,15 @@ class AccountsMonthController extends GetxController {
     }
   }
 
-  Future<void> reordenar(List<Account> naNovaOrdem) async {
-    contas.assignAll([
-      for (var i = 0; i < naNovaOrdem.length; i++)
-        naNovaOrdem[i].copyWith(ordem: i),
-    ]);
-    try {
-      await _repo.reordenar(naNovaOrdem);
-    } catch (e) {
-      debugPrint('AccountsMonthController: falha ao reordenar — $e');
-      CustomToast.errorToast('Erro', 'Não foi possível salvar a ordem.');
-      await carregar();
-    }
-  }
+  Future<void> reordenar(List<Account> naNovaOrdem) => mudar(
+        contas,
+        (_) => [
+          for (var i = 0; i < naNovaOrdem.length; i++)
+            naNovaOrdem[i].copyWith(ordem: i),
+        ],
+        gravar: () => _repo.reordenar(naNovaOrdem),
+        falhou: 'Não foi possível salvar a ordem.',
+      );
 
   /// Movimentações da conta dentro do mês, da mais recente para a mais antiga
   /// — o que o ícone de lista do card abre.

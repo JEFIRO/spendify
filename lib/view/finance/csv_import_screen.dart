@@ -10,6 +10,7 @@ import 'package:spendify/view/finance/finance_widgets.dart';
 import 'package:spendify/view/finance/pending_screen.dart';
 import 'package:spendify/view/accounts/account_label.dart';
 import 'package:spendify/view/cards/card_visual.dart';
+import 'package:spendify/view/shared/esqueleto.dart';
 
 class CsvImportScreen extends StatelessWidget {
   const CsvImportScreen({super.key});
@@ -68,7 +69,7 @@ class CsvImportScreen extends StatelessWidget {
       }),
       body: Obx(() {
         if (ctrl.carregando.value) {
-          return const Center(child: CircularProgressIndicator());
+          return const Esqueleto.tela(bloco: 200, linhas: 2);
         }
 
         return ListView(

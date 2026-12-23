@@ -2,6 +2,8 @@
 // da fatura e a escolha da conta. A lista, os detalhes e o formulário abrem os
 // mesmos, com a moldura de Contas nas cores do tema.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
@@ -28,7 +30,8 @@ Future<bool> confirmarArquivamentoDoCartao(
     rotuloConfirmar: 'Arquivar',
     corConfirmar: cs.primary,
   );
-  return ok && await CardsController.instancia.arquivar(c);
+  if (ok) unawaited(CardsController.instancia.arquivar(c));
+  return ok;
 }
 
 Future<bool> confirmarExclusaoDoCartao(
@@ -44,7 +47,8 @@ Future<bool> confirmarExclusaoDoCartao(
     rotuloConfirmar: 'Excluir',
     corConfirmar: tintaLegivel(cs.error, cs.surfaceContainerLow),
   );
-  return ok && await CardsController.instancia.excluir(c);
+  if (ok) unawaited(CardsController.instancia.excluir(c));
+  return ok;
 }
 
 /// A altura que a folha precisa para [linhas], sem abrir um vão vazio.

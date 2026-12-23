@@ -1,5 +1,5 @@
-import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
+import 'package:spendify/controller/le_do_banco.dart';
 import 'package:spendify/data/repositories/report_repository.dart';
 import 'package:spendify/model/month_report_model.dart';
 
@@ -9,7 +9,7 @@ import 'package:spendify/model/month_report_model.dart';
 /// lendo o de um cliente — a diferença é só o `clientId`. Quem decide se a
 /// leitura é permitida é a RLS, e quem decide se o relatório existe é a
 /// função no banco. Aqui não há nenhuma das duas regras repetida.
-class ReportController extends GetxController {
+class ReportController extends GetxController with LeDoBanco {
   ReportController({this.clientId, DateTime? mes})
       : mes = _primeiroDia(mes ?? DateTime.now()).obs;
 
@@ -21,6 +21,8 @@ class ReportController extends GetxController {
   final _repo = ReportRepository();
 
   final relatorio = Rxn<MonthReport>();
+
+  @override
   final carregando = false.obs;
 
   /// Abre no corrente, a não ser que quem chamou peça outro.
@@ -32,16 +34,21 @@ class ReportController extends GetxController {
     carregar();
   }
 
-  Future<void> carregar() async {
-    carregando.value = true;
-    try {
-      relatorio.value = await _repo.doMes(mes.value, userId: clientId);
-    } catch (e) {
-      debugPrint('ReportController.carregar: $e');
-      relatorio.value = null;
-    } finally {
-      carregando.value = false;
-    }
+  @override
+  DateTime get assunto => mes.value;
+
+  @override
+  Future<Mostrar> ler() async {
+    final lido = await _repo.doMes(mes.value, userId: clientId);
+    return () => relatorio.value = lido;
+  }
+
+  @override
+  void aoFalhar(Object erro) {
+    // O que está na tela é de outro mês: sem este, a tela diz que não abriu.
+    if (!carregando.value) return;
+    relatorio.value = null;
+    carregando.value = false;
   }
 
   void mesAnterior() {

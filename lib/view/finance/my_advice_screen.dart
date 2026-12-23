@@ -7,6 +7,7 @@ import 'package:spendify/config/formatters.dart';
 import 'package:spendify/controller/professional/advice_controller.dart';
 import 'package:spendify/model/advice_models.dart';
 import 'package:spendify/view/finance/finance_widgets.dart';
+import 'package:spendify/view/shared/esqueleto.dart';
 
 /// Stateful de propósito, e não por capricho.
 ///
@@ -44,8 +45,8 @@ class _MyAdviceScreenState extends State<MyAdviceScreen> {
                 color: cores.texto, fontSize: 17, fontWeight: FontWeight.w600)),
       ),
       body: Obx(() {
-        if (ctrl.carregando.value && ctrl.recomendacoes.isEmpty) {
-          return const Center(child: CircularProgressIndicator());
+        if (ctrl.esperando) {
+          return const Esqueleto.tela(bloco: 96, altura: 120);
         }
         if (ctrl.recomendacoes.isEmpty && ctrl.reunioes.isEmpty) {
           return FinVazioPuxavel(
@@ -54,7 +55,7 @@ class _MyAdviceScreenState extends State<MyAdviceScreen> {
                 'Quando seu profissional recomendar algo\n'
                 'ou marcar uma conversa, aparece aqui.',
             cores: cores,
-            aoPuxar: ctrl.carregar,
+            aoPuxar: ctrl.atualizar,
           );
         }
 
@@ -65,7 +66,7 @@ class _MyAdviceScreenState extends State<MyAdviceScreen> {
             ctrl.recomendacoes.where((r) => !r.status.esperaDecisao).toList();
 
         return RefreshIndicator(
-          onRefresh: ctrl.carregar,
+          onRefresh: ctrl.atualizar,
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
             children: [

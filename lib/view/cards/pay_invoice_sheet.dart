@@ -266,6 +266,8 @@ class _PayInvoiceSheetState extends State<PayInvoiceSheet> {
   }
 
   Future<void> _pagar() async {
+    // O segundo toque chega com a folha já saindo.
+    if (ModalRoute.isCurrentOf(context) == false) return;
     final valor = _valor;
     final feito = 'Pagamento de ${Fmt.money(valor)} registrado';
     final naHora = ctrl.pagamentoNaHora(

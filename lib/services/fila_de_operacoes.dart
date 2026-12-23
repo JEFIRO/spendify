@@ -12,6 +12,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:spendify/model/wallet/mudanca.dart';
 import 'package:spendify/services/mudancas.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -104,7 +105,10 @@ class FilaDeOperacoes {
     try {
       final chegou = repetindo ? await _conferir(op) : null;
       _mudancas.confirmar(
-          op.mudanca, chegou ?? await op.gravar().timeout(espera));
+          op.mudanca,
+          chegou ??
+              await telaJaMudou(() => Mudancas.gravando(op.gravar))
+                  .timeout(espera));
       return true;
     } catch (e) {
       debugPrint('FilaDeOperacoes: "${op.acao}" não gravou — $e');

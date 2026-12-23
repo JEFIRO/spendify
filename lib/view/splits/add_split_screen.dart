@@ -7,6 +7,7 @@ import 'package:spendify/controller/splits_controller/splits_controller.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/model/group_model.dart';
 import 'package:spendify/config/formatters.dart';
+import 'package:uuid/uuid.dart';
 
 class AddSplitScreen extends StatefulWidget {
   final SplitsController ctrl;
@@ -17,6 +18,7 @@ class AddSplitScreen extends StatefulWidget {
 }
 
 class _AddSplitScreenState extends State<AddSplitScreen> {
+  final _id = const Uuid().v4();
   final _titleCtrl = TextEditingController();
   final _amountCtrl = TextEditingController();
   final _notesCtrl = TextEditingController();
@@ -486,6 +488,7 @@ class _AddSplitScreenState extends State<AddSplitScreen> {
     }
 
     final ok = await widget.ctrl.createSplit(
+      id: _id,
       title: title,
       totalAmount: total,
       paidByUserId: _paidByUserId!,

@@ -263,6 +263,19 @@ class CardInvoiceModel {
         minimumPayment: _dn(j['minimum_payment']),
       );
 
+  CardInvoiceModel comMinimo(double? valor) => CardInvoiceModel(
+        id: id,
+        userId: userId,
+        cardId: cardId,
+        referenceMonth: referenceMonth,
+        closingDate: closingDate,
+        dueDate: dueDate,
+        status: status,
+        total: total,
+        paid: paid,
+        minimumPayment: valor,
+      );
+
   Map<String, dynamic> toInsert() => {
         'user_id': userId,
         'card_id': cardId,
@@ -321,6 +334,21 @@ class DebtModel {
         startedOn: _dt(j['started_on']),
         status: j['status'] as String? ?? 'active',
       );
+
+  /// Como a dívida fica depois de pagar [valor].
+  ///
+  /// Nunca deixa o saldo devedor passar de zero: pagar mais do que falta quita,
+  /// não vira crédito a favor.
+  DebtModel comParcelaPaga(double valor) {
+    final resta = (remainingAmount - valor).clamp(0.0, double.infinity);
+    return DebtModel.fromJson({
+      ...toInsert(),
+      'id': id,
+      'remaining_amount': resta,
+      'installments_paid': installmentsPaid + 1,
+      if (resta == 0) 'status': 'settled',
+    });
+  }
 
   Map<String, dynamic> toInsert() => {
         'user_id': userId,

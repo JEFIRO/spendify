@@ -5,11 +5,25 @@
 // porque carrega o histórico que `computeAccountMonth` precisa — duas coisas
 // que o repositório financeiro geral não tem por que conhecer.
 
-import 'package:flutter/foundation.dart';
 import 'package:spendify/auditoria/audit_logger.dart';
+import 'package:spendify/data/repositories/finance_repository.dart';
+import 'package:spendify/data/repositories/livro_do_mes.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/model/finance/account.dart';
+import 'package:spendify/model/finance_models.dart';
 import 'package:spendify/model/monthly/monthly_transaction.dart';
+import 'package:spendify/model/wallet/mudanca.dart';
+import 'package:spendify/services/mudancas.dart';
+
+/// O que o banco respondeu para um mês, para quem, e de quando é cada resposta.
+typedef _Leitura = ({
+  String usuario,
+  DateTime mes,
+  List<Linha> linhas,
+  int linhasEm,
+  List<AccountModel> saldos,
+  int saldosEm,
+});
 
 class AccountsRepository {
   String get _uid {
@@ -23,15 +37,18 @@ class AccountsRepository {
   Future<List<Account>> contas({bool incluirArquivadas = false}) async {
     var q = supabaseC.from('accounts').select().eq('user_id', _uid);
     if (!incluirArquivadas) q = q.eq('archived', false);
-    final linhas = await q.order('sort_order').order('name');
+    // `ascending` explícito: o padrão do cliente é decrescente, e a ordem que o
+    // cliente arrastou voltaria de trás para a frente.
+    final linhas = await q
+        .order('sort_order', ascending: true)
+        .order('name', ascending: true);
     return (linhas as List)
         .cast<Map<String, dynamic>>()
         .map(Account.fromJson)
         .toList();
   }
 
-  Future<Account> criar(Account conta) =>
-      audited('criar_conta_bancaria', () async {
+  Future<Account> criar(Account conta) => audited('criar_conta_bancaria', () async {
     if (conta.padrao) await _desligarPadraoAtual();
     final linha = await supabaseC
         .from('accounts')
@@ -41,8 +58,7 @@ class AccountsRepository {
     return Account.fromJson(linha);
   });
 
-  Future<Account> atualizar(Account conta) =>
-      audited('editar_conta_bancaria', () async {
+  Future<Account> atualizar(Account conta) => audited('editar_conta_bancaria', () async {
     final id = conta.id;
     if (id == null) throw ArgumentError('Conta sem id não pode ser atualizada');
     if (conta.padrao) await _desligarPadraoAtual(exceto: id);
@@ -55,36 +71,33 @@ class AccountsRepository {
     return Account.fromJson(linha);
   });
 
-  Future<void> arquivar(String id) => audited('arquivar_conta', () => supabaseC
+  Future<void> arquivar(String id) =>
+      audited('arquivar_conta', () => supabaseC
       .from('accounts')
       .update({'archived': true, 'is_default': false}).eq('id', id));
 
   Future<void> desarquivar(String id) =>
-      audited('desarquivar_conta', () =>
-          supabaseC.from('accounts').update({'archived': false}).eq('id', id));
+      audited('desarquivar_conta', () => supabaseC.from('accounts').update({'archived': false}).eq('id', id));
 
   /// As movimentações da conta não são apagadas: o `on delete set null` da
   /// 0005 as deixa sem conta. Elas continuam no histórico e param de mexer em
   /// saldo de conta — é exatamente o que o diálogo de confirmação avisa.
   Future<void> excluir(String id) =>
-      audited('excluir_conta_bancaria', () =>
-          supabaseC.from('accounts').delete().eq('id', id));
+      audited('excluir_conta_bancaria', () => supabaseC.from('accounts').delete().eq('id', id));
 
-  /// Grava a ordem arrastada. Uma chamada por conta, mas só das que mudaram.
+  /// Grava a ordem arrastada. Uma chamada por conta, mas só das que mudaram, e
+  /// todas ao mesmo tempo.
   Future<void> reordenar(List<Account> naNovaOrdem) =>
-      audited('reordenar_contas', () async {
-    for (var i = 0; i < naNovaOrdem.length; i++) {
-      final c = naNovaOrdem[i];
-      if (c.id == null || c.ordem == i) continue;
-      await supabaseC
-          .from('accounts')
-          .update({'sort_order': i}).eq('id', c.id!);
-    }
-  });
+      audited('reordenar_contas', () => Future.wait([
+        for (var i = 0; i < naNovaOrdem.length; i++)
+          if (naNovaOrdem[i] case final c when c.id != null && c.ordem != i)
+            supabaseC
+                .from('accounts')
+                .update({'sort_order': i}).eq('id', c.id!),
+      ]));
 
   /// Só uma conta pode ser padrão: desliga a anterior antes de ligar esta.
-  Future<void> definirPadrao(String id) =>
-      audited('definir_conta_padrao', () async {
+  Future<void> definirPadrao(String id) => audited('definir_conta_padrao', () async {
     await _desligarPadraoAtual(exceto: id);
     await supabaseC.from('accounts').update({'is_default': true}).eq('id', id);
   });
@@ -107,35 +120,91 @@ class AccountsRepository {
           .from('accounts')
           .update({'initial_balance': novoSaldoInicial}).eq('id', id));
 
-  /// Todo o histórico de conta até o fim de `mes`, que é o recorte que
-  /// `computeAccountMonth` espera: ele separa sozinho o que virou saldo de
-  /// abertura do que aconteceu dentro do mês.
-  ///
-  /// Compra no cartão (sem `account_id`) nem é trazida: ela não mexe em saldo
-  /// de conta nenhuma.
-  Future<List<Transaction>> historicoAteOFimDe(DateTime mes) async {
-    final inicioDoProximo = DateTime(mes.year, mes.month + 1);
-    try {
-      final linhas = await supabaseC
-          .from('transactions')
-          .select(
-            'id, date, type, amount, description, category, '
-            'account_id, confirmation_status, flow',
-          )
-          .eq('user_id', _uid)
-          .not('account_id', 'is', null)
-          .lt('date', inicioDoProximo.toIso8601String())
-          .order('date');
+  /// Os últimos meses lidos, do mesmo jeito que em MonthlyLedgerRepository.
+  static final _lidos = <DateTime, _Leitura>{};
 
-      return (linhas as List)
-          .cast<Map<String, dynamic>>()
-          .map(movimentacao)
-          .whereType<Transaction>()
-          .toList();
-    } catch (e) {
-      debugPrint('AccountsRepository: falha ao carregar o histórico — $e');
-      return const [];
+  /// O que `computeAccountMonth` precisa para o mês: as movimentações dele e, no
+  /// lugar de tudo que veio antes, uma linha de abertura por conta.
+  ///
+  /// A abertura é o saldo de hoje (view `account_balances`) menos o que
+  /// aconteceu do primeiro dia do mês em diante, como na tela inicial. Trazer o
+  /// histórico inteiro só para somá-lo ficava maior a cada mês de uso.
+  ///
+  /// Compra no cartão (sem `account_id`) fica de fora: ela não mexe em saldo de
+  /// conta nenhuma.
+  Future<List<Transaction>> historicoAteOFimDe(DateTime mes) async {
+    final inicio = DateTime(mes.year, mes.month);
+    final usuario = _uid;
+    final ((linhas, linhasEm), (saldos, saldosEm)) = await (
+      datado(() => LivroDoMes.desde(inicio)),
+      datado(FinanceRepository().accountsWithBalance),
+    ).wait;
+
+    _lidos.remove(inicio);
+    if (_lidos.length > 5) _lidos.remove(_lidos.keys.first);
+    return _montar(_lidos[inicio] = (
+      usuario: usuario,
+      mes: inicio,
+      linhas: linhas,
+      linhasEm: linhasEm,
+      saldos: saldos,
+      saldosEm: saldosEm,
+    ));
+  }
+
+  /// O mês já lido, com o que o cliente mudou na tela por cima. Nulo quando ele
+  /// ainda não foi lido.
+  static List<Transaction>? recalcular(DateTime mes) {
+    final lido = _lidos[mes];
+    if (lido == null || lido.usuario != supabaseC.auth.currentUser?.id) {
+      return null;
     }
+    return _montar(lido);
+  }
+
+  /// Ao sair da conta.
+  static void esquecer() => _lidos.clear();
+
+  static List<Transaction> _montar(_Leitura l) {
+    final mudancas = Mudancas.instancia;
+    final linhas = comMudancas(
+      l.linhas,
+      mudancas.depoisDe(l.linhasEm),
+      id: (x) => x['id'] as String?,
+      de: (x) => x,
+      cabe: (x) => entreDatas(x, de: l.mes),
+    );
+    final mudou = mudancas.depoisDe(l.saldosEm);
+    final proximo = DateTime(l.mes.year, l.mes.month + 1);
+
+    final doMes = <Transaction>[];
+    final desdeOInicio = <String, double>{};
+    for (final x in linhas) {
+      final conta = x['account_id'] as String?;
+      if (conta == null) continue;
+      desdeOInicio[conta] = (desdeOInicio[conta] ?? 0) + efeitoEmConta(x);
+      if (!entreDatas(x, ate: proximo)) continue;
+      if (movimentacao(x) case final t?) doMes.add(t);
+    }
+
+    // Em centavos inteiros: o resto da conta em ponto flutuante apareceria como
+    // "-R$ 0,00".
+    double emCentavos(double v) => (v * 100).round() / 100;
+    return [
+      for (final c in l.saldos)
+        Transaction(
+          id: 'abertura-${c.id}',
+          data: DateTime(l.mes.year, l.mes.month, 0),
+          valor: emCentavos((c.balance ?? 0) +
+              deltaEmConta(mudou, conta: c.id) -
+              c.initialBalance -
+              (desdeOInicio[c.id] ?? 0)),
+          descricao: 'Saldo anterior',
+          categoria: 'Outros',
+          contaId: c.id,
+        ),
+      ...doMes,
+    ];
   }
 
   /// Mesmas regras de sinal da view `transaction_effects`, repetidas aqui pelo

@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/controller/privacy_controller.dart';
+import 'package:spendify/view/shared/esqueleto.dart';
 
 /// Preferências de notificação — os sete alertas da seção 6 do PRD.
 ///
@@ -58,12 +59,12 @@ class NotificationPrefsScreen extends StatelessWidget {
                 color: textPrimary, fontSize: 17, fontWeight: FontWeight.w600)),
       ),
       body: Obx(() {
-        if (ctrl.carregando.value && ctrl.prefs.isEmpty) {
-          return const Center(child: CircularProgressIndicator());
+        if (ctrl.esperando) {
+          return const Esqueleto.tela(linhas: 7, altura: 64);
         }
 
         return RefreshIndicator(
-          onRefresh: ctrl.carregar,
+          onRefresh: ctrl.atualizar,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.only(top: 6, bottom: 40),

@@ -5,6 +5,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/controller/groups_controller/groups_controller.dart';
 import 'package:spendify/model/group_model.dart';
+import 'package:spendify/view/shared/esqueleto.dart';
 import 'package:spendify/view/splits/group_detail_screen.dart';
 
 class SplitsScreen extends StatelessWidget {
@@ -72,8 +73,8 @@ class SplitsScreen extends StatelessWidget {
       body: SafeArea(
         bottom: false,
         child: Obx(() {
-          if (ctrl.isLoading.value) {
-            return const Center(child: CircularProgressIndicator());
+          if (ctrl.esperando) {
+            return const Esqueleto.tela(linhas: 4, altura: 96);
           }
           if (ctrl.groups.isEmpty) {
             return _EmptyState(
@@ -83,7 +84,7 @@ class SplitsScreen extends StatelessWidget {
             );
           }
           return RefreshIndicator(
-            onRefresh: ctrl.fetchGroups,
+            onRefresh: ctrl.atualizar,
             color: AppColor.primary,
             child: ListView.separated(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 120),

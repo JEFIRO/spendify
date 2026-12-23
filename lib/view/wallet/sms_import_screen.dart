@@ -17,6 +17,7 @@ import 'package:spendify/data/repositories/transaction_repository.dart';
 import 'package:spendify/model/finance/card_import.dart';
 import 'package:spendify/model/finance_models.dart';
 import 'package:spendify/model/transaction_model.dart';
+import 'package:spendify/services/cache_de_leitura.dart';
 import 'package:spendify/view/accounts/account_label.dart';
 import 'package:spendify/view/cards/card_visual.dart';
 
@@ -53,22 +54,36 @@ class _SmsImportScreenState extends State<SmsImportScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _smsCtrl.scanSms());
-    _carregarContas();
+    _leitura.rodar();
   }
+
+  late final _leitura = LeituraDeTela(_carregarContas);
 
   Future<void> _carregarContas() async {
     try {
-      final contas = await FinanceRepository().accountsWithBalance();
-      final cartoes = await FinanceRepository().cards();
-      if (!mounted) return;
+      final (contas, cartoes) = await (
+        FinanceRepository().accountsWithBalance(),
+        FinanceRepository().cards(),
+      ).wait;
+      if (!mounted || LeituraDeTela.superada) return;
       setState(() {
         _contas = contas;
         _cartoes = cartoes;
-        _contaId = contas.isEmpty ? null : contas.first.id;
+        // A lista pode chegar de novo: a escolha da pessoa fica.
+        if (!contas.any((c) => c.id == _contaId)) {
+          _contaId = contas.isEmpty ? null : contas.first.id;
+        }
       });
     } catch (e) {
       debugPrint('SmsImportScreen: falha ao carregar contas — $e');
+      LeituraDeTela.falhou();
     }
+  }
+
+  @override
+  void dispose() {
+    _leitura.encerrar();
+    super.dispose();
   }
 
   Future<void> _importSelected() async {
@@ -395,6 +410,12 @@ class _SmsImportScreenState extends State<SmsImportScreen> {
                     children: [
                       if (_contas.isNotEmpty || _cartoes.isNotEmpty)
                         DropdownButtonFormField<String>(
+                          // Outra lista, outro campo: ele guarda a escolha
+                          // sozinho, e ela pode não estar mais entre as opções.
+                          key: ValueKey(Object.hashAll([
+                            for (final c in _contas) c.id,
+                            for (final c in _cartoes) c.id,
+                          ])),
                           isExpanded: true,
                           initialValue: _cartaoId != null
                               ? 'k:$_cartaoId'

@@ -173,7 +173,7 @@ class _CardsScreenState extends State<CardsScreen> {
 
     final visiveis = _visiveis;
     return RefreshIndicator(
-      onRefresh: ctrl.carregar,
+      onRefresh: ctrl.atualizar,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 104),
         children: [

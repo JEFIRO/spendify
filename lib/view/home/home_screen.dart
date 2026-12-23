@@ -9,6 +9,7 @@ import 'package:spendify/config/app_theme.dart';
 import 'package:spendify/controller/home_controller/home_controller.dart';
 import 'package:spendify/controller/finance/accounts_month_controller.dart';
 import 'package:spendify/controller/monthly/selected_month_controller.dart';
+import 'package:spendify/controller/permanentes.dart';
 import 'package:spendify/view/monthly/monthly_summary_header.dart';
 import 'package:spendify/view/monthly/monthly_tokens.dart';
 import 'package:spendify/view/monthly/monthly_transaction_list.dart';
@@ -85,7 +86,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
     // ao Início pela gaveta, precisa de números novos. Fora do build porque a
     // carga já mexe em estado observado.
     if (jaExistia) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => mes.carregar());
+      WidgetsBinding.instance.addPostFrameCallback((_) => _conferir());
     }
     // Preferências dos cards do Resumo (quais estão visíveis, quais estão
     // recolhidos) e as categorias de onde a rosca tira cor e ícone.
@@ -99,11 +100,17 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
     if (rota is PageRoute) observadorDeRotas.subscribe(this, rota);
   }
 
-  /// Voltou de outra tela. Confirmar uma pendência, pagar dívida, importar
-  /// planilha: qualquer uma pode ter mexido no dinheiro, e nem todas avisam o
-  /// mês. Reler aqui cobre todas; as contas vêm junto pela geração do mês.
+  /// Voltou de outra tela. O que se grava no app já refaz sozinho quem o leu;
+  /// aqui só falta saber se algo mudou por fora, em outro aparelho.
   @override
-  void didPopNext() => mes.carregar();
+  void didPopNext() => _conferir();
+
+  void _conferir() {
+    if (!mounted) return;
+    for (final c in [...permanentes, ctrl]) {
+      c.conferir();
+    }
+  }
 
   @override
   void dispose() {
@@ -244,7 +251,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
 
                       // De volta ao mês selecionado: os lançamentos
                       Obx(() {
-                        if (mes.carregando.value && mes.transacoes.isEmpty) {
+                        if (mes.esperando) {
                           return const SliverToBoxAdapter(
                               child: ListaCarregando());
                         }
@@ -487,7 +494,8 @@ class _MonthSummary extends StatelessWidget {
     final card = isDark ? _cardEscuro : const Color(0xFFF7F7F8);
 
     return Obx(() {
-      if (mes.carregando.value && mes.transacoes.isEmpty) {
+      // Sem as contas, o card "Contas" mostraria outra soma até elas chegarem.
+      if (mes.esperando || AccountsMonthController.instancia.esperando) {
         return _MonthSummaryShimmer(isDark: isDark);
       }
 

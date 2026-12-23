@@ -8,6 +8,7 @@
 import 'package:flutter/foundation.dart' show mergeSort;
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:spendify/controller/le_do_banco.dart';
 import 'package:spendify/controller/monthly/selected_month_controller.dart';
 import 'package:spendify/data/repositories/finance_repository.dart';
 import 'package:spendify/data/repositories/transaction_repository.dart';
@@ -19,7 +20,7 @@ import 'package:spendify/model/wallet/mudanca.dart';
 import 'package:spendify/model/wallet/settlement.dart';
 import 'package:spendify/services/mudancas.dart';
 
-class EntryListController extends GetxController {
+class EntryListController extends GetxController with LeDoBanco {
   EntryListController({
     required this.tipo,
     TransactionRepository? repo,
@@ -41,7 +42,8 @@ class EntryListController extends GetxController {
   static const chaveSempreVencidas = 'sempre_listar_vencidas';
   static const chaveBannerVencidas = 'banner_vencidas_oculto';
 
-  final carregando = false.obs;
+  @override
+  final carregando = true.obs;
   final linhas = <TransactionModel>[].obs;
 
   /// As fixas que ainda não viraram linha no banco. Só para mostrar: não dá
@@ -108,44 +110,41 @@ class EntryListController extends GetxController {
 
   // ── Carga ────────────────────────────────────────────────────────────────
 
-  /// O que veio do banco, sem as mudanças que ainda não estão nele.
-  var _doMes = const <TransactionModel>[];
-  var _atrasadas = const <TransactionModel>[];
+  /// O que veio do banco, sem as mudanças que ainda não estão nele, e de quando
+  /// é.
+  var _doMes = (const <TransactionModel>[], 0);
+  var _atrasadas = (const <TransactionModel>[], 0);
   var _ativas = const <RecurrenceModel>[];
   DateTime? _mesLido;
-  var _lidoEm = 0;
+  var _reordenar = false;
 
-  /// [reordenar] volta tudo para a ordem da data.
-  Future<void> carregar({bool reordenar = false}) async {
-    carregando.value = true;
+  @override
+  DateTime get assunto => mesSelecionado;
+
+  @override
+  Future<Mostrar> ler() async {
     final alvo = mesSelecionado;
-    final em = Mudancas.instancia.agora();
-    try {
-      final doMes = await _repo.doMes(mes: alvo, tipo: tipo.valorNoBanco);
-      final atrasadas = sempreVencidas.value
+    final (doMes, atrasadas, ativas) = await (
+      datado(() => _repo.doMes(mes: alvo, tipo: tipo.valorNoBanco)),
+      datado(() async => sempreVencidas.value
           ? await _repo.vencidasAntesDe(mes: alvo, tipo: tipo.valorNoBanco)
-          : const <TransactionModel>[];
+          : const <TransactionModel>[]),
+      // A previsão nunca derruba a lista: se as recorrências falharem, a tela
+      // segue com o que existe de fato.
+      _fin
+          .recurrences(onlyActive: true)
+          .then((r) => r, onError: (Object _) => const <RecurrenceModel>[]),
+    ).wait;
 
-      // O mês pode ter mudado enquanto a consulta estava no ar.
-      if (alvo != mesSelecionado) return;
-      if (reordenar || alvo != _mesLido) linhas.clear();
+    return () {
+      if (_reordenar || alvo != _mesLido) linhas.clear();
+      _reordenar = false;
       _doMes = doMes;
       _atrasadas = atrasadas;
+      _ativas = ativas;
       _mesLido = alvo;
-      _lidoEm = em;
       _refazer();
-
-      // A previsão vem depois das linhas reais e nunca derruba a lista: se
-      // as recorrências falharem, a tela segue com o que existe de fato.
-      try {
-        _ativas = await _fin.recurrences(onlyActive: true);
-      } catch (e) {
-        _ativas = const [];
-      }
-      _refazer();
-    } finally {
-      if (alvo == mesSelecionado) carregando.value = false;
-    }
+    };
   }
 
   /// Monta a lista: o que veio do banco com as mudanças da tela por cima. Não
@@ -154,12 +153,11 @@ class EntryListController extends GetxController {
     final mes = _mesLido;
     if (mes == null || mes != mesSelecionado) return;
 
-    final mudancas = Mudancas.instancia.depoisDe(_lidoEm);
     List<TransactionModel> com(
-            List<TransactionModel> base, bool Function(Linha) cabe) =>
+            (List<TransactionModel>, int) lidas, bool Function(Linha) cabe) =>
         comMudancas(
-          base,
-          mudancas,
+          lidas.$1,
+          Mudancas.instancia.depoisDe(lidas.$2),
           id: (t) => t.id,
           de: TransactionModel.fromJson,
           cabe: (l) => l['type'] == tipo.valorNoBanco && cabe(l),
@@ -205,9 +203,12 @@ class EntryListController extends GetxController {
     return ordem;
   }
 
-  /// O puxar para atualizar: relê a lista e o mês da tela inicial.
-  Future<void> recarregarTudo() =>
-      Future.wait([carregar(reordenar: true), _mes.carregar()]);
+  /// O puxar para atualizar: relê a lista e o mês da tela inicial, e tudo volta
+  /// para a ordem da data.
+  Future<void> recarregarTudo() {
+    _reordenar = true;
+    return Future.wait([atualizar(), _mes.atualizar()]);
+  }
 
   // ── O que a tela mostra ──────────────────────────────────────────────────
 

@@ -65,7 +65,7 @@ class CardDeUltimasDespesas extends StatelessWidget {
             aoEscolher: () => prefs.ocultar(CardDoResumo.ultimasDespesas),
           ),
         ],
-        filho: mes.carregando.value && mes.transacoes.isEmpty
+        filho: mes.esperando
             ? const EsqueletoDoCard(linhas: 4, alturaDaLinha: 56)
             : despesas.isEmpty
                 ? VazioDoCard(

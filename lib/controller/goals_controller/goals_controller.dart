@@ -1,15 +1,18 @@
-import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:spendify/controller/home_controller/home_controller.dart';
+import 'package:spendify/controller/le_do_banco.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/model/spending_goal_model.dart';
 import 'package:spendify/services/notification_service.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
+import 'package:uuid/uuid.dart';
 
-class GoalsController extends GetxController {
+class GoalsController extends GetxController with LeDoBanco {
   var goals = <SpendingGoal>[].obs;
-  var isLoading = false.obs;
+
+  @override
+  final carregando = false.obs;
 
   // Lazily resolve HomeController when needed to avoid registration-order issues
   HomeController get _homeC => Get.find<HomeController>();
@@ -17,63 +20,68 @@ class GoalsController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    fetchGoals();
+    carregar();
   }
 
-  Future<void> fetchGoals() async {
-    isLoading.value = true;
-    try {
-      final userId = supabaseC.auth.currentUser?.id;
-      if (userId == null) return;
-      final response = await supabaseC
-          .from('spending_goals')
-          .select()
-          .eq('user_id', userId)
-          .order('created_at', ascending: false);
+  @override
+  Future<Mostrar> ler() async {
+    final userId = supabaseC.auth.currentUser?.id;
+    if (userId == null) return () {};
+    final linhas = await supabaseC
+        .from('spending_goals')
+        .select('id, user_id, category, limit_amount, period')
+        .eq('user_id', userId)
+        .order('created_at', ascending: false);
+    return () =>
+        goals.assignAll([for (final l in linhas) SpendingGoal.fromMap(l)]);
+  }
 
-      goals.value = response.map((map) => SpendingGoal.fromMap(map)).toList();
-    } catch (e) {
-      debugPrint('Error fetching goals: $e');
+  @override
+  void aoFalhar(Object erro) =>
       CustomToast.errorToast('Erro', 'Não foi possível carregar os limites');
-    } finally {
-      isLoading.value = false;
-    }
-  }
 
   Future<void> addGoal({
     required String category,
     required double limitAmount,
     required String period,
-  }) => audited('criar_limite', () async {
-    try {
-      final userId = supabaseC.auth.currentUser?.id;
-      if (userId == null) return;
-      await supabaseC.from('spending_goals').insert({
-        'user_id': userId,
-        'category': category,
-        'limit_amount': limitAmount,
-        'period': period,
-      });
-      await fetchGoals();
-      CustomToast.successToast('Limite definido', 'Limite salvo');
-    } catch (e) {
-      AuditLogger.marcarFalha(e);
-      debugPrint('Error adding goal: $e');
-      CustomToast.errorToast('Erro', 'Não foi possível salvar o limite');
-    }
-  });
+  }) async {
+    final userId = supabaseC.auth.currentUser?.id;
+    if (userId == null) return;
+    final novo = SpendingGoal(
+      id: const Uuid().v4(),
+      userId: userId,
+      category: category,
+      limitAmount: limitAmount,
+      period: period,
+    );
+    await mudar(
+      goals,
+      (atual) => [novo, ...atual],
+      gravar: () => audited(
+        'criar_limite',
+        () => supabaseC.from('spending_goals').upsert(
+          {'id': novo.id, ...novo.toMap()},
+          ignoreDuplicates: true,
+        ),
+      ),
+      falhou: 'Não foi possível salvar o limite.',
+      deu: () => CustomToast.successToast('Limite definido', 'Limite salvo'),
+    );
+  }
 
-  Future<void> deleteGoal(String goalId) => audited('excluir_limite', () async {
-    try {
-      await supabaseC.from('spending_goals').delete().eq('id', goalId);
-      goals.removeWhere((g) => g.id == goalId);
-      CustomToast.successToast('Excluído', 'Limite removido');
-    } catch (e) {
-      AuditLogger.marcarFalha(e);
-      debugPrint('Error deleting goal: $e');
-      CustomToast.errorToast('Erro', 'Não foi possível excluir o limite');
-    }
-  });
+  Future<void> deleteGoal(String goalId) async {
+    await mudar(
+      goals,
+      (atual) => [
+        for (final g in atual)
+          if (g.id != goalId) g,
+      ],
+      gravar: () => audited('excluir_limite',
+          () => supabaseC.from('spending_goals').delete().eq('id', goalId)),
+      falhou: 'Não foi possível excluir o limite.',
+      deu: () => CustomToast.successToast('Excluído', 'Limite removido'),
+    );
+  }
 
   /// Returns current spending for a goal's category & period from cached transactions.
   double currentSpending(SpendingGoal goal) {

@@ -81,7 +81,7 @@ class _MonthlyScreenState extends State<MonthlyScreen> {
           // ── Abaixo, rolável ────────────────────────────────────────────
           Expanded(
             child: Obx(() {
-              if (ctrl.carregando.value && ctrl.transacoes.isEmpty) {
+              if (ctrl.esperando) {
                 return const ListaCarregando();
               }
               if (ctrl.transacoes.isEmpty) {

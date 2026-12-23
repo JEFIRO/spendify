@@ -4,6 +4,8 @@
 // Ficam fora das telas porque três delas abrem os mesmos diálogos — a lista, o
 // card e a tela de detalhes. Uma cópia só, um texto só.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:spendify/config/formatters.dart';
@@ -140,7 +142,7 @@ Future<void> confirmarArquivamento(BuildContext context, Account conta) async {
         'desarquivar depois.',
     rotuloConfirmar: 'Arquivar',
   );
-  if (ok) await AccountsMonthController.instancia.arquivar(conta);
+  if (ok) unawaited(AccountsMonthController.instancia.arquivar(conta));
 }
 
 // ── Excluir ──────────────────────────────────────────────────────────────────
@@ -157,7 +159,7 @@ Future<void> confirmarExclusao(BuildContext context, Account conta) async {
     corConfirmar: ContasTokens.negativo,
   );
   if (!ok) return;
-  await AccountsMonthController.instancia.excluir(conta);
+  unawaited(AccountsMonthController.instancia.excluir(conta));
   // A tela de detalhes não sobrevive à conta que ela mostra.
   if (Get.currentRoute.contains('ContaDetalhesScreen')) Get.back<void>();
 }
@@ -225,7 +227,7 @@ Future<void> abrirAjusteDeSaldo(BuildContext context, Account conta) async {
   );
 
   if (confirmou == true) {
-    await ctrl.ajustarSaldo(conta, valorDeMoeda(campo.text));
+    unawaited(ctrl.ajustarSaldo(conta, valorDeMoeda(campo.text)));
   }
   campo.dispose();
 }

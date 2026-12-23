@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:spendify/auditoria/audit_logger.dart';
 import '../../main.dart';
+import '../../services/cache_de_leitura.dart';
 
 /// As operações da seção 10 do PRD: auditoria, consentimento, preferências de
 /// alerta, exportação e exclusão da conta.
@@ -60,29 +62,34 @@ class PrivacyRepository {
     return rows.map<Map<String, dynamic>>(Map<String, dynamic>.from).toList();
   }
 
-  Future<void> aceitar(String tipo, String versao) =>
-      audited('aceitar_termo', () async {
-    await supabaseC.from('consents').insert({
+  /// [id] é posto por quem chama: repetir não registra duas vezes.
+  Future<void> aceitar(String tipo, String versao, {required String id}) => audited('aceitar_termo', () async {
+    await supabaseC.from('consents').upsert({
+      'id': id,
       'user_id': _uid,
       'tipo': tipo,
       'versao': versao,
-    });
+    }, ignoreDuplicates: true);
     await registrar(acao: 'aceitou_consentimento', entidade: 'consents',
         depois: {'tipo': tipo, 'versao': versao});
   });
 
   // ------------------------------------------------- preferências de alerta
 
-  Future<Map<String, dynamic>> preferencias() async {
-    final row = await supabaseC
-        .from('notification_preferences')
-        .select()
-        .eq('user_id', _uid)
-        .maybeSingle();
-    if (row != null) return Map<String, dynamic>.from(row);
+  Future<Map<String, dynamic>> preferencias() async =>
+      await _gravadas() ??
+      await LeituraDeTela.direto(
+          () async => await _gravadas() ?? await _comOsPadroes());
 
-    // Primeira vez: cria com os padrões da tabela. Sem isto a tela abriria
-    // vazia e o cliente pensaria que nenhum alerta está ligado.
+  Future<Map<String, dynamic>?> _gravadas() => supabaseC
+      .from('notification_preferences')
+      .select()
+      .eq('user_id', _uid)
+      .maybeSingle();
+
+  /// Primeira vez: cria com os padrões da tabela. Sem isto a tela abriria vazia
+  /// e o cliente pensaria que nenhum alerta está ligado.
+  Future<Map<String, dynamic>> _comOsPadroes() async {
     final criado = await supabaseC
         .from('notification_preferences')
         .insert({'user_id': _uid})
@@ -91,8 +98,7 @@ class PrivacyRepository {
     return Map<String, dynamic>.from(criado);
   }
 
-  Future<void> salvarPreferencia(String campo, bool valor) =>
-      audited('alterar_aviso', () async {
+  Future<void> salvarPreferencia(String campo, bool valor) => audited('alterar_aviso', () async {
     await supabaseC.from('notification_preferences').update({
       campo: valor,
       'atualizado_em': DateTime.now().toIso8601String(),
@@ -102,10 +108,10 @@ class PrivacyRepository {
   // ------------------------------------------------------------- exportação
 
   /// Todos os dados do cliente, em JSON.
-  Future<Map<String, dynamic>> exportarTudo() =>
-      audited('exportar_dados', () async {
+  Future<Map<String, dynamic>> exportarTudo() => audited('exportar_dados', () async {
     final j = await supabaseC.rpc('export_my_data');
-    await registrar(acao: 'exportou_dados', entidade: 'users');
+    // Nunca lança, e quem pediu os dados não precisa esperar por ele.
+    unawaited(registrar(acao: 'exportou_dados', entidade: 'users'));
     return Map<String, dynamic>.from(j as Map);
   });
 
@@ -115,8 +121,7 @@ class PrivacyRepository {
   // --------------------------------------------------------------- exclusão
 
   /// Apaga a conta e os dados. Não tem volta.
-  Future<Map<String, dynamic>> excluirConta() =>
-      audited('excluir_conta', () async {
+  Future<Map<String, dynamic>> excluirConta() => audited('excluir_conta', () async {
     final j = await supabaseC.rpc('delete_my_account');
     return Map<String, dynamic>.from(j as Map);
   });

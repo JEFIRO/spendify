@@ -9,6 +9,7 @@ import 'package:spendify/controller/finance/report_controller.dart';
 import 'package:spendify/controller/plan_controller.dart';
 import 'package:spendify/model/month_report_model.dart';
 import 'package:spendify/view/finance/finance_widgets.dart';
+import 'package:spendify/view/shared/esqueleto.dart';
 
 class ReportScreen extends StatelessWidget {
   /// Nulo = o relatório do próprio usuário.
@@ -46,19 +47,17 @@ class ReportScreen extends StatelessWidget {
       body: Obx(() {
         final r = ctrl.relatorio.value;
 
-        if (ctrl.carregando.value && r == null) {
-          return const Center(child: CircularProgressIndicator());
-        }
-
         return RefreshIndicator(
-          onRefresh: ctrl.carregar,
+          onRefresh: ctrl.atualizar,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(18, 8, 18, 36),
             children: [
               _Navegador(ctrl: ctrl, cores: cores),
               const SizedBox(height: 18),
-              if (r == null)
+              if (ctrl.esperando)
+                const Esqueleto(bloco: 150, linhas: 3, altura: 120)
+              else if (r == null)
                 _Fechada(
                     cores: cores,
                     titulo: 'Não deu para carregar',

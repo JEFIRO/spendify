@@ -10,6 +10,7 @@
 // monta `AccountModel` em dez lugares com construtor const e três campos. Um
 // construtor de dezesseis campos obrigatórios quebraria todos eles.
 
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:spendify/model/finance_models.dart';
@@ -307,6 +308,14 @@ class Account {
         arquivada: arquivada ?? this.arquivada,
         ordem: ordem ?? this.ordem,
       );
+
+  /// Reler as contas e achar tudo igual não pode redesenhar a tela.
+  @override
+  bool operator ==(Object other) =>
+      other is Account && other.id == id && mapEquals(other.toRow(), toRow());
+
+  @override
+  int get hashCode => id.hashCode;
 
   /// As duas primeiras letras significativas do nome, para o avatar sem logo.
   /// Mesma regra do catálogo de bancos: "Reserva de emergência" vira "RE",

@@ -25,21 +25,18 @@ class AdviceRepository {
   /// As minhas, como cliente.
   Future<List<Recommendation>> minhasRecomendacoes() => recomendacoes(_uid);
 
-  Future<void> recomendar({
-    required String clientId,
-    required String titulo,
-    String? corpo,
-    DateTime? mes,
-  }) => audited('recomendar', () async {
-    await supabaseC.from('recommendations').insert({
-      'professional_id': _uid,
-      'client_id': clientId,
-      'title': titulo,
-      if (corpo != null && corpo.trim().isNotEmpty) 'body': corpo.trim(),
+  /// O id nasce na tela: repetir não recomenda duas vezes.
+  Future<void> recomendar(Recommendation r, {DateTime? mes}) => audited('recomendar', () async {
+    await supabaseC.from('recommendations').upsert({
+      'id': r.id,
+      'professional_id': r.professionalId,
+      'client_id': r.clientId,
+      'title': r.title,
+      if (r.body != null) 'body': r.body,
       if (mes != null)
         'reference_month':
             DateTime(mes.year, mes.month).toIso8601String().split('T').first,
-    });
+    }, ignoreDuplicates: true);
   });
 
   /// A decisão do cliente. `decided_at` quem põe é o gatilho, não nós.
@@ -71,32 +68,26 @@ class AdviceRepository {
 
   Future<List<Meeting>> minhasReunioes() => reunioes(_uid);
 
-  Future<void> marcar({
-    required String clientId,
-    required DateTime quando,
-    String? observacoes,
-    String? link,
-  }) => audited('marcar_reuniao', () async {
-    await supabaseC.from('meetings').insert({
-      'professional_id': _uid,
-      'client_id': clientId,
-      'scheduled_at': quando.toUtc().toIso8601String(),
-      if (observacoes != null && observacoes.trim().isNotEmpty)
-        'notes': observacoes.trim(),
-      if (link != null && link.trim().isNotEmpty) 'external_link': link.trim(),
-    });
+  /// O id nasce na tela: repetir não marca duas vezes.
+  Future<void> marcar(Meeting m) => audited('marcar_reuniao', () async {
+    await supabaseC.from('meetings').upsert({
+      'id': m.id,
+      'professional_id': m.professionalId,
+      'client_id': m.clientId,
+      'scheduled_at': m.scheduledAt.toUtc().toIso8601String(),
+      if (m.notes != null) 'notes': m.notes,
+      if (m.externalLink != null) 'external_link': m.externalLink,
+    }, ignoreDuplicates: true);
   });
 
   /// O que o cliente quer tratar. É o único campo que ele mexe.
-  Future<void> anotarNaReuniao(String id, String texto) =>
-      audited('anotar_na_reuniao', () async {
+  Future<void> anotarNaReuniao(String id, String texto) => audited('anotar_na_reuniao', () async {
     await supabaseC
         .from('meetings')
         .update({'client_notes': texto.trim()}).eq('id', id);
   });
 
-  Future<void> mudarEstado(String id, String estado) =>
-      audited('mudar_reuniao', () async {
+  Future<void> mudarEstado(String id, String estado) => audited('mudar_reuniao', () async {
     await supabaseC.from('meetings').update({'status': estado}).eq('id', id);
   });
 

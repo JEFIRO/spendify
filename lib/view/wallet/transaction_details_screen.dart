@@ -143,6 +143,7 @@ class TransactionDetailsScreen extends StatelessWidget {
 
   Future<void> _confirmDelete(BuildContext ctx, TransactionController txCtrl,
       bool isDark, Color primary, Color muted) async {
+    final linha = txCtrl.linhaInteira(transaction['id'].toString());
     final ok = await Get.dialog<bool>(AlertDialog(
       backgroundColor: isDark ? AppColor.darkCard : Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -163,7 +164,7 @@ class TransactionDetailsScreen extends StatelessWidget {
       ],
     ));
     if (ok == true) {
-      txCtrl.deleteTransaction(transaction['id'].toString());
+      txCtrl.deleteTransaction(linha);
       Get.back(); // pop details screen
     }
   }

@@ -129,6 +129,8 @@ Future<void> abrirFolha(
               // elevatedButtonTheme, que já é o botão primário do sistema.
               ElevatedButton(
                 onPressed: () {
+                  // O segundo toque chega com a folha já saindo.
+                  if (ModalRoute.isCurrentOf(ctx) == false) return;
                   onConfirmar();
                   Navigator.of(ctx).pop();
                 },

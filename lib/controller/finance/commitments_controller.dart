@@ -6,6 +6,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:spendify/controller/le_do_banco.dart';
 import 'package:spendify/data/repositories/finance_repository.dart';
 import 'package:spendify/data/repositories/transaction_repository.dart';
 import 'package:spendify/main.dart';
@@ -13,8 +14,9 @@ import 'package:spendify/model/finance_models.dart';
 import 'package:spendify/model/wallet/mudanca.dart';
 import 'package:spendify/view/shared/acao_imediata.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
+import 'package:uuid/uuid.dart';
 
-class CommitmentsController extends GetxController {
+class CommitmentsController extends GetxController with LeDoBanco {
   final _repo = FinanceRepository();
   final _tx = TransactionRepository();
 
@@ -22,8 +24,8 @@ class CommitmentsController extends GetxController {
   final RxList<RecurrenceModel> recorrencias = <RecurrenceModel>[].obs;
   final RxList<AccountModel> contas = <AccountModel>[].obs;
 
+  @override
   final RxBool carregando = false.obs;
-  final RxBool salvando = false.obs;
 
   /// Quanto ainda se deve, somado.
   double get totalDevido =>
@@ -52,24 +54,23 @@ class CommitmentsController extends GetxController {
     carregar();
   }
 
-  Future<void> carregar() async {
-    carregando.value = true;
-    try {
-      final r = await Future.wait([
-        _repo.debts(onlyActive: false),
-        _repo.recurrences(onlyActive: false),
-        _repo.accountsWithBalance(),
-      ]);
-      dividas.value = r[0] as List<DebtModel>;
-      recorrencias.value = r[1] as List<RecurrenceModel>;
-      contas.value = r[2] as List<AccountModel>;
-    } catch (e) {
-      debugPrint('CommitmentsController: falha ao carregar — $e');
-      CustomToast.errorToast('Erro', 'Não foi possível carregar.');
-    } finally {
-      carregando.value = false;
-    }
+  @override
+  Future<Mostrar> ler() async {
+    final (dividas, recorrencias, contas) = await (
+      _repo.debts(onlyActive: false),
+      _repo.recurrences(onlyActive: false),
+      _repo.accountsWithBalance(),
+    ).wait;
+    return () {
+      this.dividas.assignAll(dividas);
+      this.recorrencias.assignAll(recorrencias);
+      this.contas.assignAll(contas);
+    };
   }
+
+  @override
+  void aoFalhar(Object erro) =>
+      CustomToast.errorToast('Erro', 'Não foi possível carregar.');
 
   // ── dívidas ───────────────────────────────────────────────────────────
 
@@ -85,30 +86,28 @@ class CommitmentsController extends GetxController {
     final userId = supabaseC.auth.currentUser?.id;
     if (userId == null || nome.trim().isEmpty) return;
 
-    salvando.value = true;
-    try {
-      await _repo.createDebt(DebtModel(
-        userId: userId,
-        name: nome.trim(),
-        creditor: credor.trim().isEmpty ? nome.trim() : credor.trim(),
-        originalAmount: total,
-        // Uma dívida cadastrada no diagnóstico começa devendo tudo: o que
-        // já foi pago antes do app não está registrado em lugar nenhum.
-        remainingAmount: total,
-        installmentAmount: parcela,
-        installmentsTotal: parcelas,
-        interestRate: juros,
-        dueDay: diaDoVencimento,
-        startedOn: DateTime.now(),
-      ));
-      await carregar();
-      CustomToast.successToast('Pronto', 'Dívida cadastrada.');
-    } catch (e) {
-      debugPrint('CommitmentsController: falha ao criar dívida — $e');
-      CustomToast.errorToast('Erro', 'Não foi possível cadastrar.');
-    } finally {
-      salvando.value = false;
-    }
+    final nova = DebtModel(
+      id: const Uuid().v4(),
+      userId: userId,
+      name: nome.trim(),
+      creditor: credor.trim().isEmpty ? nome.trim() : credor.trim(),
+      originalAmount: total,
+      // Uma dívida cadastrada no diagnóstico começa devendo tudo: o que
+      // já foi pago antes do app não está registrado em lugar nenhum.
+      remainingAmount: total,
+      installmentAmount: parcela,
+      installmentsTotal: parcelas,
+      interestRate: juros,
+      dueDay: diaDoVencimento,
+      startedOn: DateTime.now(),
+    );
+    await mudar(
+      dividas,
+      (atual) => [nova, ...atual],
+      gravar: () => _repo.createDebt(nova),
+      falhou: 'Não foi possível cadastrar a dívida.',
+      deu: () => CustomToast.successToast('Pronto', 'Dívida cadastrada.'),
+    );
   }
 
   Future<bool> pagarParcela({
@@ -116,29 +115,26 @@ class CommitmentsController extends GetxController {
     required String contaId,
     required double valor,
   }) async {
-    salvando.value = true;
-    try {
-      await _tx.payDebtInstallment(
+    if (valor <= 0) {
+      CustomToast.errorToast(
+          'Não deu', 'O valor da parcela precisa ser maior que zero.');
+      return false;
+    }
+    final id = const Uuid().v4();
+    return mudar(
+      dividas,
+      (atual) => [
+        for (final d in atual) d.id == divida.id ? d.comParcelaPaga(valor) : d,
+      ],
+      gravar: () => _tx.payDebtInstallment(
+        id: id,
         debt: divida,
         fromAccountId: contaId,
         amount: valor,
-      );
-      await carregar();
-      CustomToast.successToast('Pronto', 'Parcela registrada.');
-      return true;
-    } on ArgumentError catch (e) {
-      CustomToast.errorToast('Não deu', e.message.toString());
-      return false;
-    } catch (e) {
-      // Mostra o erro real na tela. Rodando pelo Android Studio o debugPrint
-      // não chega no logcat, então um toast genérico aqui deixa quem está
-      // testando sem informação nenhuma.
-      debugPrint('CommitmentsController: falha ao pagar parcela — $e');
-      CustomToast.errorToast('Erro ao registrar', e.toString());
-      return false;
-    } finally {
-      salvando.value = false;
-    }
+      ),
+      falhou: 'Não foi possível registrar a parcela.',
+      deu: () => CustomToast.successToast('Pronto', 'Parcela registrada.'),
+    );
   }
 
   // ── recorrências ──────────────────────────────────────────────────────
@@ -154,46 +150,40 @@ class CommitmentsController extends GetxController {
     final userId = supabaseC.auth.currentUser?.id;
     if (userId == null || descricao.trim().isEmpty) return;
 
-    salvando.value = true;
-    try {
-      await _repo.createRecurrence(RecurrenceModel(
-        userId: userId,
-        description: descricao.trim(),
-        amount: valor,
-        type: tipo,
-        category: categoria,
-        dayOfMonth: diaDoMes,
-        accountId: contaId,
-        startDate: DateTime.now(),
-      ));
-      await carregar();
-      CustomToast.successToast('Pronto', 'Recorrência cadastrada.');
-    } catch (e) {
-      debugPrint('CommitmentsController: falha ao criar recorrência — $e');
-      CustomToast.errorToast('Erro', 'Não foi possível cadastrar.');
-    } finally {
-      salvando.value = false;
-    }
+    final nova = RecurrenceModel(
+      id: const Uuid().v4(),
+      userId: userId,
+      description: descricao.trim(),
+      amount: valor,
+      type: tipo,
+      category: categoria,
+      dayOfMonth: diaDoMes,
+      accountId: contaId,
+      startDate: DateTime.now(),
+    );
+    await mudar(
+      recorrencias,
+      // Na ordem em que o banco devolve.
+      (atual) => [...atual, nova]
+        ..sort((a, b) => b.dayOfMonth.compareTo(a.dayOfMonth)),
+      gravar: () => _repo.createRecurrence(nova),
+      falhou: 'Não foi possível cadastrar a conta fixa.',
+      deu: () => CustomToast.successToast('Pronto', 'Recorrência cadastrada.'),
+    );
   }
 
   /// Pausar em vez de apagar: a recorrência que parou de valer ainda
   /// explica os lançamentos que ela gerou no passado.
   Future<void> alternarAtiva(RecurrenceModel r) async {
     if (r.id == null) return;
-    void mostrar(RecurrenceModel como) {
-      final i = recorrencias.indexWhere((x) => x.id == r.id);
-      if (i >= 0) recorrencias[i] = como;
-    }
-
-    mostrar(RecurrenceModel.fromJson(
-        {...r.toInsert(), 'id': r.id, 'active': !r.active}));
-    try {
-      await _repo.setRecurrenceActive(r.id!, !r.active);
-    } catch (e) {
-      debugPrint('CommitmentsController: falha ao pausar — $e');
-      mostrar(r);
-      CustomToast.errorToast('Erro', 'Não foi possível alterar.');
-    }
+    final outra = RecurrenceModel.fromJson(
+        {...r.toInsert(), 'id': r.id, 'active': !r.active});
+    await mudar(
+      recorrencias,
+      (atual) => [for (final x in atual) x.id == r.id ? outra : x],
+      gravar: () => _repo.setRecurrenceActive(r.id!, !r.active),
+      falhou: 'Não foi possível alterar a conta fixa.',
+    );
   }
 
   /// Lança a recorrência no mês atual, como pendente. O PRD exige que o

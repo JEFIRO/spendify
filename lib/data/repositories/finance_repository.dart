@@ -41,16 +41,15 @@ class FinanceRepository {
         .toList());
   }
 
-  Future<AccountModel> createAccount(AccountModel a) =>
-      audited('criar_conta_bancaria', () async {
-    final row =
-        await supabaseC.from('accounts').insert(a.toInsert()).select().single();
-    return AccountModel.fromJson(row);
-  });
+  /// Com o id já posto por quem chama, repetir não cadastra duas vezes.
+  Future<void> createAccount(AccountModel a) => audited(
+      'criar_conta_bancaria',
+      () => supabaseC.from('accounts').upsert(
+          {if (a.id != null) 'id': a.id, ...a.toInsert()},
+          ignoreDuplicates: true));
 
   Future<void> archiveAccount(String id) =>
-      audited('arquivar_conta', () =>
-          supabaseC.from('accounts').update({'archived': true}).eq('id', id));
+      audited('arquivar_conta', () => supabaseC.from('accounts').update({'archived': true}).eq('id', id));
 
   // ─────────────────────────────────────────────────────────── cartões
 
@@ -71,10 +70,13 @@ class FinanceRepository {
     return row == null ? null : CardModel.fromJson(row);
   }
 
-  Future<CardModel> createCard(CardModel c) =>
-      audited('criar_cartao', () async {
-    final row =
-        await supabaseC.from('cards').insert(c.toInsert()).select().single();
+  /// Com o id já posto por quem chama, repetir não cadastra duas vezes.
+  Future<CardModel> createCard(CardModel c) => audited('criar_cartao', () async {
+    final row = await supabaseC
+        .from('cards')
+        .upsert({if (c.id != null) 'id': c.id, ...c.toInsert()})
+        .select()
+        .single();
     return CardModel.fromJson(row);
   });
 
@@ -191,12 +193,12 @@ class FinanceRepository {
     return rows.map<DebtModel>((r) => DebtModel.fromJson(r)).toList();
   }
 
-  Future<DebtModel> createDebt(DebtModel d) =>
-      audited('criar_divida', () async {
-    final row =
-        await supabaseC.from('debts').insert(d.toInsert()).select().single();
-    return DebtModel.fromJson(row);
-  });
+  /// Com o id já posto por quem chama, repetir não cadastra duas vezes.
+  Future<void> createDebt(DebtModel d) => audited(
+      'criar_divida',
+      () => supabaseC.from('debts').upsert(
+          {if (d.id != null) 'id': d.id, ...d.toInsert()},
+          ignoreDuplicates: true));
 
   // ───────────────────────────────────────────────────────── recorrências
 
@@ -209,26 +211,21 @@ class FinanceRepository {
         .toList();
   }
 
-  Future<RecurrenceModel> createRecurrence(RecurrenceModel r) =>
-      audited('criar_conta_fixa', () async {
-    final row = await supabaseC
-        .from('recurrences')
-        .insert(r.toInsert())
-        .select()
-        .single();
-    return RecurrenceModel.fromJson(row);
-  });
+  /// Com o id já posto por quem chama, repetir não cadastra duas vezes.
+  Future<void> createRecurrence(RecurrenceModel r) => audited(
+      'criar_conta_fixa',
+      () => supabaseC.from('recurrences').upsert(
+          {if (r.id != null) 'id': r.id, ...r.toInsert()},
+          ignoreDuplicates: true));
 
   Future<void> setRecurrenceActive(String id, bool ativa) =>
-      audited('ligar_conta_fixa', () =>
-          supabaseC.from('recurrences').update({'active': ativa}).eq('id', id));
+      audited('ligar_conta_fixa', () => supabaseC.from('recurrences').update({'active': ativa}).eq('id', id));
 
   /// Atualiza o molde que gera os meses que ainda não existem.
   ///
   /// Corrigir as ocorrências já criadas não basta: sem isto, o mês seguinte
   /// nasceria com os dados antigos.
-  Future<void> updateRecurrence(String id, Map<String, dynamic> campos) =>
-      audited('editar_conta_fixa', () async {
+  Future<void> updateRecurrence(String id, Map<String, dynamic> campos) => audited('editar_conta_fixa', () async {
     if (campos.isEmpty) return;
     await supabaseC
         .from('recurrences')

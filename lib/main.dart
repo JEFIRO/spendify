@@ -11,6 +11,7 @@ import 'package:spendify/config/identidade.dart';
 import 'package:spendify/config/app_theme.dart';
 import 'package:spendify/controller/theme_controller.dart';
 import 'package:spendify/routes/app_pages.dart';
+import 'package:spendify/services/cache_de_leitura.dart';
 import 'package:spendify/services/connectivity_service.dart';
 import 'package:spendify/services/notification_service.dart';
 import 'package:spendify/services/registro_de_rede.dart';
@@ -39,16 +40,17 @@ Future<void> _abrir() async {
   await Supabase.initialize(
     url: supaUri!,
     anonKey: supaAnon!,
-    // Mede cada chamada. No release só a auditoria do piloto a lê, e só depois
-    // do aceite do termo.
-    httpClient: RegistroDeRede(),
+    // O registro mede o que chega a ir à rede. No release só a auditoria do
+    // piloto o lê, e só depois do aceite do termo.
+    httpClient: CacheDeLeitura(RegistroDeRede()),
   );
   await iniciarAuditoria(supabaseC);
 
   runApp(const MyApp());
 }
 
-final supabaseC = Supabase.instance.client;
+SupabaseClient get supabaseC =>
+    LeituraDeTela.cliente ?? Supabase.instance.client;
 final scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
 
 class MyApp extends StatelessWidget {

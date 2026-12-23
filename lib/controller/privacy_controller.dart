@@ -1,13 +1,15 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:uuid/uuid.dart';
 
 import 'package:spendify/auditoria/audit_logger.dart';
 import '../data/repositories/privacy_repository.dart';
 import '../services/csv_seguro.dart';
 import '../widgets/toast/custom_toast.dart';
+import 'le_do_banco.dart';
 
 /// A versão dos textos que o cliente aceitou.
 ///
@@ -15,14 +17,16 @@ import '../widgets/toast/custom_toast.dart';
 /// consentimento apontar para algo que o cliente nunca leu.
 const String versaoDosTextos = '2026-12-4';
 
-class PrivacyController extends GetxController {
+class PrivacyController extends GetxController with LeDoBanco {
   PrivacyController({PrivacyRepository? repo})
       : _repo = repo ?? const PrivacyRepository();
 
   final PrivacyRepository _repo;
 
-  final prefs = <String, bool>{}.obs;
+  /// Os alertas que o cliente deixou ligados.
+  final _ligados = <String>[].obs;
   final consentimentos = <Map<String, dynamic>>[].obs;
+  @override
   final carregando = false.obs;
   final exportando = false.obs;
 
@@ -43,46 +47,53 @@ class PrivacyController extends GetxController {
     carregar();
   }
 
-  Future<void> carregar() async {
-    carregando.value = true;
-    try {
-      final p = await _repo.preferencias();
-      prefs.value = {
-        for (final k in alertas.keys) k: p[k] == true,
-      };
-      consentimentos.value = await _repo.consentimentos();
-    } catch (e) {
-      CustomToast.errorToast('Não deu para carregar', 'Puxe para tentar de novo.');
-    } finally {
-      carregando.value = false;
-    }
+  @override
+  Future<Mostrar> ler() async {
+    final (gravadas, aceites) =
+        await (_repo.preferencias(), _repo.consentimentos()).wait;
+    return () {
+      _ligados.assignAll(alertas.keys.where((k) => gravadas[k] == true));
+      consentimentos.assignAll(aceites);
+    };
   }
 
-  bool ligado(String campo) => prefs[campo] ?? true;
+  @override
+  void aoFalhar(Object erro) => CustomToast.errorToast(
+      'Não deu para carregar', 'Puxe para tentar de novo.');
 
-  Future<void> alternar(String campo, bool valor) =>
-      audited('alterar_aviso', otimista: true, () async {
-    final antes = ligado(campo);
-    prefs[campo] = valor; // responde na hora; desfaz se o banco recusar
-    try {
-      await _repo.salvarPreferencia(campo, valor);
-    } catch (e) {
-      prefs[campo] = antes;
-      AuditLogger.marcarRollback();
-      CustomToast.errorToast('Não deu para salvar', 'Tente de novo.');
-    }
-  });
+  bool ligado(String campo) => _ligados.contains(campo);
+
+  Future<void> alternar(String campo, bool valor) => mudar(
+        _ligados,
+        (atual) => [
+          for (final c in atual)
+            if (c != campo) c,
+          if (valor) campo,
+        ],
+        gravar: () => _repo.salvarPreferencia(campo, valor),
+        falhou: 'Não deu para salvar este aviso.',
+      );
 
   bool aceitou(String tipo) =>
       consentimentos.any((c) => c['tipo'] == tipo && c['revogado_em'] == null);
 
   Future<void> aceitar(String tipo) async {
-    try {
-      await _repo.aceitar(tipo, versaoDosTextos);
-      consentimentos.value = await _repo.consentimentos();
-    } catch (e) {
-      CustomToast.errorToast('Não deu para registrar', 'Tente de novo.');
-    }
+    final id = const Uuid().v4();
+    await mudar(
+      consentimentos,
+      (atual) => [
+        {
+          'id': id,
+          'tipo': tipo,
+          'versao': versaoDosTextos,
+          'aceito_em': DateTime.now().toUtc().toIso8601String(),
+          'revogado_em': null,
+        },
+        ...atual,
+      ],
+      gravar: () => _repo.aceitar(tipo, versaoDosTextos, id: id),
+      falhou: 'Não deu para registrar que você aceitou.',
+    );
   }
 
   /// Exporta tudo em JSON e CSV, e abre o menu de compartilhar do sistema.
@@ -94,22 +105,8 @@ class PrivacyController extends GetxController {
     if (exportando.value) return;
     exportando.value = true;
     try {
-      final dados = await _repo.exportarTudo();
-
-      final movs = (dados['movimentacoes'] as List?) ?? const [];
-      final csv = CsvSeguro.arquivo(
-        ['Data', 'Descrição', 'Categoria', 'Tipo', 'Valor'],
-        movs.map<List<Object?>>((m) {
-          final t = Map<String, dynamic>.from(m as Map);
-          return [
-            t['date'],
-            t['description'],
-            t['category'],
-            t['type'] == 'income' ? 'Receita' : 'Despesa',
-            t['amount'],
-          ];
-        }).toList(),
-      );
+      // Anos de lançamentos viram texto fora da tela, que continua respondendo.
+      final (json, csv) = await compute(_arquivos, await _repo.exportarTudo());
 
       final agora = DateTime.now();
       final carimbo =
@@ -117,12 +114,12 @@ class PrivacyController extends GetxController {
 
       await Share.shareXFiles([
         XFile.fromData(
-          _bytes(_repo.exportarTudoComoTexto(dados)),
+          json,
           name: 'meus-dados-$carimbo.json',
           mimeType: 'application/json',
         ),
         XFile.fromData(
-          _bytes(csv),
+          csv,
           name: 'minhas-movimentacoes-$carimbo.csv',
           mimeType: 'text/csv',
         ),
@@ -144,6 +141,28 @@ class PrivacyController extends GetxController {
       return null;
     }
   }
+}
+
+/// O JSON completo e a planilha das movimentações, prontos para compartilhar.
+(Uint8List, Uint8List) _arquivos(Map<String, dynamic> dados) {
+  final movs = (dados['movimentacoes'] as List?) ?? const [];
+  final csv = CsvSeguro.arquivo(
+    ['Data', 'Descrição', 'Categoria', 'Tipo', 'Valor'],
+    movs.map<List<Object?>>((m) {
+      final t = Map<String, dynamic>.from(m as Map);
+      return [
+        t['date'],
+        t['description'],
+        t['category'],
+        t['type'] == 'income' ? 'Receita' : 'Despesa',
+        t['amount'],
+      ];
+    }).toList(),
+  );
+  return (
+    _bytes(const PrivacyRepository().exportarTudoComoTexto(dados)),
+    _bytes(csv),
+  );
 }
 
 /// UTF-8 de verdade.

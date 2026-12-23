@@ -251,7 +251,11 @@ export const grupos = {
     login: CLIENTE,
     passos: [
       p(1, 'abrir', { app: true }, { ate: { dica: 'Abrir menu' }, limite: 40 }),
+      // O tempo de olhar o Início antes de tocar nele.
+      so(espera(4000)),
       ...mes(11),
+      p(11, 'mês anterior sem cache', d('Mês anterior'), { antes: [FRIO] }),
+      p(11, 'voltar ao mês sem cache', d('Próximo mês'), { antes: [FRIO] }),
       p(11, '5 toques rápidos para trás', {
         varios: Array(5).fill({ ...d('Mês anterior'), pausa: 120 }),
       }, { limite: 25 }),

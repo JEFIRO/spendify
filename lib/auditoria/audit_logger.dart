@@ -28,6 +28,12 @@ import 'relato.dart';
 import 'remetente.dart';
 
 const _chaveDaAcao = #acaoAuditada;
+const _chaveDaTela = #telaJaMudou;
+
+/// Para gravar o que a tela já mostra: a ação que nascer em [gravar] sai como
+/// otimista, e falhar nela é voltar atrás.
+Future<T> telaJaMudou<T>(Future<T> Function() gravar) =>
+    runZoned(gravar, zoneValues: const {_chaveDaTela: true});
 
 /// Uma ação do cliente enquanto acontece.
 class AcaoEmCurso {
@@ -78,8 +84,9 @@ Future<T> audited<T>(
     }
   }
 
+  final jaMudou = Zone.current[_chaveDaTela] == true;
   final a = AcaoEmCurso(acao,
-      otimista: otimista, desfazer: desfazer, dados: dados);
+      otimista: otimista || jaMudou, desfazer: desfazer, dados: dados);
   return runZoned(() async {
     try {
       final r = await corpo();
@@ -87,6 +94,7 @@ Future<T> audited<T>(
       return r;
     } catch (e, pilha) {
       a.falha = e;
+      if (jaMudou) a.rollback = true;
       AuditLogger._fimDaAcao(a, pilha);
       rethrow;
     }

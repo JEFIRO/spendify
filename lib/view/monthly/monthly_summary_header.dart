@@ -13,6 +13,7 @@ import 'package:spendify/model/monthly/daily_spots.dart';
 import 'package:spendify/view/monthly/month_picker_sheet.dart';
 import 'package:spendify/view/monthly/monthly_format.dart';
 import 'package:spendify/view/monthly/monthly_tokens.dart';
+import 'package:spendify/view/shared/valor_contado.dart';
 
 class MonthlySummaryHeader extends StatelessWidget {
   /// Chamado quando o usuário toca num ponto do gráfico: a tela usa para
@@ -365,12 +366,14 @@ class _LinhaDeResumo extends StatelessWidget {
                   rotulo: 'Inicial',
                   icone: Icons.check_circle_outline,
                   valor: ctrl.saldoInicial.value,
+                  esperando: ctrl.esperando,
                   ocultar: ocultar,
                 )),
           ),
           Expanded(
             child: Obx(() => _ColunaSaldoFinal(
                   valor: ctrl.saldoFinal.value,
+                  esperando: ctrl.esperando,
                   ocultar: ocultar,
                 )),
           ),
@@ -379,6 +382,7 @@ class _LinhaDeResumo extends StatelessWidget {
                   rotulo: 'Previsto',
                   icone: Icons.schedule,
                   valor: ctrl.previsto.value,
+                  esperando: ctrl.esperando,
                   ocultar: ocultar,
                 )),
           ),
@@ -392,12 +396,14 @@ class _ColunaComPilula extends StatelessWidget {
   final String rotulo;
   final IconData icone;
   final double valor;
+  final bool esperando;
   final bool ocultar;
 
   const _ColunaComPilula({
     required this.rotulo,
     required this.icone,
     required this.valor,
+    this.esperando = false,
     this.ocultar = false,
   });
 
@@ -423,16 +429,19 @@ class _ColunaComPilula extends StatelessWidget {
           child: ocultar
               ? Text('••••',
                   style: MonthlyTokens.valorPilula(pal.textoSecundario))
-              : _ValorAnimado(
-                  valor: valor,
-                  construtor: (v) => Text(
-                    MonthlyFmt.moeda(v),
-                    maxLines: 1,
-                    style: MonthlyTokens.valorPilula(
-                      v < 0 ? pal.negativo : pal.textoPrimario,
+              : esperando
+                  ? _SemValor(
+                      estilo: MonthlyTokens.valorPilula(pal.textoPrimario))
+                  : ValorContado(
+                      valor: valor,
+                      construir: (v) => Text(
+                        MonthlyFmt.moeda(v),
+                        maxLines: 1,
+                        style: MonthlyTokens.valorPilula(
+                          v < 0 ? pal.negativo : pal.textoPrimario,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
         ),
       ],
     );
@@ -444,8 +453,13 @@ class _ColunaComPilula extends StatelessWidget {
 /// algarismo e não no símbolo.
 class _ColunaSaldoFinal extends StatelessWidget {
   final double valor;
+  final bool esperando;
   final bool ocultar;
-  const _ColunaSaldoFinal({required this.valor, this.ocultar = false});
+  const _ColunaSaldoFinal({
+    required this.valor,
+    this.esperando = false,
+    this.ocultar = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -463,10 +477,12 @@ class _ColunaSaldoFinal extends StatelessWidget {
         if (ocultar)
           Text('R\$ ••••••',
               style: MonthlyTokens.valorGrande(pal.textoSecundario))
+        else if (esperando)
+          _SemValor(estilo: MonthlyTokens.valorGrande(cor))
         else
-          _ValorAnimado(
+          ValorContado(
             valor: valor,
-            construtor: (v) => FittedBox(
+            construir: (v) => FittedBox(
               fit: BoxFit.scaleDown,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -487,23 +503,23 @@ class _ColunaSaldoFinal extends StatelessWidget {
   }
 }
 
-/// Contagem animada até o valor novo. Anima a partir do valor anterior, então
-/// trocar de mês faz o número correr em vez de piscar.
-class _ValorAnimado extends StatelessWidget {
-  final double valor;
-  final Widget Function(double) construtor;
-
-  const _ValorAnimado({required this.valor, required this.construtor});
+/// O lugar de um valor que ainda não chegou, na altura dele. Zero, aqui, seria
+/// mentira.
+class _SemValor extends StatelessWidget {
+  final TextStyle estilo;
+  const _SemValor({required this.estilo});
 
   @override
-  Widget build(BuildContext context) {
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(begin: 0, end: valor),
-      duration: MonthlyTokens.trocaDeMes,
-      curve: MonthlyTokens.easeTroca,
-      builder: (_, v, __) => construtor(v),
-    );
-  }
+  Widget build(BuildContext context) => ExcludeSemantics(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: MonthlyPalette.of(context).esqueleto,
+            borderRadius: BorderRadius.circular(6),
+          ),
+          // Espaços da largura de um algarismo.
+          child: Text('\u2007' * 8, maxLines: 1, style: estilo),
+        ),
+      );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -529,17 +545,17 @@ class _GraficoDeSaldo extends StatelessWidget {
           final pontos = ctrl.pontos.toList();
           final previstos = ctrl.pontosPrevistos.toList();
           final mes = ctrl.mesSelecionado.value;
-          final carregando = ctrl.carregando.value;
+          final esperando = ctrl.esperando;
 
           // Uma chave por carga: o AnimatedSwitcher cruza o gráfico antigo com
           // o novo em vez de trocar os dados por baixo do mesmo widget.
-          final chave = ValueKey('${ctrl.geracao.value}-$carregando');
+          final chave = ValueKey('${ctrl.geracao.value}-$esperando');
 
           return AnimatedSwitcher(
             duration: MonthlyTokens.trocaDeMes,
             switchInCurve: MonthlyTokens.easeTroca,
             switchOutCurve: MonthlyTokens.easeTroca,
-            child: carregando
+            child: esperando
                 ? _GraficoCarregando(key: chave)
                 : pontos.isEmpty
                     ? _GraficoVazio(key: chave, mes: mes)

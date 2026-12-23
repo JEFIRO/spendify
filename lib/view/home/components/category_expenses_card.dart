@@ -86,7 +86,7 @@ class _CardDeDespesasPorCategoriaState
             aoEscolher: () => prefs.ocultar(CardDoResumo.porCategoria),
           ),
         ],
-        filho: mes.carregando.value && mes.transacoes.isEmpty
+        filho: mes.esperando
             ? const EsqueletoDoCard(linhas: 3, alturaDoBloco: 180)
             : Column(
                 children: [

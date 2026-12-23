@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/controller/edit_profile/edit_profile_controller.dart';
+import 'package:spendify/view/shared/esqueleto.dart';
 
 class EditProfileScreen extends StatelessWidget {
   const EditProfileScreen({super.key});
@@ -36,26 +37,19 @@ class EditProfileScreen extends StatelessWidget {
           onPressed: Get.back,
         ),
         actions: [
-          Obx(() => TextButton(
-                onPressed: ctrl.isSaving.value ? null : ctrl.save,
-                child: ctrl.isSaving.value
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: AppColor.primary))
-                    : const Text('Salvar',
-                        style: TextStyle(
-                            color: AppColor.primary,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600)),
-              )),
+          TextButton(
+            onPressed: ctrl.save,
+            child: const Text('Salvar',
+                style: TextStyle(
+                    color: AppColor.primary,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600)),
+          ),
         ],
       ),
       body: Obx(() {
-        if (ctrl.isLoading.value) {
-          return const Center(
-              child: CircularProgressIndicator(color: AppColor.primary));
+        if (ctrl.esperando) {
+          return const Esqueleto.tela(bloco: 160, linhas: 4, altura: 56);
         }
         return SingleChildScrollView(
           padding: const EdgeInsets.only(bottom: 40),

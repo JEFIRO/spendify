@@ -234,11 +234,12 @@ void main() {
     await tester.tap(find.byTooltip(_efetivar));
     await tester.pumpAndSettle();
     banco.falhar(const PostgrestException(
-        message: 'Este mês está fechado para edição', code: 'P0001'));
+        message: 'O mês de 11/2026 está fechado para edição.', code: '23514'));
     await tester.pumpAndSettle();
 
     expect(find.byTooltip(_efetivar), findsOneWidget);
-    expect(find.text('Este mês está fechado para edição'), findsOneWidget);
+    expect(
+        find.text('O mês de 11/2026 está fechado para edição.'), findsOneWidget);
     expect(find.text('Tentar novamente'), findsNothing,
         reason: 'ele recusaria outra vez');
     await fechar(tester);

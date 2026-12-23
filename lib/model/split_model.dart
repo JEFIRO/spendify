@@ -37,6 +37,21 @@ class SplitModel {
         createdBy: m['created_by'] as String,
         createdAt: DateTime.parse(m['created_at'] as String),
       );
+
+  /// A mesma despesa, com [cota] no lugar da que tem o id dela.
+  SplitModel comCota(SplitShare cota) => SplitModel(
+        id: id,
+        groupId: groupId,
+        title: title,
+        totalAmount: totalAmount,
+        paidBy: paidBy,
+        category: category,
+        date: date,
+        notes: notes,
+        createdBy: createdBy,
+        createdAt: createdAt,
+        shares: [for (final s in shares) s.id == cota.id ? cota : s],
+      );
 }
 
 class SplitShare {

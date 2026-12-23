@@ -75,6 +75,19 @@ class Recommendation {
             : DateTime.parse(j['decided_at'] as String),
         createdAt: DateTime.parse(j['created_at'] as String),
       );
+
+  Recommendation copyWith({AdviceStatus? status, String? clientNote}) =>
+      Recommendation(
+        id: id,
+        professionalId: professionalId,
+        clientId: clientId,
+        title: title,
+        body: body,
+        status: status ?? this.status,
+        clientNote: clientNote ?? this.clientNote,
+        decidedAt: decidedAt,
+        createdAt: createdAt,
+      );
 }
 
 class Meeting {
@@ -107,6 +120,17 @@ class Meeting {
         clientNotes: j['client_notes'] as String?,
         externalLink: j['external_link'] as String?,
         status: (j['status'] as String?) ?? 'scheduled',
+      );
+
+  Meeting copyWith({String? status, String? clientNotes}) => Meeting(
+        id: id,
+        professionalId: professionalId,
+        clientId: clientId,
+        scheduledAt: scheduledAt,
+        notes: notes,
+        clientNotes: clientNotes ?? this.clientNotes,
+        externalLink: externalLink,
+        status: status ?? this.status,
       );
 
   bool get jaPassou => scheduledAt.isBefore(DateTime.now());

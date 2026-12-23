@@ -131,7 +131,7 @@ class CartaoDetalhesScreen extends StatelessWidget {
     final f = ctrl.faturaDe(cartao);
 
     return RefreshIndicator(
-      onRefresh: ctrl.carregar,
+      onRefresh: ctrl.atualizar,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 104),
         children: [
@@ -180,7 +180,6 @@ class CartaoDetalhesScreen extends StatelessWidget {
             aoTocar: () => Get.to(
               () => EntryDetailScreen(
                 id: t.id!,
-                aberta: t,
                 tipo: ehEstornoNoCartao(t)
                     ? TransactionType.income
                     : TransactionType.expense,

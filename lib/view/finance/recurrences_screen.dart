@@ -9,6 +9,7 @@ import 'package:spendify/controller/finance/commitments_controller.dart';
 import 'package:spendify/model/finance_models.dart';
 import 'package:spendify/view/finance/finance_widgets.dart';
 import 'package:spendify/view/accounts/account_label.dart';
+import 'package:spendify/view/shared/esqueleto.dart';
 
 class RecurrencesScreen extends StatelessWidget {
   const RecurrencesScreen({super.key});
@@ -35,8 +36,8 @@ class RecurrencesScreen extends StatelessWidget {
             style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
       ),
       body: Obx(() {
-        if (ctrl.carregando.value && ctrl.recorrencias.isEmpty) {
-          return const Center(child: CircularProgressIndicator());
+        if (ctrl.esperando) {
+          return const Esqueleto.tela(bloco: 104);
         }
         if (ctrl.recorrencias.isEmpty) {
           return FinCartaoVazio(
@@ -53,7 +54,7 @@ class RecurrencesScreen extends StatelessWidget {
             ctrl.recorrencias.where((r) => r.type == 'income').toList();
 
         return RefreshIndicator(
-          onRefresh: ctrl.carregar,
+          onRefresh: ctrl.atualizar,
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 96),
             children: [

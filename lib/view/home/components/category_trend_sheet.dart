@@ -10,10 +10,10 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:spendify/config/formatters.dart';
-import 'package:spendify/controller/home_controller/resumo_cards_controller.dart';
 import 'package:spendify/data/repositories/categories_repository.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/model/finance/category.dart';
+import 'package:spendify/services/cache_de_leitura.dart';
 import 'package:spendify/view/home/components/resumo_card.dart';
 import 'package:spendify/view/shared/color_picker_dialog.dart';
 import 'package:spendify/view/shared/icon_catalog.dart';
@@ -230,8 +230,20 @@ class _FolhaDeTendenciaState extends State<_FolhaDeTendencia> {
     _carregar();
   }
 
-  Future<void> _carregar() async {
+  @override
+  void dispose() {
+    _leitura.encerrar();
+    super.dispose();
+  }
+
+  late final _leitura = LeituraDeTela(_ler);
+
+  void _carregar() {
     setState(() => _falhou = false);
+    _leitura.rodar();
+  }
+
+  Future<void> _ler() async {
     final agora = DateTime.now();
     final inicio = DateTime(agora.year, agora.month - 5);
 
@@ -261,13 +273,15 @@ class _FolhaDeTendenciaState extends State<_FolhaDeTendencia> {
         ));
       }
 
-      if (!mounted) return;
+      if (!mounted || LeituraDeTela.superada) return;
       setState(() {
+        _falhou = false;
         _serie = serieDaCategoria(convertidas, widget.nome, agora);
       });
     } catch (e) {
       debugPrint('Tendência da categoria: falha ao carregar — $e');
-      if (mounted) setState(() => _falhou = true);
+      LeituraDeTela.falhou();
+      if (mounted && _serie == null) setState(() => _falhou = true);
     }
   }
 
@@ -450,7 +464,6 @@ class _FolhaDeEdicaoState extends State<_FolhaDeEdicao> {
       _erro = null;
     });
 
-    final prefs = ResumoCardsController.instancia;
     try {
       await CategoriesRepository().atualizar(
         widget.categoria.copyWith(
@@ -460,7 +473,6 @@ class _FolhaDeEdicaoState extends State<_FolhaDeEdicao> {
           mostrarNoResumo: _noResumo,
         ),
       );
-      await prefs.carregarCategorias();
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
       debugPrint('Editar categoria: falha ao salvar — $e');

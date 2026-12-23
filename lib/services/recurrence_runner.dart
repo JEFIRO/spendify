@@ -28,20 +28,20 @@ class RecurrenceRunner {
     if (supabaseC.auth.currentUser == null) return 0;
 
     try {
-      final ativas = await _fin.recurrences(onlyActive: true);
-      if (ativas.isEmpty) return 0;
-
       final agora = DateTime.now();
       final inicio = DateTime(agora.year, agora.month, 1);
       final fim = DateTime(agora.year, agora.month + 1, 0);
 
-      // O que este mês já tem, de uma vez só.
-      final existentes = await supabaseC
-          .from('transactions')
-          .select('recurrence_id')
-          .not('recurrence_id', 'is', null)
-          .gte('date', inicio.toIso8601String().split('T').first)
-          .lte('date', fim.toIso8601String().split('T').first);
+      final (ativas, existentes) = await (
+        _fin.recurrences(onlyActive: true),
+        // O que este mês já tem, de uma vez só.
+        supabaseC
+            .from('transactions')
+            .select('recurrence_id')
+            .not('recurrence_id', 'is', null)
+            .gte('date', inicio.toIso8601String().split('T').first)
+            .lte('date', fim.toIso8601String().split('T').first),
+      ).wait;
 
       final jaFeitas = <String>{
         for (final linha in existentes)
@@ -49,12 +49,11 @@ class RecurrenceRunner {
             linha['recurrence_id'] as String,
       };
 
-      var criadas = 0;
-      for (final r in aGerar(ativas, jaFeitas, agora)) {
-        await _tx.materializeRecurrence(r, inicio);
-        criadas++;
-      }
-      return criadas;
+      final criadas = await Future.wait([
+        for (final r in aGerar(ativas, jaFeitas, agora))
+          _tx.materializeRecurrence(r, inicio),
+      ]);
+      return criadas.length;
     } catch (e) {
       AuditLogger.marcarFalha(e);
       // Falhar aqui não pode travar a abertura do app: a geração é uma

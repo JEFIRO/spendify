@@ -11,8 +11,8 @@
 //   expense  → −amount
 //   transfer → +amount se flow = 'in', −amount se 'out'
 
-import 'package:flutter/foundation.dart';
 import 'package:spendify/data/monthly_source.dart';
+import 'package:spendify/data/repositories/livro_do_mes.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/model/monthly/monthly_transaction.dart';
 import 'package:spendify/model/wallet/mudanca.dart';
@@ -31,7 +31,8 @@ typedef _Leitura = ({
 class MonthlyLedgerRepository implements MonthlySource, MesRecalculavel {
   MonthlyLedgerRepository();
 
-  _Leitura? _lido;
+  /// Os últimos meses lidos: voltar a um deles não espera nem o disco.
+  final _lidos = <DateTime, _Leitura>{};
 
   /// Dois anos para trás é o bastante para o piloto, e evita varrer o ledger
   /// inteiro só para desabilitar uma seta.
@@ -55,63 +56,57 @@ class MonthlyLedgerRepository implements MonthlySource, MesRecalculavel {
 
     final inicioDoMes = DateTime(mes.year, mes.month);
 
-    try {
-      // Uma consulta só: tudo a partir do início do mês escolhido. Serve para
-      // as duas contas — o que aconteceu DENTRO do mês (lista e gráfico) e o
-      // que aconteceu DEPOIS dele (para voltar do saldo de hoje até o saldo
-      // de abertura daquele mês).
-      final (linhas, linhasEm) = await datado(() => supabaseC
-          .from('transactions')
-          .select(
-            'id, date, type, amount, description, category, '
-            'account_id, card_id, confirmation_status, flow, '
-            // Para os cards do Resumo: a economia mensal filtra por
-            // count_in_savings, e "Últimas despesas" mostra a hashtag.
-            'count_in_savings, tags',
-          )
-          .eq('user_id', usuario.id)
-          .gte('date', inicioDoMes.toIso8601String())
-          .order('date', ascending: true));
+    // O que aconteceu DENTRO do mês (lista e gráfico), o que aconteceu DEPOIS
+    // dele (para voltar do saldo de hoje até o de abertura) e o saldo de hoje.
+    final ((linhas, linhasEm), (saldo, saldoEm)) = await (
+      datado(() => LivroDoMes.desde(inicioDoMes)),
+      datado(() => _saldoConsolidado(usuario.id)),
+    ).wait;
 
-      final (saldo, saldoEm) =
-          await datado(() => _saldoConsolidado(usuario.id));
-
-      return _montar(_lido = (
-        usuario: usuario.id,
-        mes: inicioDoMes,
-        linhas: linhas,
-        linhasEm: linhasEm,
-        saldo: saldo,
-        saldoEm: saldoEm,
-      ));
-    } catch (e) {
-      debugPrint('MonthlyLedgerRepository: falha ao carregar o mês — $e');
-      return MesCarregado.vazio;
-    }
+    _lidos.remove(inicioDoMes);
+    if (_lidos.length > 5) _lidos.remove(_lidos.keys.first);
+    return _montar(_lidos[inicioDoMes] = (
+      usuario: usuario.id,
+      mes: inicioDoMes,
+      linhas: linhas,
+      linhasEm: linhasEm,
+      saldo: saldo,
+      saldoEm: saldoEm,
+    ));
   }
 
   @override
   MesCarregado? recalcular(DateTime mes) {
-    final lido = _lido;
-    if (lido == null ||
-        lido.mes != mes ||
-        lido.usuario != supabaseC.auth.currentUser?.id) {
+    final lido = _lidos[mes];
+    if (lido == null || lido.usuario != supabaseC.auth.currentUser?.id) {
       return null;
     }
     return _montar(lido);
   }
 
+  @override
+  Linha? linhaDe(String id) => _lidos.values
+      .expand(_comMudancas)
+      // As de depois do mês vêm só com o que a conta do saldo usa.
+      .where((l) => l['id'] == id && l.containsKey('description'))
+      .firstOrNull;
+
+  @override
+  void esquecer() => _lidos.clear();
+
+  List<Linha> _comMudancas(_Leitura l) => comMudancas(
+        l.linhas,
+        Mudancas.instancia.depoisDe(l.linhasEm),
+        id: (x) => x['id'] as String?,
+        de: (x) => x,
+        cabe: (x) => entreDatas(x, de: l.mes),
+      );
+
   /// O mês a partir do que foi lido, com as mudanças que ainda não estavam lá.
   MesCarregado _montar(_Leitura l) {
-    final mudancas = Mudancas.instancia;
-    final linhas = comMudancas(
-      l.linhas,
-      mudancas.depoisDe(l.linhasEm),
-      id: (x) => x['id'] as String?,
-      de: (x) => x,
-      cabe: (x) => entreDatas(x, de: l.mes),
-    );
-    final saldoDeHoje = l.saldo + deltaEmConta(mudancas.depoisDe(l.saldoEm));
+    final linhas = _comMudancas(l);
+    final saldoDeHoje =
+        l.saldo + deltaEmConta(Mudancas.instancia.depoisDe(l.saldoEm));
 
     // Saldo de abertura do mês = saldo de hoje menos tudo o que mexeu em
     // conta do início do mês para cá. Anda o ledger de trás para frente.

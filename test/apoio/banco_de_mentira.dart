@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
+import 'package:spendify/model/wallet/mudanca.dart' show efeitoEmConta;
 
 import 'supabase_de_mentira.dart';
 
@@ -17,15 +18,43 @@ enum Rede {
   /// O pedido nem chega ao banco.
   semRede,
 
-  /// O banco grava em `transactions`, e quem se perde é a resposta.
+  /// O banco grava, e o que se perde é a resposta do que foi escrito em
+  /// [BancoDeMentira.perdeDe].
   perdeAResposta,
 }
 
 class BancoDeMentira {
   final tabelas = <String, List<LinhaDoBanco>>{};
+
+  /// As que o banco calcula a cada consulta, a partir das tabelas.
+  final views = <String, List<LinhaDoBanco> Function()>{};
   final pedidos = <http.Request>[];
 
+  /// Os saldos contados como o banco conta: a abertura da conta mais tudo que
+  /// foi efetivado nela.
+  void comSaldos() {
+    views['account_balances'] = () => [
+          for (final c in tabelas['accounts'] ?? const <LinhaDoBanco>[])
+            {
+              ...c,
+              'account_id': c['id'],
+              'balance': (tabelas['transactions'] ?? const <LinhaDoBanco>[])
+                  .where((l) => l['account_id'] == c['id'])
+                  .fold<double>((c['initial_balance'] as num? ?? 0).toDouble(),
+                      (soma, l) => soma + efeitoEmConta(l)),
+            },
+        ];
+    views['user_balances'] = () => [
+          {
+            'user_id': usuarioDeTeste,
+            'balance': views['account_balances']!()
+                .fold<double>(0, (soma, c) => soma + (c['balance'] as double)),
+          },
+        ];
+  }
+
   var rede = Rede.boa;
+  var perdeDe = 'transactions';
   var _ids = 0;
 
   /// Os pedidos feitos a [tabela], com o método na frente: `GET transactions`.
@@ -38,7 +67,7 @@ class BancoDeMentira {
     final resposta = _atender(r);
     if (rede == Rede.perdeAResposta &&
         r.method != 'GET' &&
-        r.url.pathSegments.last == 'transactions') {
+        r.url.pathSegments.last == perdeDe) {
       throw const SocketException('caiu no meio');
     }
     return resposta;
@@ -46,7 +75,7 @@ class BancoDeMentira {
 
   http.Response _atender(http.Request r) {
     final nome = r.url.pathSegments.last;
-    final linhas = tabelas[nome] ??= [];
+    final linhas = views[nome]?.call() ?? (tabelas[nome] ??= []);
     bool passa(LinhaDoBanco l) => _passa(l, r.url.queryParametersAll);
     final prefere = r.headers['Prefer'] ?? '';
 

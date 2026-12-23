@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:spendify/controller/goals_controller/goals_controller.dart';
 import 'package:spendify/controller/home_controller/home_controller.dart';
+import 'package:spendify/controller/monthly/selected_month_controller.dart';
 import 'package:spendify/data/repositories/finance_repository.dart';
 import 'package:spendify/data/repositories/transaction_repository.dart';
 import 'package:spendify/main.dart';
@@ -9,6 +10,7 @@ import 'package:spendify/model/finance_models.dart';
 import 'package:spendify/model/transaction_model.dart';
 import 'package:spendify/model/wallet/mudanca.dart';
 import 'package:spendify/services/fila_de_operacoes.dart';
+import 'package:spendify/services/mudancas.dart';
 import 'package:spendify/services/notification_service.dart';
 import 'package:spendify/view/shared/acao_imediata.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
@@ -239,17 +241,34 @@ class TransactionController extends GetxController {
     selectedDate.value = DateTime.now().toIso8601String();
   }
 
-  /// O lançamento como as listas da home o têm. As telas antigas abrem daqui,
-  /// então ele está sempre na mão.
-  Linha? _linhaDe(String id) {
-    final linha =
-        homeC.allTransactions.firstWhereOrNull((l) => l['id'] == id);
-    return linha == null ? null : TransactionModel.fromJson(linha).toLinha();
+  /// A linha inteira de um lançamento. As listas destas telas só trazem o que
+  /// mostram, e o "Desfazer" devolve ao banco tudo que a linha tinha.
+  ///
+  /// Quem vai excluir ou corrigir pede antes de precisar: de um mês que não está
+  /// em memória, ela vem do banco.
+  Future<Linha?> linhaInteira(String id) async {
+    if (Get.isRegistered<SelectedMonthController>()) {
+      final doMes = Get.find<SelectedMonthController>().linhaDe(id);
+      if (doMes != null) return doMes;
+    }
+    try {
+      final (lida, em) =
+          await datado(() => _txRepo.byId(Mudancas.instancia.idNoServidor(id)));
+      return lida == null
+          ? null
+          : seguir(lida.toLinha(), Mudancas.instancia.depoisDe(em));
+    } catch (e) {
+      debugPrint('TransactionController: a linha não veio — $e');
+      return null;
+    }
   }
 
-  void deleteTransaction(String transactionId) {
-    final antes = _linhaDe(transactionId);
-    if (antes == null) return;
+  Future<void> deleteTransaction(Future<Linha?> linha) async {
+    final antes = await linha;
+    if (antes == null) {
+      CustomToast.errorToast('Erro', 'Não foi possível excluir o lançamento');
+      return;
+    }
     mudarNaHora(
       Get.context!,
       'excluir',
@@ -259,24 +278,23 @@ class TransactionController extends GetxController {
     );
   }
 
-  void updateTransaction(String transactionId) {
-    final antes = _linhaDe(transactionId);
-    if (antes == null) return;
+  Future<void> updateTransaction(Future<Linha?> linha) async {
+    final campos = {
+      'amount': double.tryParse(amountController.text) ?? 0.0,
+      'description': titleController.text,
+      'category': selectedCategory.value,
+      'type': selectedType.value,
+      'date': diaNoBanco(DateTime.parse(selectedDate.value)),
+    };
+    final antes = await linha;
+    if (antes == null) {
+      CustomToast.errorToast('Erro', 'Não foi possível atualizar o lançamento');
+      return;
+    }
     mudarNaHora(
       Get.context!,
       'corrigir',
-      [
-        LinhaMudada(
-          antes: antes,
-          depois: corrigida(antes, {
-            'amount': double.tryParse(amountController.text) ?? 0.0,
-            'description': titleController.text,
-            'category': selectedCategory.value,
-            'type': selectedType.value,
-            'date': diaNoBanco(DateTime.parse(selectedDate.value)),
-          }),
-        ),
-      ],
+      [LinhaMudada(antes: antes, depois: corrigida(antes, campos))],
       feito: 'Lançamento atualizado',
       falhou: 'Não foi possível atualizar o lançamento',
     );

@@ -4,6 +4,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/controller/all_transaction/all_transaction_controller.dart';
 import 'package:spendify/utils/utils.dart';
+import 'package:spendify/view/shared/esqueleto.dart';
 import 'package:spendify/view/wallet/transaction_list_item.dart';
 import 'package:spendify/config/formatters.dart';
 
@@ -257,11 +258,8 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
     final divColor = isDark ? AppColor.darkBorder : const Color(0xFFF4F4F5);
 
     return Obx(() {
-      if (controller.isLoading.value) {
-        return const Center(
-          child: CircularProgressIndicator(
-              color: AppColor.primary, strokeWidth: 2),
-        );
+      if (controller.homeController.esperando) {
+        return const Esqueleto.tela(linhas: 8, altura: 56);
       }
       final transactions = controller.filteredTransactions;
       if (transactions.isEmpty) {
@@ -301,20 +299,8 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
         padding: const EdgeInsets.only(bottom: 80),
         itemCount: totalCount,
         itemBuilder: (_, i) {
-          // Footer loader
-          if (i == items.length) {
-            return const Padding(
-              padding: EdgeInsets.symmetric(vertical: 20),
-              child: Center(
-                child: SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                      color: AppColor.primary, strokeWidth: 2),
-                ),
-              ),
-            );
-          }
+          // As próximas entram antes de a rolagem chegar aqui.
+          if (i == items.length) return const SizedBox(height: 60);
           final item = items[i];
           if (item.isHeader) {
             return Padding(

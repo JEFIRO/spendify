@@ -1,6 +1,7 @@
 import 'package:spendify/auditoria/audit_logger.dart';
 import '../../main.dart';
 import '../../model/plano.dart';
+import '../../services/cache_de_leitura.dart';
 
 /// Lê o plano efetivo do cliente.
 class PlanRepository {
@@ -21,6 +22,7 @@ class PlanRepository {
       if (userId == null) AuditLogger.plano(plano.codigo);
       return plano;
     } catch (_) {
+      LeituraDeTela.falhou();
       return Plano.gratuito;
     }
   }

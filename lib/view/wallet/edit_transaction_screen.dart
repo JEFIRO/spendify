@@ -7,6 +7,7 @@ import 'package:spendify/config/app_theme.dart';
 import 'package:spendify/controller/home_controller/home_controller.dart';
 import 'package:spendify/controller/wallet_controller/wallet_controller.dart';
 import 'package:spendify/model/categories_model.dart';
+import 'package:spendify/model/wallet/mudanca.dart';
 import 'package:spendify/config/formatters.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -29,6 +30,7 @@ class EditTransactionScreen extends StatefulWidget {
 
 class _EditTransactionScreenState extends State<EditTransactionScreen> {
   late final TransactionController controller;
+  late final Future<Linha?> _linha;
   late final RxString _selectedType;
   final _isOthers = false.obs;
   final _customCategoryController = TextEditingController();
@@ -51,6 +53,7 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
   void initState() {
     super.initState();
     controller = Get.find<TransactionController>();
+    _linha = controller.linhaInteira(widget.transaction['id'].toString());
     controller.amountController.text = widget.transaction['amount'].toString();
     controller.titleController.text = widget.transaction['description'] ?? '';
     controller.selectedType.value = widget.transaction['type'] ?? 'expense';
@@ -509,8 +512,10 @@ class _EditTransactionScreenState extends State<EditTransactionScreen> {
 
       return GestureDetector(
         onTap: () {
+          // O segundo toque chega com a tela já saindo.
+          if (ModalRoute.isCurrentOf(context) == false) return;
           HapticFeedback.mediumImpact();
-          controller.updateTransaction(widget.transaction['id'].toString());
+          controller.updateTransaction(_linha);
         },
         child: Container(
           width: double.infinity,

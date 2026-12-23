@@ -20,6 +20,7 @@ import 'package:spendify/view/accounts/accounts_dialogs.dart';
 import 'package:spendify/view/accounts/accounts_tokens.dart';
 import 'package:spendify/view/monthly/month_picker_sheet.dart';
 import 'package:spendify/view/monthly/monthly_format.dart';
+import 'package:spendify/view/shared/esqueleto.dart';
 
 class ContasScreen extends StatefulWidget {
   const ContasScreen({super.key});
@@ -117,7 +118,8 @@ class _ContasScreenState extends State<ContasScreen> {
                   Text('Contas', style: ContasTokens.tituloBarra(ContasTokens.texto)),
                   const SizedBox(height: 1),
                   Text(
-                    Fmt.money(ctrl.somaDosSaldosFinais),
+                    // Zero, enquanto não se sabe, seria mentira.
+                    ctrl.esperando ? '' : Fmt.money(ctrl.somaDosSaldosFinais),
                     style: ContasTokens.subtituloBarra(ContasTokens.rotulo),
                   ),
                 ],
@@ -147,7 +149,7 @@ class _ContasScreenState extends State<ContasScreen> {
           ),
           onSelected: (v) {
             if (v == 'ordem') _abrirConfigurarOrdem();
-            if (v == 'atualizar') ctrl.carregar();
+            if (v == 'atualizar') ctrl.atualizar();
           },
           itemBuilder: (_) => [
             _itemDeMenu('ordem', Icons.tune, 'Configurar ordem'),
@@ -159,9 +161,13 @@ class _ContasScreenState extends State<ContasScreen> {
   }
 
   Widget _corpo(int geracao) {
-    if (ctrl.carregando.value && ctrl.contas.isEmpty) {
-      return const Center(
-        child: CircularProgressIndicator(color: ContasTokens.azul),
+    if (ctrl.esperando) {
+      return const Esqueleto.tela(
+        linhas: 5,
+        altura: 128,
+        escuro: true,
+        margem: EdgeInsets.fromLTRB(
+            ContasTokens.padTela, 4, ContasTokens.padTela, 0),
       );
     }
 
@@ -181,7 +187,7 @@ class _ContasScreenState extends State<ContasScreen> {
     return RefreshIndicator(
       color: ContasTokens.azul,
       backgroundColor: ContasTokens.card,
-      onRefresh: ctrl.carregar,
+      onRefresh: ctrl.atualizar,
       child: ListView.builder(
         padding: const EdgeInsets.fromLTRB(
             ContasTokens.padTela, 4, ContasTokens.padTela, ContasTokens.folgaDoFab),

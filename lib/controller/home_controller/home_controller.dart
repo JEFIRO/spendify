@@ -7,10 +7,13 @@ import 'package:spendify/services/sair_da_conta.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:spendify/controller/le_do_banco.dart';
+import 'package:spendify/data/repositories/livro_do_mes.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/model/categories_model.dart';
 import 'package:spendify/model/transaction_model.dart';
 import 'package:spendify/model/wallet/mudanca.dart';
+import 'package:spendify/services/cache_de_leitura.dart';
 import 'package:spendify/services/mudancas.dart';
 import 'package:spendify/services/widget_service.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
@@ -21,7 +24,7 @@ import 'package:spendify/data/repositories/privacy_repository.dart';
 import 'package:spendify/controller/privacy_controller.dart';
 import 'package:spendify/config/formatters.dart';
 
-class HomeController extends GetxController {
+class HomeController extends GetxController with LeDoBanco {
   var userEmail = ''.obs;
   var userName = ''.obs;
   var totalBalance = 0.0.obs;
@@ -42,8 +45,9 @@ class HomeController extends GetxController {
   var selectedCategories = <String>[].obs;
   var occupation = ''.obs;
 
-  var isLoading = true.obs;
-  var isOverviewLoading = true.obs;
+  final isLoading = true.obs;
+  @override
+  RxBool get carregando => isLoading;
   var totalExpense = 0.0.obs;
   var totalIncome = 0.0.obs;
   var selectedFilter = 'weekly'.obs;
@@ -72,78 +76,89 @@ class HomeController extends GetxController {
 
   /// O que veio do banco e de quando é. As listas, os totais e o saldo acima
   /// são isto com o que o cliente já mudou na tela por cima.
-  var _todosLidos = const <Linha>[];
-  var _todosEm = 0;
-  var _paginaLida = const <Linha>[];
-  var _paginaEm = 0;
-  var _saldoLido = 0.0;
-  var _saldoEm = 0;
+  var _todosLidos = (const <Linha>[], 0);
+  var _saldoLido = (0.0, 0);
   Worker? _mudancas;
+
+  late final _perfil = LeituraDeTela(_lerPerfil);
+  late final _saldo = LeituraDeTela(_lerSaldo);
+  late final _contagem = LeituraDeTela(_contar);
 
   @override
   void onClose() {
     _mudancas?.dispose();
+    _perfil.encerrar();
+    _saldo.encerrar();
+    _contagem.encerrar();
     clearCache();
     super.onClose();
   }
 
   @override
-  void onInit() async {
+  void onInit() {
     super.onInit();
     _mudancas = ever(Mudancas.instancia.versao, (_) {
       _mostrarTodos();
-      _mostrarPagina();
       _mostrarSaldo();
     });
-    await getProfile();
-    await fetchTotalBalanceData();
-    await getTransactions();
-    filterTransactions('weekly'); // Set default filter to weekly
-    groupTransactionsByMonth();
+    // Os avisos somam o orçamento, o saldo e os lançamentos: esperam os três.
+    Future.wait([getProfile(), carregar(), atualizarSaldo()])
+        .then((_) => atualizarAvisos());
   }
 
-  Future<void> getProfile() async {
-    final prefs = await SharedPreferences.getInstance();
-    final user = supabaseC.auth.currentUser;
-    if (user != null) {
-      final response = await supabaseC.from("users").select().eq('id', user.id);
+  Future<void> getProfile() => _perfil.rodar();
 
-      if (response.isEmpty) {
+  /// Uma consulta só para o Início e para "Editar preferências": a segunda tela
+  /// abre com a resposta que a primeira já tem.
+  static Future<
+      Map<String,
+          dynamic>?> preferenciasDe(String userId) => supabaseC
+      .from('user_profiles')
+      .select(
+          'currency_symbol, monthly_budget, selected_categories, occupation')
+      .eq('user_id', userId)
+      .maybeSingle();
+
+  Future<void> _lerPerfil() async {
+    try {
+      final id = supabaseC.auth.currentUser?.id;
+      if (id == null) {
+        CustomToast.errorToast("Erro", 'Usuário não encontrado');
+        return;
+      }
+      final (usuario, preferencias) = await (
+        supabaseC
+            .from('users')
+            .select('name, email')
+            .eq('id', id)
+            .maybeSingle(),
+        preferenciasDe(id),
+      ).wait;
+      if (LeituraDeTela.superada) return;
+
+      if (usuario == null) {
         CustomToast.errorToast("Erro", 'Não foi possível carregar seu perfil');
         return;
       }
-
-      final userData = response.first;
-      await prefs.setString('name', userData['name']);
-      await prefs.setString('email', userData['email']);
-
-      userEmail.value = userData['email'];
-      userName.value = userData['name'];
-      await atualizarSaldo();
-
-      // Load preferences
-      try {
-        final profile = await supabaseC
-            .from('user_profiles')
-            .select(
-                'currency_symbol, monthly_budget, selected_categories, occupation')
-            .eq('user_id', user.id)
-            .maybeSingle();
-        if (profile != null) {
-          if (profile['currency_symbol'] != null) {
-            currencySymbol.value = profile['currency_symbol'] as String;
-          }
-          monthlyBudget.value =
-              (profile['monthly_budget'] as num?)?.toDouble() ?? 0.0;
-          selectedCategories.value =
-              List<String>.from(profile['selected_categories'] ?? []);
-          occupation.value = profile['occupation'] as String? ?? '';
+      userEmail.value = usuario['email'];
+      userName.value = usuario['name'];
+      if (preferencias != null) {
+        if (preferencias['currency_symbol'] != null) {
+          currencySymbol.value = preferencias['currency_symbol'] as String;
         }
-      } catch (e) {
-        debugPrint('HomeController: failed to load user_profiles — $e');
+        monthlyBudget.value =
+            (preferencias['monthly_budget'] as num?)?.toDouble() ?? 0.0;
+        selectedCategories.value =
+            List<String>.from(preferencias['selected_categories'] ?? []);
+        occupation.value = preferencias['occupation'] as String? ?? '';
       }
-    } else {
-      CustomToast.errorToast("Erro", 'Usuário não encontrado');
+
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('name', usuario['name']);
+      await prefs.setString('email', usuario['email']);
+    } catch (e) {
+      debugPrint('HomeController: falha ao ler o perfil — $e');
+      LeituraDeTela.falhou();
     }
   }
 
@@ -151,34 +166,39 @@ class HomeController extends GetxController {
   /// da mesma saída, e lá não há HomeController.
   Future<void> signOut() => sairDaConta();
 
-  Future<void> getTransactions() async {
-    isLoading.value = true;
-    try {
-      debugPrint('Fetching transactions with limit: ${limit.value}');
+  Future<void> getTransactions() => carregar();
 
-      final userId = supabaseC.auth.currentUser?.id;
-      if (userId == null) return;
+  /// Todos os lançamentos, só com o que Relatórios, Metas e a busca somam. Quem
+  /// abre um deles relê a linha inteira.
+  @override
+  Future<Mostrar> ler() async {
+    final id = supabaseC.auth.currentUser?.id;
+    if (id == null) throw StateError('Sem sessão ativa');
+    final lidos = await datado(() async => _comDataLida(
+          await paginado((de, ate) => supabaseC
+              .from('transactions')
+              .select('id, date, type, amount, category, description')
+              .eq('user_id', id)
+              .order('date', ascending: false)
+              .order('created_at', ascending: false)
+              .order('id', ascending: true)
+              .range(de, ate)),
+        ));
+    return () {
+      _todosLidos = lidos;
+      _mostrarTodos();
+    };
+  }
 
-      final em = Mudancas.instancia.agora();
-      final response = await supabaseC
-          .from("transactions")
-          .select()
-          .eq('user_id', userId)
-          .order('date', ascending: false)
-          .limit(limit.value);
+  @override
+  void aoFalhar(Object erro) => CustomToast.errorToast(
+      "Erro", "Não foi possível carregar os lançamentos");
 
-      _paginaLida = _comDataLida(response);
-      _paginaEm = em;
-      _mostrarPagina();
-      debugPrint('Fetched ${transactions.length} transactions');
-
-      await fetchTotalBalanceData();
-    } catch (e) {
-      debugPrint('Error fetching transactions: $e');
-      CustomToast.errorToast("Erro", "Não foi possível carregar os lançamentos");
-    } finally {
-      isLoading.value = false;
-    }
+  @override
+  void conferir() {
+    super.conferir();
+    _perfil.conferir();
+    _saldo.conferir();
   }
 
   static List<Linha> _comDataLida(List<Linha> linhas) => [
@@ -209,17 +229,17 @@ class HomeController extends GetxController {
       .fold(0, (soma, l) => soma + ((l['amount'] as num?)?.toDouble() ?? 0));
 
   void _mostrarTodos() {
-    if (_todosEm == 0) return;
-    final todos = _comMudancas(_todosLidos, _todosEm);
+    final (lidos, em) = _todosLidos;
+    if (em == 0) return;
+    final todos = _comMudancas(lidos, em);
     allTransactions.value = todos;
     totalIncome.value = _soma(todos, 'income');
     totalExpense.value = _soma(todos, 'expense');
+    _mostrarPagina();
   }
 
   void _mostrarPagina() {
-    if (_paginaEm == 0) return;
-    transactions.value =
-        _comMudancas(_paginaLida, _paginaEm).take(limit.value).toList();
+    transactions.value = allTransactions.take(limit.value).toList();
     groupedTransactions.value = groupTransactionsByMonth();
     incomeTransactions =
         transactions.where((l) => l['type'] == 'income').toList();
@@ -228,9 +248,10 @@ class HomeController extends GetxController {
   }
 
   void _mostrarSaldo() {
-    if (_saldoEm == 0) return;
+    final (saldo, em) = _saldoLido;
+    if (em == 0) return;
     totalBalance.value =
-        _saldoLido + deltaEmConta(Mudancas.instancia.depoisDe(_saldoEm));
+        saldo + deltaEmConta(Mudancas.instancia.depoisDe(em));
   }
 
   var filteredTransactions = <Map<String, dynamic>>[].obs;
@@ -364,9 +385,9 @@ class HomeController extends GetxController {
   }
 
   // Add a method to load more transactions
-  Future<void> loadMore() async {
+  void loadMore() {
     limit.value += 10; // Increase limit by 10
-    await getTransactions();
+    _mostrarPagina();
   }
 
   // Method to filter transactions by month
@@ -406,66 +427,48 @@ class HomeController extends GetxController {
   /// que ainda está pendente.
   ///
   /// Se a leitura falhar, fica o último valor. Zero seria mentira.
-  Future<void> atualizarSaldo() async {
+  Future<void> atualizarSaldo() => _saldo.rodar();
+
+  Future<void> _lerSaldo() async {
     try {
       final userId = supabaseC.auth.currentUser?.id;
       if (userId == null) return;
-      final em = Mudancas.instancia.agora();
-      final row = await supabaseC
+      final (row, em) = await datado(() => supabaseC
           .from('user_balances')
           .select('balance')
           .eq('user_id', userId)
-          .maybeSingle();
-      _saldoLido = ((row?['balance'] as num?) ?? 0).toDouble();
-      _saldoEm = em;
+          .maybeSingle());
+      if (LeituraDeTela.superada) return;
+      _saldoLido = (((row?['balance'] as num?) ?? 0).toDouble(), em);
       _mostrarSaldo();
     } catch (e) {
       debugPrint('HomeController: falha ao ler user_balances — $e');
+      LeituraDeTela.falhou();
     }
   }
 
   /// Conta os lançamentos no banco. `transactions` não serve para isso: ela só
   /// tem a página que a home carregou, de 10 em 10.
-  Future<void> contarLancamentos() async {
+  Future<void> contarLancamentos() => _contagem.rodar();
+
+  Future<void> _contar() async {
     try {
       final userId = supabaseC.auth.currentUser?.id;
       if (userId == null) return;
-      totalDeLancamentos.value = await supabaseC
+      final quantos = await supabaseC
           .from('transactions')
           .count()
           .eq('user_id', userId);
+      if (!LeituraDeTela.superada) totalDeLancamentos.value = quantos;
     } catch (e) {
       debugPrint('HomeController: falha ao contar lançamentos — $e');
+      LeituraDeTela.falhou();
     }
   }
 
   Future<void> fetchTotalBalanceData() async {
-    isOverviewLoading.value = true;
-    try {
-      // Get all transactions for balance calculation without pagination
-      final userId = supabaseC.auth.currentUser?.id;
-      if (userId == null) return;
-
-      final em = Mudancas.instancia.agora();
-      final response = await supabaseC
-          .from("transactions")
-          .select()
-          .eq('user_id', userId)
-          .order('date', ascending: false);
-
-      // Store all transactions for stats screen (no pagination limit)
-      _todosLidos = _comDataLida(response);
-      _todosEm = em;
-      _mostrarTodos();
-
-      await atualizarSaldo();
-
-      atualizarAvisos();
-    } catch (e) {
-      debugPrint('Error fetching total balance data: $e');
-    } finally {
-      isOverviewLoading.value = false;
-    }
+    await Future.wait([carregar(), atualizarSaldo()]);
+    atualizarAvisos();
   }
 
   /// Leva o que está em memória para o widget do Android e para os avisos
@@ -1078,16 +1081,21 @@ class HomeController extends GetxController {
       final uid = supabaseC.auth.currentUser?.id;
       if (uid == null) return;
 
-      final prefs = await const PrivacyRepository().preferencias();
+      final (prefs, cartoes, faturas, recorrencias) = await (
+        const PrivacyRepository().preferencias(),
+        repo.cards(),
+        repo.upcomingInvoices(),
+        repo.recurrences(),
+      ).wait;
 
       final avisos = PrdAlertsService.calcular(
         agora: DateTime.now(),
         prefs: {
           for (final k in PrivacyController.alertas.keys) k: prefs[k] == true,
         },
-        cartoes: await repo.cards(),
-        faturas: await repo.upcomingInvoices(),
-        recorrencias: await repo.recurrences(),
+        cartoes: cartoes,
+        faturas: faturas,
+        recorrencias: recorrencias,
       );
 
       await PrdAlertsService.aplicar(avisos);

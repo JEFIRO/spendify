@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart' show mergeSort;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:spendify/auditoria/audit_logger.dart';
+import 'package:spendify/controller/le_do_banco.dart';
 import 'package:spendify/data/repositories/finance_repository.dart';
 import 'package:spendify/data/repositories/transaction_repository.dart';
 import 'package:spendify/model/finance_models.dart';
@@ -18,7 +19,7 @@ import 'package:spendify/services/mudancas.dart';
 import 'package:spendify/view/shared/acao_imediata.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
 
-class PendingController extends GetxController {
+class PendingController extends GetxController with LeDoBanco {
   final _tx = TransactionRepository();
   final _finance = FinanceRepository();
 
@@ -26,6 +27,7 @@ class PendingController extends GetxController {
   final RxList<AccountModel> contas = <AccountModel>[].obs;
   final RxList<CardModel> cartoes = <CardModel>[].obs;
 
+  @override
   final RxBool carregando = false.obs;
 
   int get quantidade => pendentes.length;
@@ -41,9 +43,8 @@ class PendingController extends GetxController {
 
   /// O que veio do banco e de quando é. As listas acima são isto com o que o
   /// cliente já mudou na tela por cima.
-  var _lidas = const <TransactionModel>[];
-  var _contasLidas = const <AccountModel>[];
-  var _lidoEm = 0;
+  var _lidas = (const <TransactionModel>[], 0);
+  var _contasLidas = (const <AccountModel>[], 0);
   Worker? _mudancas;
 
   @override
@@ -60,11 +61,10 @@ class PendingController extends GetxController {
   }
 
   void _refazer() {
-    final mudancas = Mudancas.instancia.depoisDe(_lidoEm);
     final antes = pendentes.length;
     var lista = comMudancas(
-      _lidas,
-      mudancas,
+      _lidas.$1,
+      Mudancas.instancia.depoisDe(_lidas.$2),
       id: (t) => t.id,
       de: TransactionModel.fromJson,
       cabe: (l) => l['confirmation_status'] == 'pending',
@@ -75,30 +75,28 @@ class PendingController extends GetxController {
           compare: (a, b) => b.date.compareTo(a.date));
     }
     pendentes.assignAll(lista);
-    contas.assignAll(_contasLidas.map((c) => c.comSaldo(mudancas)));
+    final mudancas = Mudancas.instancia.depoisDe(_contasLidas.$2);
+    contas.assignAll(_contasLidas.$1.map((c) => c.comSaldo(mudancas)));
   }
 
-  Future<void> carregar() async {
-    carregando.value = true;
-    final em = Mudancas.instancia.agora();
-    try {
-      final r = await Future.wait([
-        _tx.pending(),
-        _finance.accountsWithBalance(),
-        _finance.cards(),
-      ]);
-      _lidas = r[0] as List<TransactionModel>;
-      _contasLidas = r[1] as List<AccountModel>;
-      _lidoEm = em;
-      cartoes.value = r[2] as List<CardModel>;
+  @override
+  Future<Mostrar> ler() async {
+    final (lidas, contasLidas, cartoes) = await (
+      datado(_tx.pending),
+      datado(_finance.accountsWithBalance),
+      _finance.cards(),
+    ).wait;
+    return () {
+      _lidas = lidas;
+      _contasLidas = contasLidas;
+      this.cartoes.assignAll(cartoes);
       _refazer();
-    } catch (e) {
-      debugPrint('PendingController: falha ao carregar — $e');
-      CustomToast.errorToast('Erro', 'Não foi possível carregar.');
-    } finally {
-      carregando.value = false;
-    }
+    };
   }
+
+  @override
+  void aoFalhar(Object erro) =>
+      CustomToast.errorToast('Erro', 'Não foi possível carregar.');
 
   /// Uma pendente sem conta nem cartão não pode ser confirmada: ela entraria
   /// no mês sem sair de lugar nenhum, e o saldo pararia de bater. Foi

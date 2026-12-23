@@ -15,6 +15,7 @@ import 'package:spendify/config/formatters.dart';
 import 'package:spendify/config/feature_flags.dart';
 import 'package:spendify/view/accounts/account_label.dart';
 import 'package:spendify/model/finance/card_import.dart';
+import 'package:spendify/model/wallet/mudanca.dart';
 import 'package:spendify/services/sms_parser_service.dart';
 
 /// Ouve uma frase e devolve o que foi dito. Nulo quando a pessoa desistiu ou
@@ -181,7 +182,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   Set<String> _veioDoDitado = const {};
 
   bool get _isEditMode => widget.transaction != null;
-  String get _transactionId => widget.transaction!['id'].toString();
+  late final Future<Linha?> _linha =
+      controller.linhaInteira(widget.transaction!['id'].toString());
 
   static List<_Cat> get _cats => categoryList
       .map((c) => _Cat(
@@ -193,6 +195,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     super.initState();
     final tx = widget.transaction;
     if (tx != null) {
+      _linha;
       // Edit mode — pre-fill from existing transaction
       final type = tx['type'] as String? ?? 'expense';
       controller.selectedType.value = type;
@@ -307,7 +310,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   void _submit() {
     HapticFeedback.mediumImpact();
     if (_isEditMode) {
-      controller.updateTransaction(_transactionId);
+      controller.updateTransaction(_linha);
       return;
     }
     // Auto-fill note with category if empty

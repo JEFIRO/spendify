@@ -11,22 +11,23 @@ import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:spendify/controller/finance/accounts_controller.dart';
 import 'package:spendify/controller/finance/cards_controller.dart';
-import 'package:spendify/controller/home_controller/home_controller.dart';
+import 'package:spendify/controller/monthly/selected_month_controller.dart';
 import 'package:spendify/data/repositories/transaction_repository.dart';
 import 'package:spendify/model/finance_models.dart';
 import 'package:spendify/model/transaction_model.dart';
 import 'package:spendify/model/wallet/entry_form.dart';
 import 'package:spendify/model/wallet/mudanca.dart';
 import 'package:spendify/model/wallet/settlement.dart';
+import 'package:spendify/services/cache_de_leitura.dart';
 import 'package:spendify/services/fila_de_operacoes.dart';
 import 'package:spendify/services/mudancas.dart';
 import 'package:spendify/view/shared/acao_imediata.dart';
+import 'package:spendify/view/shared/esqueleto.dart';
 import 'package:spendify/view/wallet/entry_menu.dart';
 import 'package:spendify/view/wallet/new_entry_sheets.dart';
 import 'package:spendify/view/wallet/settle_action.dart';
 import 'package:spendify/view/accounts/account_label.dart';
 import 'package:spendify/view/cards/card_detail_screen.dart';
-import 'package:spendify/view/home/components/resumo_card.dart';
 
 const _fundo = Color(0xFF0A0A0A);
 const _card = Color(0xFF161616);
@@ -77,44 +78,53 @@ class _EntryDetailScreenState extends State<EntryDetailScreen> {
         : Get.put(AccountsController());
     _aplicarMudancas();
     _mudancas = ever(Mudancas.instancia.versao, (_) => _aoMudar());
-    _ler();
+    _leitura.rodar();
   }
 
   @override
   void dispose() {
     _mudancas.dispose();
+    _leitura.encerrar();
     super.dispose();
   }
 
-  /// O lançamento como a home já o tem, para a tela abrir com ele.
+  /// O lançamento como o mês já o tem, para a tela abrir com ele.
   TransactionModel? _emMemoria() {
-    if (!Get.isRegistered<HomeController>()) return null;
-    final linha = Get.find<HomeController>()
-        .allTransactions
-        .firstWhereOrNull((l) => l['id'] == widget.id);
+    if (!Get.isRegistered<SelectedMonthController>()) return null;
+    final linha = Get.find<SelectedMonthController>().linhaDe(widget.id);
     return linha == null ? null : TransactionModel.fromJson(linha);
   }
+
+  late final _leitura = LeituraDeTela(_ler);
 
   Future<void> _ler() async {
     try {
       // O que ainda está gravando nesta linha chega ao banco antes da leitura.
       await FilaDeOperacoes.instancia.terminar(widget.id);
-      final em = Mudancas.instancia.agora();
-      final t = await _repo.byId(Mudancas.instancia.idNoServidor(widget.id));
-      final serie = t?.recurrenceId == null
-          ? <TransactionModel>[]
-          : await _repo.daSerie(t!.recurrenceId!);
-      if (!mounted) return;
+      final id = Mudancas.instancia.idNoServidor(widget.id);
+      final ((t, serie), em) = await datado(() async {
+        // A linha que já está na tela diz de que série ela é: vêm juntas.
+        final provavel = _lida?.recurrenceId;
+        final (t, serie) = await (_repo.byId(id), _serieDe(provavel)).wait;
+        final certa = t?.recurrenceId;
+        return (t, certa == provavel ? serie : await _serieDe(certa));
+      });
+      if (!mounted || LeituraDeTela.superada) return;
       _lidoEm = em;
       _lida = t;
       _serieLida = serie;
       _carregando = false;
       setState(_aplicarMudancas);
     } catch (e) {
+      // Sem resposta não é o mesmo que "não encontrada": o esqueleto fica, e a
+      // leitura se repete.
       debugPrint('EntryDetailScreen: $e');
-      if (mounted) setState(() => _carregando = false);
+      LeituraDeTela.falhou();
     }
   }
+
+  Future<List<TransactionModel>> _serieDe(String? recorrencia) async =>
+      recorrencia == null ? const [] : await _repo.daSerie(recorrencia);
 
   /// Uma mudança do cliente, daqui ou do menu, aparece no mesmo quadro.
   void _aoMudar() {
@@ -329,10 +339,8 @@ class _EntryDetailScreenState extends State<EntryDetailScreen> {
                 ],
         ),
         body: _carregando
-            ? const Padding(
-                padding: EdgeInsets.all(20),
-                child: EsqueletoDoCard(alturaDoBloco: 112, alturaDaLinha: 56),
-              )
+            ? const Esqueleto.tela(
+                bloco: 112, linhas: 3, altura: 56, escuro: true)
             : _t == null
                 ? const Center(
                     child: Text('Movimentação não encontrada',

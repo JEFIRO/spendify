@@ -5,6 +5,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -29,6 +30,7 @@ import 'package:spendify/model/wallet/dictation.dart';
 import 'package:spendify/model/wallet/entry_form.dart';
 import 'package:spendify/model/wallet/mudanca.dart';
 import 'package:spendify/model/wallet/split.dart';
+import 'package:spendify/services/cache_de_leitura.dart';
 import 'package:spendify/services/fila_de_operacoes.dart';
 import 'package:spendify/view/shared/acao_imediata.dart';
 import 'package:spendify/view/shared/category_menu.dart';
@@ -126,7 +128,7 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
       if (ditado != null) _preencherDoDitado(ditado);
       _preSelecionarConta();
     }
-    _carregarTags();
+    _tags.rodar();
   }
 
   void _preencherDoDitado(Ditado d) {
@@ -154,14 +156,18 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
 
   /// As tags do cliente, não uma lista inventada. Se a consulta falhar, a
   /// tela segue: o seletor ainda deixa criar as tags na hora.
-  Future<void> _carregarTags() async {
+  late final _tags = LeituraDeTela(() async {
     try {
       final tags = await _repo.tagsUsadas();
-      if (mounted) setState(() => _tagsConhecidas = tags);
+      if (!mounted || LeituraDeTela.superada) return;
+      if (!listEquals(tags, _tagsConhecidas)) {
+        setState(() => _tagsConhecidas = tags);
+      }
     } catch (e) {
       debugPrint('NewEntryScreen: não deu para ler as tags — $e');
+      LeituraDeTela.falhou();
     }
-  }
+  });
 
   /// A última conta usada vem marcada; na falta dela, a primeira da lista.
   ///
@@ -206,6 +212,7 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
 
   @override
   void dispose() {
+    _tags.encerrar();
     _descricaoFocus.dispose();
     Get.delete<EntryFormController>(tag: widget.tipo.name);
     super.dispose();
@@ -249,6 +256,9 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
   /// Salvar não espera a rede: os lançamentos entram nas telas, o formulário
   /// fecha, e a gravação corre por trás (acao_imediata.dart).
   Future<void> _salvar() async {
+    // O segundo toque de um toque duplo chega com o formulário já saindo, e
+    // lançaria a mesma conta outra vez.
+    if (ModalRoute.isCurrentOf(context) == false) return;
     final falta = f.faltando;
     if (falta.isNotEmpty) {
       f.errosVisiveis.addAll(falta);

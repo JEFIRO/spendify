@@ -10,6 +10,7 @@ import 'package:spendify/model/month_closure_model.dart';
 import 'package:spendify/model/professional_models.dart';
 import 'package:spendify/view/finance/finance_widgets.dart';
 import 'package:spendify/view/professional/advice_screen.dart';
+import 'package:spendify/view/shared/esqueleto.dart';
 
 class ClientDetailScreen extends StatelessWidget {
   final String clientId;
@@ -36,8 +37,8 @@ class ClientDetailScreen extends StatelessWidget {
       ),
       body: Obx(() {
         final c = ctrl.cliente.value;
-        if (ctrl.carregando.value && c == null) {
-          return const Center(child: CircularProgressIndicator());
+        if (ctrl.esperando) {
+          return const Esqueleto.tela(bloco: 150);
         }
         if (c == null) {
           return FinVazioPuxavel(
@@ -45,12 +46,12 @@ class ClientDetailScreen extends StatelessWidget {
             texto: 'Não consegui abrir este cliente.\n'
                 'O vínculo pode ter sido encerrado.',
             cores: cores,
-            aoPuxar: ctrl.carregar,
+            aoPuxar: ctrl.atualizar,
           );
         }
 
         return RefreshIndicator(
-          onRefresh: ctrl.carregar,
+          onRefresh: ctrl.atualizar,
           child: ListView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
             children: [
@@ -216,39 +217,46 @@ class _Revisar extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () => _pedir(context, mes),
-                  style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: cores.borda),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
+          Obx(() {
+            final respondendo = painel.respondendo.contains(c.clientId);
+            return Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: respondendo ? null : () => _pedir(context, mes),
+                    style: OutlinedButton.styleFrom(
+                      side: BorderSide(color: cores.borda),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12)),
+                    ),
+                    child: Text('Pedir complementação',
+                        style: TextStyle(
+                            color: respondendo ? cores.apagado : cores.texto,
+                            fontSize: 13)),
                   ),
-                  child: Text('Pedir complementação',
-                      style: TextStyle(color: cores.texto, fontSize: 13)),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: ElevatedButton(
-                  onPressed: () => _aprovar(context, mes),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColor.income,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed:
+                        respondendo ? null : () => _aprovar(context, mes),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColor.income,
+                      disabledBackgroundColor: cores.borda,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12)),
+                    ),
+                    child: Text(respondendo ? 'Enviando…' : 'Aprovar',
+                        style: TextStyle(
+                            color: respondendo ? cores.apagado : Colors.white,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600)),
                   ),
-                  child: const Text('Aprovar',
-                      style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600)),
                 ),
-              ),
-            ],
-          ),
+              ],
+            );
+          }),
         ],
       ),
     );

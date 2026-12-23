@@ -6,6 +6,7 @@ import 'package:spendify/controller/privacy_controller.dart';
 import 'package:spendify/services/sair_da_conta.dart';
 import 'package:spendify/view/diagnostico/diagnostico_na_privacidade.dart';
 import 'package:spendify/view/profile/politica_privacidade.dart';
+import 'package:spendify/view/shared/esqueleto.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
 
 /// Privacidade e dados — a seção 10 do PRD, em uma tela.
@@ -38,12 +39,12 @@ class PrivacyScreen extends StatelessWidget {
                 color: textPrimary, fontSize: 17, fontWeight: FontWeight.w600)),
       ),
       body: Obx(() {
-        if (ctrl.carregando.value && ctrl.prefs.isEmpty) {
-          return const Center(child: CircularProgressIndicator());
+        if (ctrl.esperando) {
+          return const Esqueleto.tela(bloco: 110, linhas: 4, altura: 84);
         }
 
         return RefreshIndicator(
-          onRefresh: ctrl.carregar,
+          onRefresh: ctrl.atualizar,
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.only(bottom: 40),

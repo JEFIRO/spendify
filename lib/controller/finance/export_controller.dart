@@ -37,15 +37,15 @@ class ExportController extends GetxController {
     if (exportando.value) return;
     exportando.value = true;
     try {
-      final Plano plano = await _planos.meu(userId: clientId);
+      final (Plano plano, transacoes) = await (
+        _planos.meu(userId: clientId),
+        _tx.todasDoMes(mes: relatorio.mes, userId: clientId),
+      ).wait;
 
       if (!plano.exporta) {
         CustomToast.errorToast('Exportação indisponível', plano.porqueNaoExporta);
         return;
       }
-
-      final transacoes =
-          await _tx.todasDoMes(mes: relatorio.mes, userId: clientId);
 
       final relogio = Stopwatch()..start();
       final bytes = await PdfReportService.gerar(

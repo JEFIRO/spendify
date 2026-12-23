@@ -16,7 +16,10 @@ import 'package:spendify/config/formatters.dart';
 import 'package:spendify/config/feature_flags.dart';
 import 'package:spendify/data/repositories/finance_repository.dart';
 import 'package:spendify/model/finance_models.dart';
+import 'package:spendify/services/cache_de_leitura.dart';
 import 'package:spendify/view/accounts/account_label.dart';
+import 'package:spendify/view/home/components/resumo_card.dart';
+import 'package:spendify/view/shared/esqueleto.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // GOALS SCREEN
@@ -167,8 +170,9 @@ class _BudgetTab extends StatelessWidget {
     final hc = Get.find<HomeController>();
 
     return Obx(() {
-      if (controller.isLoading.value) {
-        return const Center(child: CircularProgressIndicator());
+      if (controller.esperando) {
+        return const Esqueleto.tela(
+            bloco: 150, altura: 96, margem: EdgeInsets.all(AppDimens.spaceLG));
       }
 
       final monthlyBudget = hc.monthlyBudget.value;
@@ -201,7 +205,7 @@ class _BudgetTab extends StatelessWidget {
       final monthExpense = _thisMonthExpense(hc);
 
       return RefreshIndicator(
-        onRefresh: controller.fetchGoals,
+        onRefresh: controller.atualizar,
         child: ListView(
           padding: const EdgeInsets.only(bottom: 100),
           children: [
@@ -697,8 +701,9 @@ class _SavingsTab extends StatelessWidget {
         isDark ? AppColor.textSecondary : AppColor.lightTextSecondary;
 
     return Obx(() {
-      if (controller.isLoading.value) {
-        return const Center(child: CircularProgressIndicator());
+      if (controller.esperando) {
+        return const Esqueleto.tela(
+            linhas: 4, altura: 140, margem: EdgeInsets.all(AppDimens.spaceLG));
       }
 
       if (controller.goals.isEmpty) {
@@ -717,7 +722,7 @@ class _SavingsTab extends StatelessWidget {
         children: [
           Expanded(
             child: RefreshIndicator(
-              onRefresh: controller.fetchGoals,
+              onRefresh: controller.atualizar,
               child: ListView.separated(
                 padding: const EdgeInsets.all(AppDimens.spaceLG)
                     .copyWith(bottom: AppDimens.spaceMD),
@@ -1025,7 +1030,6 @@ class _AddBudgetSheetState extends State<_AddBudgetSheet> {
   final _amountController = TextEditingController();
   String _selectedCategory = 'All';
   String _selectedPeriod = 'monthly';
-  bool _isSaving = false;
 
   List<String> get _categories {
     final homeC = Get.find<HomeController>();
@@ -1044,7 +1048,9 @@ class _AddBudgetSheetState extends State<_AddBudgetSheet> {
     super.dispose();
   }
 
-  Future<void> _save() async {
+  void _save() {
+    // O segundo toque chega com a folha já saindo.
+    if (ModalRoute.isCurrentOf(context) == false) return;
     final amount = double.tryParse(_amountController.text.trim());
     if (amount == null || amount <= 0) {
       ScaffoldMessenger.of(context)
@@ -1052,14 +1058,12 @@ class _AddBudgetSheetState extends State<_AddBudgetSheet> {
         ..showSnackBar(const SnackBar(content: Text('Informe um valor válido')));
       return;
     }
-    setState(() => _isSaving = true);
-    await widget.controller.addGoal(
+    widget.controller.addGoal(
       category: _selectedCategory,
       limitAmount: amount,
       period: _selectedPeriod,
     );
-    setState(() => _isSaving = false);
-    if (mounted) Navigator.of(context).pop();
+    Navigator.of(context).pop();
   }
 
   @override
@@ -1232,15 +1236,8 @@ class _AddBudgetSheetState extends State<_AddBudgetSheet> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: _isSaving ? null : _save,
-                child: _isSaving
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white),
-                      )
-                    : const Text('Salvar limite'),
+                onPressed: _save,
+                child: const Text('Salvar limite'),
               ),
             ),
             const SizedBox(height: AppDimens.spaceMD),
@@ -1272,7 +1269,6 @@ class _AddSavingsSheetState extends State<_AddSavingsSheet> {
   String? _poupancaId;
   String _selectedEmoji = '🎯';
   DateTime? _targetDate;
-  bool _isSaving = false;
 
   static const _emojis = [
     '🎯',
@@ -1298,13 +1294,15 @@ class _AddSavingsSheetState extends State<_AddSavingsSheet> {
   @override
   void initState() {
     super.initState();
-    _carregarPoupancas();
+    _leitura.rodar();
   }
+
+  late final _leitura = LeituraDeTela(_carregarPoupancas);
 
   Future<void> _carregarPoupancas() async {
     try {
       final contas = await FinanceRepository().accountsWithBalance();
-      if (!mounted) return;
+      if (LeituraDeTela.superada) return;
       setState(() {
         // Só contas de poupança: o dinheiro guardado não deveria voltar para
         // a conta corrente, senão ele some de vista junto com o resto.
@@ -1315,11 +1313,13 @@ class _AddSavingsSheetState extends State<_AddSavingsSheet> {
       });
     } catch (e) {
       debugPrint('_AddSavingsSheet: falha ao carregar poupanças — $e');
+      LeituraDeTela.falhou();
     }
   }
 
   @override
   void dispose() {
+    _leitura.encerrar();
     _nameController.dispose();
     _amountController.dispose();
     super.dispose();
@@ -1335,7 +1335,9 @@ class _AddSavingsSheetState extends State<_AddSavingsSheet> {
     if (picked != null) setState(() => _targetDate = picked);
   }
 
-  Future<void> _save() async {
+  void _save() {
+    // O segundo toque chega com a folha já saindo.
+    if (ModalRoute.isCurrentOf(context) == false) return;
     final name = _nameController.text.trim();
     final amount = double.tryParse(_amountController.text.trim());
     if (name.isEmpty) {
@@ -1351,16 +1353,14 @@ class _AddSavingsSheetState extends State<_AddSavingsSheet> {
           const SnackBar(content: Text('Informe um valor desejado válido')));
       return;
     }
-    setState(() => _isSaving = true);
-    await widget.controller.addGoal(
+    widget.controller.addGoal(
       name: name,
       targetAmount: amount,
       emoji: _selectedEmoji,
       targetDate: _targetDate,
       savingsAccountId: _poupancaId,
     );
-    setState(() => _isSaving = false);
-    if (mounted) Navigator.of(context).pop();
+    Navigator.of(context).pop();
   }
 
   @override
@@ -1524,6 +1524,9 @@ class _AddSavingsSheetState extends State<_AddSavingsSheet> {
             if (_poupancas.isNotEmpty) ...[
               const SizedBox(height: AppDimens.spaceLG),
               DropdownButtonFormField<String>(
+                // Outra lista de contas, outro campo: ele guarda a escolha
+                // sozinho, e ela pode não estar mais entre as opções.
+                key: ValueKey(Object.hashAll(_poupancas.map((a) => a.id))),
                 isExpanded: true,
                 initialValue: _poupancaId,
                 decoration: const InputDecoration(
@@ -1550,15 +1553,8 @@ class _AddSavingsSheetState extends State<_AddSavingsSheet> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: _isSaving ? null : _save,
-                child: _isSaving
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white),
-                      )
-                    : const Text('Criar meta'),
+                onPressed: _save,
+                child: const Text('Criar meta'),
               ),
             ),
             const SizedBox(height: AppDimens.spaceMD),
@@ -1583,39 +1579,48 @@ class _AddMoneySheet extends StatefulWidget {
 
 class _AddMoneySheetState extends State<_AddMoneySheet> {
   final _amountController = TextEditingController();
-  bool _isSaving = false;
 
   // De qual conta o dinheiro sai. Guardar é transferência: tem de sair de
   // algum lugar, senão o contador da meta cresce sem lastro.
-  List<AccountModel> _contas = [];
+  // Nula enquanto não se sabe.
+  List<AccountModel>? _contas;
   String? _contaId;
 
   @override
   void initState() {
     super.initState();
-    _carregarContas();
+    _leitura.rodar();
   }
+
+  late final _leitura = LeituraDeTela(_carregarContas);
 
   Future<void> _carregarContas() async {
     try {
       final contas = await FinanceRepository().accountsWithBalance();
-      if (!mounted) return;
+      if (LeituraDeTela.superada) return;
       setState(() {
         _contas = contas;
-        _contaId = contas.isEmpty ? null : contas.first.id;
+        // A lista pode chegar de novo: a escolha da pessoa fica.
+        if (!contas.any((c) => c.id == _contaId)) {
+          _contaId = contas.isEmpty ? null : contas.first.id;
+        }
       });
     } catch (e) {
       debugPrint('_AddMoneySheet: falha ao carregar contas — $e');
+      LeituraDeTela.falhou();
     }
   }
 
   @override
   void dispose() {
+    _leitura.encerrar();
     _amountController.dispose();
     super.dispose();
   }
 
-  Future<void> _save() async {
+  void _save() {
+    // O segundo toque chega com a folha já saindo.
+    if (ModalRoute.isCurrentOf(context) == false) return;
     final amount = double.tryParse(_amountController.text.trim());
     if (amount == null || amount <= 0) {
       ScaffoldMessenger.of(context)
@@ -1627,16 +1632,16 @@ class _AddMoneySheetState extends State<_AddMoneySheet> {
     if (contaId == null) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(
-        content: Text('Cadastre uma conta para dizer de onde o dinheiro sai'),
+        ..showSnackBar(SnackBar(
+        content: Text(_contas == null
+            ? 'Suas contas ainda estão chegando. Tente de novo.'
+            : 'Cadastre uma conta para dizer de onde o dinheiro sai'),
       ));
       return;
     }
-    setState(() => _isSaving = true);
-    await widget.controller
+    widget.controller
         .addSavings(widget.goal.id, amount, fromAccountId: contaId);
-    setState(() => _isSaving = false);
-    if (mounted) Navigator.of(context).pop();
+    Navigator.of(context).pop();
   }
 
   @override
@@ -1714,7 +1719,9 @@ class _AddMoneySheetState extends State<_AddMoneySheet> {
               ),
             ),
             const SizedBox(height: AppDimens.spaceLG),
-            if (_contas.isEmpty)
+            if (_contas == null)
+              const EsqueletoDoCard(linhas: 1, alturaDaLinha: 56)
+            else if (_contas!.isEmpty)
               Text(
                 'Cadastre uma conta em Perfil › Minhas finanças: guardar é '
                 'transferência, então o dinheiro precisa sair de algum lugar.',
@@ -1722,10 +1729,11 @@ class _AddMoneySheetState extends State<_AddMoneySheet> {
               )
             else
               DropdownButtonFormField<String>(
+                key: ValueKey(Object.hashAll(_contas!.map((a) => a.id))),
                 isExpanded: true,
                 initialValue: _contaId,
                 decoration: const InputDecoration(labelText: 'Sai de'),
-                items: _contas
+                items: _contas!
                     .map((a) => DropdownMenuItem(
                           value: a.id,
                           child: RotuloDaConta(
@@ -1744,15 +1752,8 @@ class _AddMoneySheetState extends State<_AddMoneySheet> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: _isSaving ? null : _save,
-                child: _isSaving
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white),
-                      )
-                    : const Text('Guardar na meta'),
+                onPressed: _save,
+                child: const Text('Guardar na meta'),
               ),
             ),
             const SizedBox(height: AppDimens.spaceMD),

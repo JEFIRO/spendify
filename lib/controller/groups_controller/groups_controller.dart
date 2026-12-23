@@ -2,74 +2,61 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:spendify/auditoria/audit_logger.dart';
+import 'package:spendify/controller/le_do_banco.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/model/group_model.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
 
-class GroupsController extends GetxController {
-  var groups = <GroupModel>[].obs;
-  var isLoading = false.obs;
+class GroupsController extends GetxController with LeDoBanco {
+  final groups = <GroupModel>[].obs;
+
+  @override
+  final carregando = false.obs;
 
   @override
   void onInit() {
     super.onInit();
-    fetchGroups();
+    carregar();
   }
 
-  Future<void> fetchGroups() async {
-    isLoading.value = true;
-    try {
-      final uid = supabaseC.auth.currentUser?.id;
-      if (uid == null) return;
+  /// Os grupos de quem pede e, dentro de cada um, todos os participantes, numa
+  /// consulta só.
+  @override
+  Future<Mostrar> ler() async {
+    final uid = supabaseC.auth.currentUser?.id;
+    if (uid == null) return () {};
 
-      // ✅ Single join query instead of two separate queries
-      final response = await supabaseC
-          .from('group_members')
-          .select('group_id, groups(*)')
-          .eq('user_id', uid);
-
-      if (response.isEmpty) {
-        groups.value = [];
-        return;
-      }
-
-      final groupIds = response.map((m) => m['group_id'] as String).toList();
-
-      final fetched = response
-          .map((m) => GroupModel.fromMap(m['groups'] as Map<String, dynamic>))
-          .toList();
-
-      // ✅ Single batched query for all members instead of N+1 loop
-      final allMembers = await supabaseC
-          .from('group_members')
-          .select()
-          .inFilter('group_id', groupIds);
-
-      for (final group in fetched) {
-        group.members = allMembers
-            .where((m) => m['group_id'] == group.id)
-            .map((m) => GroupMember.fromMap(m))
-            .toList();
-      }
-
-      // Sort by created_at descending
-      fetched.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-
-      groups.value = fetched;
-    } catch (e) {
-      debugPrint('GroupsController.fetchGroups error: $e');
-    } finally {
-      isLoading.value = false;
-    }
+    final linhas = await supabaseC
+        .from('group_members')
+        .select('groups(id, name, emoji, invite_code, created_by, created_at, '
+            'group_members(group_id, user_id, display_name, joined_at))')
+        .eq('user_id', uid);
+    final lidos = [
+      for (final l in linhas)
+        GroupModel.fromMap(l['groups'] as Map<String, dynamic>)
+          ..members = [
+            for (final m in l['groups']['group_members'] as List)
+              GroupMember.fromMap(m as Map<String, dynamic>),
+          ],
+    ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return () => groups.assignAll(lidos);
   }
 
-  Future<GroupModel?> createGroup(String name, String emoji) =>
-      audited('criar_grupo', () async {
+  /// Este controlador sobrevive ao logout: quem entrar depois não pode ver os
+  /// grupos de quem saiu.
+  @override
+  void limpar() {
+    super.limpar();
+    groups.clear();
+  }
+
+  Future<GroupModel?> createGroup(String name, String emoji) => audited('criar_grupo', () async {
     try {
       final uid = supabaseC.auth.currentUser?.id;
       if (uid == null) return null;
 
-      final code = await _generateUniqueCode();
+      final (code, displayName) =
+          await (_generateUniqueCode(), _getDisplayName(uid)).wait;
 
       final res = await supabaseC
           .from('groups')
@@ -82,16 +69,22 @@ class GroupsController extends GetxController {
           .select()
           .single();
 
-      final group = GroupModel.fromMap(res);
-
-      final displayName = await _getDisplayName(uid);
+      final group = GroupModel.fromMap(res)
+        ..members = [
+          GroupMember(
+            groupId: res['id'] as String,
+            userId: uid,
+            displayName: displayName,
+            joinedAt: DateTime.now(),
+          ),
+        ];
       await supabaseC.from('group_members').insert({
         'group_id': group.id,
         'user_id': uid,
         'display_name': displayName,
       });
 
-      await fetchGroups();
+      groups.insert(0, group);
       return group;
     } catch (e) {
       AuditLogger.marcarFalha(e);
@@ -106,11 +99,14 @@ class GroupsController extends GetxController {
       final uid = supabaseC.auth.currentUser?.id;
       if (uid == null) return false;
 
-      final res = await supabaseC
-          .from('groups')
-          .select()
-          .eq('invite_code', code.toUpperCase().trim())
-          .maybeSingle();
+      final (res, displayName) = await (
+        supabaseC
+            .from('groups')
+            .select('id, name')
+            .eq('invite_code', code.toUpperCase().trim())
+            .maybeSingle(),
+        _getDisplayName(uid),
+      ).wait;
 
       if (res == null) {
         CustomToast.errorToast('Código inválido', 'Nenhum grupo com esse código');
@@ -118,7 +114,6 @@ class GroupsController extends GetxController {
       }
 
       final groupId = res['id'] as String;
-      final displayName = await _getDisplayName(uid);
 
       try {
         // ✅ Use unique constraint + catch duplicate instead of pre-check query
@@ -139,7 +134,6 @@ class GroupsController extends GetxController {
         rethrow;
       }
 
-      await fetchGroups();
       CustomToast.successToast('Entrou!', 'Você entrou em ${res['name']}');
       return true;
     } catch (e) {

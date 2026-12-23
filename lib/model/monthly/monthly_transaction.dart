@@ -4,6 +4,7 @@
 // próprio valor (em vez de um enum de tipo) deixa o saldo corrente ser uma
 // soma simples, que é exatamente o que o gráfico precisa.
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -73,6 +74,26 @@ class Transaction {
 
   /// Entra na linha do gráfico: já aconteceu e mexeu em saldo de conta.
   bool get entraNaLinha => !pendente && afetaSaldoDeConta;
+
+  /// Reler o mês e achar tudo igual não pode redesenhar a tela.
+  @override
+  bool operator ==(Object other) =>
+      other is Transaction &&
+      other.id == id &&
+      other.data == data &&
+      other.valor == valor &&
+      other.descricao == descricao &&
+      other.categoria == categoria &&
+      other.pendente == pendente &&
+      other.afetaSaldoDeConta == afetaSaldoDeConta &&
+      other.noCartao == noCartao &&
+      other.ehTransferencia == ehTransferencia &&
+      other.contaId == contaId &&
+      other.consideraNaEconomia == consideraNaEconomia &&
+      listEquals(other.marcadores, marcadores);
+
+  @override
+  int get hashCode => Object.hash(id, data, valor, pendente);
 
   /// A primeira hashtag, quando há. O card mostra uma só: duas já disputam
   /// espaço com a data, e a lista vira um amontoado.

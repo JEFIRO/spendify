@@ -96,30 +96,27 @@ class CsvImportController extends GetxController {
   Future<void> carregar() async {
     carregando.value = true;
     try {
-      contas.value = await _fin.accountsWithBalance();
-      contaId.value = contas.isEmpty ? null : contas.first.id;
-      cartoes.value = await _fin.cards();
-
-      final uid = supabaseC.auth.currentUser?.id;
-      if (uid != null) {
-        final agora = DateTime.now();
-        final inicio = DateTime(agora.year, agora.month, 1);
-        final feitas = await supabaseC
+      final agora = DateTime.now();
+      final inicio = DateTime(agora.year, agora.month, 1);
+      final (lidas, lidos, feitas, hashes) = await (
+        _fin.accountsWithBalance(),
+        _fin.cards(),
+        supabaseC
             .from('csv_imports')
             .select('id')
-            .gte('imported_at', inicio.toIso8601String());
-        importacoesNoMes.value = feitas.length;
-
-        final hashes = await supabaseC
-            .from('sms_imported_hashes')
-            .select('sms_hash');
-        _jaImportados
-          ..clear()
-          ..addAll([
-            for (final h in hashes)
-              if (h['sms_hash'] != null) h['sms_hash'] as String,
-          ]);
-      }
+            .gte('imported_at', inicio.toIso8601String()),
+        supabaseC.from('sms_imported_hashes').select('sms_hash'),
+      ).wait;
+      contas.value = lidas;
+      contaId.value = contas.isEmpty ? null : contas.first.id;
+      cartoes.value = lidos;
+      importacoesNoMes.value = feitas.length;
+      _jaImportados
+        ..clear()
+        ..addAll([
+          for (final h in hashes)
+            if (h['sms_hash'] != null) h['sms_hash'] as String,
+        ]);
     } catch (e) {
       debugPrint('CsvImportController.carregar: $e');
     } finally {
@@ -247,16 +244,17 @@ class CsvImportController extends GetxController {
       }
       await TransactionRepository(_fin).importar(linhas);
 
-      // Marca os hashes para a próxima importação não repetir.
-      await supabaseC.from('sms_imported_hashes').insert([
-        for (final l in aEnviar) {'user_id': uid, 'sms_hash': l.hash},
-      ]);
-
-      await supabaseC.from('csv_imports').insert({
-        'user_id': uid,
-        'file_name': nomeArquivo.value,
-        'row_count': linhas.length,
-      });
+      await (
+        // Marca os hashes para a próxima importação não repetir.
+        supabaseC.from('sms_imported_hashes').insert([
+          for (final l in aEnviar) {'user_id': uid, 'sms_hash': l.hash},
+        ]),
+        supabaseC.from('csv_imports').insert({
+          'user_id': uid,
+          'file_name': nomeArquivo.value,
+          'row_count': linhas.length,
+        }),
+      ).wait;
 
       _jaImportados.addAll(aEnviar.map((l) => l.hash));
       importacoesNoMes.value += 1;

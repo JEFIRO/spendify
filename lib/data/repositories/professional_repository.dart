@@ -9,8 +9,6 @@ import 'package:spendify/model/professional_models.dart';
 /// vínculo à mão, porque uma consulta que se protege sozinha mente: basta
 /// esquecer um `where` para vazar, e nada avisa.
 class ProfessionalRepository {
-  String get _uid => supabaseC.auth.currentUser!.id;
-
   /// Os clientes vinculados, com o resumo do mês.
   Future<List<ClientOverview>> clientes() async {
     final linhas = await supabaseC
@@ -93,17 +91,17 @@ class ProfessionalRepository {
     return linhas.map<ProfessionalNote>(ProfessionalNote.fromJson).toList();
   }
 
-  Future<void> anotar(String clientId, String texto) =>
-      audited('anotar_no_cliente', () async {
-    await supabaseC.from('professional_notes').insert({
-      'professional_id': _uid,
-      'client_id': clientId,
-      'body': texto,
-    });
+  /// O id nasce na tela: repetir não anota duas vezes.
+  Future<void> anotar(ProfessionalNote n) => audited('anotar_no_cliente', () async {
+    await supabaseC.from('professional_notes').upsert({
+      'id': n.id,
+      'professional_id': n.professionalId,
+      'client_id': n.clientId,
+      'body': n.body,
+    }, ignoreDuplicates: true);
   });
 
-  Future<void> apagarAnotacao(String id) =>
-      audited('apagar_anotacao', () async {
+  Future<void> apagarAnotacao(String id) => audited('apagar_anotacao', () async {
     await supabaseC.from('professional_notes').delete().eq('id', id);
   });
 }
