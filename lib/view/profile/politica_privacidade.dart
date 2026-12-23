@@ -27,9 +27,8 @@ class PoliticaPrivacidadeScreen extends StatelessWidget {
       'O áudio dos lançamentos por voz: o app recebe só o texto. Quem '
           'transforma a fala em texto é o serviço de voz do celular (em geral, '
           'o do Google), que pode enviar o áudio pela internet para isso. '
-          'O texto integral dos SMS do banco: o app '
-          'lê a mensagem, tira o valor e o estabelecimento, e não arquiva o '
-          'resto. Sua senha, que fica com o provedor de login, não conosco.'
+          'Sua senha, que fica com o provedor de login, não conosco. E este '
+          'app não lê os seus SMS.'
     ),
     (
       'Quem pode ver',

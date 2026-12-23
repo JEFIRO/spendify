@@ -12,7 +12,7 @@ import '../widgets/toast/custom_toast.dart';
 ///
 /// Mudar o texto da política sem mudar esta constante faria o registro de
 /// consentimento apontar para algo que o cliente nunca leu.
-const String versaoDosTextos = '2026-12-2';
+const String versaoDosTextos = '2026-12-3';
 
 class PrivacyController extends GetxController {
   PrivacyController({PrivacyRepository? repo})

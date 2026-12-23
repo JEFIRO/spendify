@@ -5,6 +5,7 @@ import 'package:flutter_sms_inbox/flutter_sms_inbox.dart';
 import 'package:get/get.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:spendify/main.dart';
+import 'package:spendify/config/feature_flags.dart';
 import 'package:spendify/services/sms_parser_service.dart';
 
 // Wrapper so we can carry the raw SMS timestamp into the isolate alongside the body
@@ -125,6 +126,7 @@ class SmsController extends GetxController {
   }
 
   Future<void> scanSms() async {
+    if (!FeatureFlags.smsImport) return;
     if (!Platform.isAndroid) {
       errorMessage.value = 'A leitura de SMS só funciona no Android.';
       return;

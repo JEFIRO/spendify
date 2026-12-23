@@ -536,7 +536,7 @@ class _CardFormScreenState extends State<CardFormScreen> {
                 esquema: cs,
                 titulo: 'Final do cartão',
                 texto: 'São os 4 últimos números. É por eles que uma compra '
-                    'vinda de SMS, planilha ou áudio cai neste cartão sozinha. '
+                    'vinda de planilha ou áudio cai neste cartão sozinha. '
                     'O app nunca pede o número completo, a validade ou o '
                     'código de segurança.',
               ),
