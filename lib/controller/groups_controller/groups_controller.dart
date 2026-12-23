@@ -55,15 +55,14 @@ class GroupsController extends GetxController with LeDoBanco {
       final uid = supabaseC.auth.currentUser?.id;
       if (uid == null) return null;
 
-      final (code, displayName) =
-          await (_generateUniqueCode(), _getDisplayName(uid)).wait;
+      final displayName = await _getDisplayName(uid);
 
       final res = await supabaseC
           .from('groups')
           .insert({
             'name': name.trim(),
             'emoji': emoji,
-            'invite_code': code,
+            'invite_code': _novoCodigo(),
             'created_by': uid,
           })
           .select()
@@ -99,14 +98,12 @@ class GroupsController extends GetxController with LeDoBanco {
       final uid = supabaseC.auth.currentUser?.id;
       if (uid == null) return false;
 
-      final (res, displayName) = await (
-        supabaseC
-            .from('groups')
-            .select('id, name')
-            .eq('invite_code', code.toUpperCase().trim())
-            .maybeSingle(),
+      final (achados, displayName) = await (
+        // Por função: quem ainda não participa não pode ler a tabela (0043).
+        supabaseC.rpc('grupo_do_convite', params: {'p_codigo': code}),
         _getDisplayName(uid),
       ).wait;
+      final res = (achados as List).firstOrNull;
 
       if (res == null) {
         CustomToast.errorToast('Código inválido', 'Nenhum grupo com esse código');
@@ -210,27 +207,13 @@ class GroupsController extends GetxController with LeDoBanco {
     }
   }
 
-  Future<String> _generateUniqueCode() async {
+  /// Um em um bilhão: se repetir, o banco recusa (o código é único) e a pessoa
+  /// tenta de novo.
+  String _novoCodigo() {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     final rand = Random.secure();
-
-    String code;
-    bool exists;
-    do {
-      final p1 =
-          List.generate(3, (_) => chars[rand.nextInt(chars.length)]).join();
-      final p2 =
-          List.generate(3, (_) => chars[rand.nextInt(chars.length)]).join();
-      code = '$p1-$p2';
-
-      final res = await supabaseC
-          .from('groups')
-          .select('id')
-          .eq('invite_code', code)
-          .maybeSingle();
-      exists = res != null;
-    } while (exists);
-
-    return code;
+    String parte() =>
+        List.generate(3, (_) => chars[rand.nextInt(chars.length)]).join();
+    return '${parte()}-${parte()}';
   }
 }

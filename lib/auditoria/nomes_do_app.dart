@@ -100,6 +100,7 @@ const alvosDoApp = <String>{
   'rpc/delete_my_account',
   'rpc/enviar_relato',
   'rpc/export_my_data',
+  'rpc/grupo_do_convite',
   'rpc/month_report',
   'rpc/my_plan',
   'rpc/pay_card_invoice',

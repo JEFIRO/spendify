@@ -144,6 +144,7 @@ class CacheDeLeitura extends http.BaseClient {
     'rpc/audit': <String>{},
     // Só leem.
     'rpc/export_my_data': <String>{},
+    'rpc/grupo_do_convite': <String>{},
     'rpc/resumo_dos_meus_diagnosticos': <String>{},
     // O diagnóstico do piloto tem as próprias tabelas. Sem isto, cada lote de
     // eventos enviado jogaria fora tudo que está guardado.
