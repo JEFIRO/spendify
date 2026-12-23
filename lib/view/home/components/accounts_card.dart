@@ -46,6 +46,10 @@ class CardDeContas extends StatelessWidget {
 
       final doResumo = ctrl.contas.where((c) => c.exibirNoResumo).toList()
         ..sort((a, b) => a.ordem.compareTo(b.ordem));
+      // Os saldos também: o Builder lá embaixo roda depois que o Obx parou de
+      // escutar, e o card ficava com o número de antes do lançamento.
+      final totais = ctrl.totaisDoResumo;
+      final resumos = [for (final c in doResumo) ctrl.resumoDe(c)];
 
       return ResumoCard(
         titulo: 'Contas',
@@ -81,15 +85,13 @@ class CardDeContas extends StatelessWidget {
               );
             }
 
-            final totais = ctrl.totaisDoResumo;
-
             return Column(
               children: [
-                for (final c in doResumo)
+                for (final (i, c) in doResumo.indexed)
                   _LinhaDaConta(
                     key: ValueKey(c.id ?? c.nome),
                     conta: c,
-                    resumo: ctrl.resumoDe(c),
+                    resumo: resumos[i],
                     geracao: geracao,
                     valoresVisiveis: valoresVisiveis,
                   ),

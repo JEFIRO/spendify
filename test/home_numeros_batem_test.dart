@@ -5,15 +5,25 @@
 // as contas só recarregavam ao trocar de mês e ficavam com o saldo de antes do
 // último lançamento.
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:spendify/controller/finance/accounts_month_controller.dart';
+import 'package:spendify/controller/home_controller/resumo_cards_controller.dart';
 import 'package:spendify/controller/monthly/selected_month_controller.dart';
 import 'package:spendify/data/monthly_source.dart';
 import 'package:spendify/data/repositories/accounts_repository.dart';
+import 'package:spendify/data/repositories/categories_repository.dart';
+import 'package:spendify/model/finance/category.dart';
 import 'package:spendify/model/finance/account.dart';
 import 'package:spendify/model/monthly/month_totals.dart';
 import 'package:spendify/model/monthly/monthly_transaction.dart';
+import 'package:spendify/model/wallet/mudanca.dart';
+import 'package:spendify/services/mudancas.dart';
+import 'package:spendify/view/accounts/accounts_screen.dart';
+import 'package:spendify/view/home/components/accounts_card.dart';
 
 final _hoje = DateTime.now();
 final _mes = DateTime(_hoje.year, _hoje.month);
@@ -57,6 +67,11 @@ class _Contas implements AccountsRepository {
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
+class _Categorias implements CategoriesRepository {
+  @override
+  dynamic noSuchMethod(Invocation i) => Future.value(<Categoria>[]);
+}
+
 Transaction _t(String id, double valor,
         {String? conta = 'nu', bool pendente = false, bool transf = false}) =>
     Transaction(
@@ -84,6 +99,8 @@ List<Transaction> _doPrint({required bool despesasPagas}) => [
     ];
 
 void main() {
+  setUpAll(() => initializeDateFormatting('pt_BR'));
+
   late _Banco banco;
   late SelectedMonthController mes;
   late AccountsMonthController contas;
@@ -96,7 +113,10 @@ void main() {
     );
     await pumpEventQueue();
   });
-  tearDown(Get.reset);
+  tearDown(() {
+    Mudancas.instancia.limpar();
+    Get.reset();
+  });
 
   double saldoDe(String id) =>
       contas.resumoDe(contas.porId(id)!).saldoFinal;
@@ -133,6 +153,46 @@ void main() {
     expect(saldoDe('nu'), antes + 250);
     expect(contas.totaisDoResumo.saldoAtual, mes.saldoFinal.value);
   });
+
+  // O controlador já sabia o saldo novo e a tela não se redesenhava: por isso
+  // estes olham o que está escrito nela.
+  for (final (onde, tela) in [
+    (
+      'o card da Início',
+      const SingleChildScrollView(child: CardDeContas(valoresVisiveis: true)),
+    ),
+    ('a tela Contas', const ContasScreen()),
+  ]) {
+    testWidgets('$onde mostra a despesa no toque, antes de gravar',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      Get.put(ResumoCardsController(repo: _Categorias()));
+      await tester.pumpWidget(GetMaterialApp(home: Material(child: tela)));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('543,00'), findsWidgets);
+
+      final despesa = Mudanca([
+        LinhaMudada(depois: {
+          'id': 'café',
+          'user_id': 'u',
+          'date': diaNoBanco(_mes),
+          'type': 'expense',
+          'amount': 1.23,
+          'category': 'Outros',
+          'account_id': 'nu',
+          'confirmation_status': 'confirmed',
+        }),
+      ]);
+      Mudancas.instancia.aplicar(despesa);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('541,77'), findsWidgets);
+      expect(find.textContaining('543,00'), findsNothing);
+
+      Mudancas.instancia.descartar(despesa);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('543,00'), findsWidgets);
+    });
+  }
 
   test('sair da conta apaga os números de quem saiu', () {
     mes.limpar();

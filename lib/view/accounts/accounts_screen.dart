@@ -174,6 +174,10 @@ class _ContasScreenState extends State<ContasScreen> {
       );
     }
 
+    // Calculados aqui, dentro do Obx: a lista monta os itens depois que ele
+    // parou de escutar, e um lançamento novo não mudaria o saldo na tela.
+    final resumos = [for (final c in contas) ctrl.resumoDe(c)];
+
     return RefreshIndicator(
       color: ContasTokens.azul,
       backgroundColor: ContasTokens.card,
@@ -192,7 +196,7 @@ class _ContasScreenState extends State<ContasScreen> {
             child: _CardDeConta(
               key: ValueKey('${conta.id}-$geracao'),
               conta: conta,
-              resumo: ctrl.resumoDe(conta),
+              resumo: resumos[i],
               onAbrir: () => Get.to(() => ContaDetalhesScreen(contaId: conta.id!)),
               onMovimentacoes: () =>
                   abrirMovimentacoesDaConta(context, conta),
