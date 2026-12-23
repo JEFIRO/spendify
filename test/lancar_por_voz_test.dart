@@ -247,7 +247,7 @@ void main() {
     /// Fecha a folha e deixa vencer os prazos do plugin e do aviso.
     Future<void> pronto(WidgetTester tester) async {
       await tester.tap(find.text('Pronto'));
-      for (var i = 0; i < 12; i++) {
+      for (var i = 0; i < 20; i++) {
         await tester.pump(const Duration(milliseconds: 500));
       }
     }
@@ -352,6 +352,92 @@ void main() {
               '"confidence":0.9}],"finalResult":true}');
       await pronto(tester);
       expect(frase, 'gastei 50 reais no mercado');
+    });
+
+    Future<void> ouviu(WidgetTester tester, String texto, {bool fim = true}) =>
+        avisar(
+            tester,
+            'textRecognition',
+            '{"alternates":[{"recognizedWords":"$texto","confidence":0.9}],'
+                '"finalResult":$fim}');
+
+    testWidgets('o texto que chega depois do "Pronto" não se perde',
+        (tester) async {
+      await abrir(tester);
+      await tester.tap(find.text('Pronto'));
+      await tester.pump(const Duration(milliseconds: 100));
+      await avisar(tester, 'notifyStatus', 'notListening');
+      await avisar(tester, 'notifyStatus', 'doneNoResult');
+      await tester.pump(const Duration(milliseconds: 900));
+      expect(respondeu, isFalse);
+
+      await ouviu(tester, 'gastei 50 reais no mercado');
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(respondeu, isTrue);
+      expect(frase, 'gastei 50 reais no mercado');
+      await tester.pump(const Duration(seconds: 3));
+    });
+
+    testWidgets('o "Pronto" espera a frase inteira, não o pedaço já ouvido',
+        (tester) async {
+      await abrir(tester);
+      await ouviu(tester, 'gastei 50', fim: false);
+      await tester.tap(find.text('Pronto'));
+      await tester.pump(const Duration(milliseconds: 100));
+      await ouviu(tester, 'gastei 50 reais no mercado');
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(frase, 'gastei 50 reais no mercado');
+      await tester.pump(const Duration(seconds: 3));
+    });
+
+    testWidgets('sem fala nenhuma, o "Pronto" não prende a tela',
+        (tester) async {
+      await abrir(tester);
+      await tester.tap(find.text('Pronto'));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.text('Pronto'));
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(respondeu, isTrue);
+      expect(frase, isNull);
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('falar de novo durante a espera não trava o "Pronto"',
+        (tester) async {
+      await abrir(tester);
+      await tester.tap(find.text('Pronto'));
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.byIcon(PhosphorIconsLight.microphone));
+      await tester.pump(const Duration(milliseconds: 100));
+      await avisar(tester, 'notifyStatus', 'listening');
+      await ouviu(tester, 'gastei 50 reais no mercado');
+      await pronto(tester);
+      expect(frase, 'gastei 50 reais no mercado');
+    });
+
+    testWidgets('quem demora a falar não é cortado antes do primeiro texto',
+        (tester) async {
+      await abrir(tester);
+      await tester.pump(const Duration(seconds: 7));
+      expect(chamadas, isNot(contains('stop')));
+      await ouviu(tester, 'gastei 50 reais no mercado');
+      await pronto(tester);
+      expect(frase, 'gastei 50 reais no mercado');
+    });
+
+    testWidgets('só diz que não ouviu quando não há mais texto a caminho',
+        (tester) async {
+      await abrir(tester);
+      await avisar(tester, 'notifyStatus', 'notListening');
+      await avisar(tester, 'notifyStatus', 'doneNoResult');
+      expect(find.text('Não ouvi nada'), findsNothing);
+      expect(find.text('Só um instante…'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 3));
+      expect(find.text('Não ouvi nada'), findsOneWidget);
+      await pronto(tester);
     });
 
     testWidgets('a segunda vez que se abre também avisa', (tester) async {

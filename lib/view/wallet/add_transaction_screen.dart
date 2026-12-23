@@ -1259,6 +1259,17 @@ class _VoiceSheetState extends State<_VoiceSheet>
   late final Animation<double> _scale2;
   late final Animation<double> _alpha2;
 
+  /// O texto final só chega depois que o microfone fecha; passado este tempo,
+  /// não vem mais. É um pouco mais que os 2 s em que o plugin dá por final o
+  /// que já ouviu.
+  static const _esperaDoTexto = Duration(milliseconds: 2500);
+
+  /// Ainda pode chegar texto desta escuta.
+  final _aCaminho = true.obs;
+  var _texto = Completer<void>();
+  Timer? _limite;
+  var _saindo = false;
+
   @override
   void initState() {
     super.initState();
@@ -1288,6 +1299,8 @@ class _VoiceSheetState extends State<_VoiceSheet>
   @override
   void dispose() {
     widget.speech.statusListener = null;
+    widget.speech.errorListener = null;
+    _limite?.cancel();
     _pulse1.dispose();
     _pulse2.dispose();
     if (widget.speech.isListening) {
@@ -1301,6 +1314,11 @@ class _VoiceSheetState extends State<_VoiceSheet>
     // que ele conta. O ouvinte é trocado a cada folha porque o plugin guarda
     // só o da primeira vez.
     widget.speech.statusListener = _aoMudarEscuta;
+    widget.speech.errorListener = (_) => _naoVemMais();
+    _limite?.cancel();
+    _texto = Completer<void>();
+    _aCaminho.value = true;
+    _saindo = false;
     widget.voiceText.value = '';
     widget.isListening.value = true;
     try {
@@ -1308,16 +1326,28 @@ class _VoiceSheetState extends State<_VoiceSheet>
       // a nova.
       await widget.speech.cancel();
       await widget.speech.listen(
-        onResult: (result) => widget.voiceText.value = result.recognizedWords,
+        onResult: (result) {
+          widget.voiceText.value = result.recognizedWords;
+          if (result.finalResult) _naoVemMais();
+        },
         listenFor: const Duration(seconds: 25),
-        pauseFor: const Duration(seconds: 5),
+        // Conta desde o último texto, e não desde o último som: num celular
+        // lento, 5 s cortavam quem ainda estava falando.
+        pauseFor: const Duration(seconds: 10),
         localeId: 'pt_BR',
         listenOptions:
             SpeechListenOptions(cancelOnError: true, partialResults: true),
       );
     } catch (_) {
       _aoMudarEscuta(SpeechToText.notListeningStatus);
+      _naoVemMais();
     }
+  }
+
+  void _naoVemMais() {
+    _limite?.cancel();
+    _aCaminho.value = false;
+    if (!_texto.isCompleted) _texto.complete();
   }
 
   void _aoMudarEscuta(String status) {
@@ -1331,12 +1361,22 @@ class _VoiceSheetState extends State<_VoiceSheet>
         widget.isListening.value = false;
         _pulse1.reset();
         _pulse2.reset();
+        if (_aCaminho.value) {
+          _limite?.cancel();
+          _limite = Timer(_esperaDoTexto, _naoVemMais);
+        }
     }
   }
 
   Future<void> _stop() async {
-    widget.speech.statusListener = null;
-    await widget.speech.stop();
+    if (_saindo) return;
+    _saindo = true;
+    if (_aCaminho.value) {
+      await widget.speech.stop();
+      // Nem todo celular avisa que parou de ouvir.
+      _aoMudarEscuta(SpeechToText.notListeningStatus);
+      await _texto.future;
+    }
     if (mounted) {
       Get.back(result: true);
     }
@@ -1478,7 +1518,9 @@ class _VoiceSheetState extends State<_VoiceSheet>
                       ? text
                       : widget.isListening.value
                           ? 'Pode falar…'
-                          : 'Não ouvi nada',
+                          : _aCaminho.value
+                              ? 'Só um instante…'
+                              : 'Não ouvi nada',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: text.isEmpty ? textMuted : textPrimary,
