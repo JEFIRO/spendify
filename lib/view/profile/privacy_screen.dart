@@ -74,7 +74,7 @@ class PrivacyScreen extends StatelessWidget {
                 tipo: 'audio',
                 titulo: 'Registro por áudio',
                 descricao:
-                    'O áudio é transcrito no aparelho e apagado em seguida. Nada é enviado nem guardado.',
+                    'O serviço de voz do celular transforma sua fala em texto e pode enviar o áudio pela internet para isso. O app não guarda o áudio.',
                 textPrimary: textPrimary,
                 textMuted: textMuted,
                 divColor: divColor,

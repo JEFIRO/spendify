@@ -24,8 +24,10 @@ class PoliticaPrivacidadeScreen extends StatelessWidget {
     ),
     (
       'O que NÃO guardamos',
-      'O áudio dos lançamentos por voz: ele é transcrito no próprio aparelho '
-          'e descartado em seguida. O texto integral dos SMS do banco: o app '
+      'O áudio dos lançamentos por voz: o app recebe só o texto. Quem '
+          'transforma a fala em texto é o serviço de voz do celular (em geral, '
+          'o do Google), que pode enviar o áudio pela internet para isso. '
+          'O texto integral dos SMS do banco: o app '
           'lê a mensagem, tira o valor e o estabelecimento, e não arquiva o '
           'resto. Sua senha, que fica com o provedor de login, não conosco.'
     ),
@@ -51,9 +53,9 @@ class PoliticaPrivacidadeScreen extends StatelessWidget {
     (
       'Registro das ações',
       'Ações sensíveis — aprovar um mês, exportar dados, aceitar um termo — '
-          'ficam registradas com quem fez e quando. Esse registro não pode ser '
-          'alterado nem apagado, nem por você nem por nós. É o que permite '
-          'conferir depois o que aconteceu.'
+          'ficam registradas com quem fez e quando. Pelo app, ninguém altera '
+          'nem apaga esse registro: é o que permite conferir depois o que '
+          'aconteceu. Ele é apagado junto quando você exclui a conta.'
     ),
     (
       'O que este app não é',
