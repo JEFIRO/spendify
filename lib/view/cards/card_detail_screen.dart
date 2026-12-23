@@ -5,7 +5,6 @@
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/config/formatters.dart';
@@ -192,7 +191,7 @@ class CartaoDetalhesScreen extends StatelessWidget {
 
   /// "Quinta, 18 de dezembro".
   static String _nomeDoDia(DateTime d) {
-    final t = DateFormat("EEEE, d 'de' MMMM", Fmt.locale)
+    final t = Fmt.data("EEEE, d 'de' MMMM")
         .format(d)
         .replaceFirst('-feira', '');
     return t[0].toUpperCase() + t.substring(1);
@@ -352,7 +351,7 @@ class _CardDoLimite extends StatelessWidget {
 String? horaDoLancamento(TransactionModel t) {
   final criado = t.createdAt?.toLocal();
   if (criado == null || soODia(criado) != soODia(t.date)) return null;
-  return DateFormat('HH:mm', Fmt.locale).format(criado);
+  return Fmt.data('HH:mm').format(criado);
 }
 
 /// A descrição sem o "(3/10)" que o parcelamento escreve nela: aqui a parcela

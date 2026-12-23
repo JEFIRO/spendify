@@ -334,7 +334,8 @@ class _Linha extends StatelessWidget {
     // da borda.
     final teto = maximo <= 0 ? 100.0 : maximo * 1.25;
 
-    return LineChart(
+    return RepaintBoundary(
+        child: LineChart(
       LineChartData(
         minY: 0,
         maxY: teto,
@@ -408,7 +409,7 @@ class _Linha extends StatelessWidget {
           ),
         ],
       ),
-    );
+    ));
   }
 }
 

@@ -83,10 +83,12 @@ class HomeController extends GetxController with LeDoBanco {
   late final _perfil = LeituraDeTela(_lerPerfil);
   late final _saldo = LeituraDeTela(_lerSaldo);
   late final _contagem = LeituraDeTela(_contar);
+  Timer? _avisos;
 
   @override
   void onClose() {
     _mudancas?.dispose();
+    _avisos?.cancel();
     _perfil.encerrar();
     _saldo.encerrar();
     _contagem.encerrar();
@@ -103,7 +105,12 @@ class HomeController extends GetxController with LeDoBanco {
     });
     // Os avisos somam o orçamento, o saldo e os lançamentos: esperam os três.
     Future.wait([getProfile(), carregar(), atualizarSaldo()])
-        .then((_) => atualizarAvisos());
+        .then((_) {
+      if (isClosed) return;
+      // Agendar são dezenas de idas ao Android, na mesma linha que desenha a
+      // tela. Ninguém espera por isso: fica para depois da abertura.
+      _avisos = Timer(const Duration(seconds: 4), atualizarAvisos);
+    });
   }
 
   Future<void> getProfile() => _perfil.rodar();
@@ -207,6 +214,10 @@ class HomeController extends GetxController with LeDoBanco {
             l..['parsedDate'] = data,
       ];
 
+  /// O dia da linha, já lido na carga: os filtros passam por todas.
+  static DateTime _dia(Linha l) =>
+      l['parsedDate'] as DateTime? ?? DateTime.parse('${l['date']}');
+
   /// [lidas] com o que mudou depois de [em], da mais nova para a mais antiga.
   static List<Linha> _comMudancas(List<Linha> lidas, int em) {
     final lista = comMudancas(
@@ -263,7 +274,7 @@ class HomeController extends GetxController with LeDoBanco {
     try {
       // First filter by year
       var yearFiltered = allTransactions.where((transaction) {
-        final transDate = DateTime.parse(transaction['date']);
+        final transDate = _dia(transaction);
         return transDate.year == selectedYear.value;
       }).toList();
 
@@ -275,7 +286,7 @@ class HomeController extends GetxController with LeDoBanco {
           final endOfMonth = DateTime(now.year, now.month + 1, 0);
 
           filteredTransactions.value = yearFiltered.where((transaction) {
-            final transDate = DateTime.parse(transaction['date']);
+            final transDate = _dia(transaction);
             return transDate
                     .isAfter(startOfMonth.subtract(const Duration(days: 1))) &&
                 transDate.isBefore(endOfMonth.add(const Duration(days: 1)));
@@ -293,8 +304,7 @@ class HomeController extends GetxController with LeDoBanco {
       }
 
       // Sort transactions by date
-      filteredTransactions.sort((a, b) =>
-          DateTime.parse(b['date']).compareTo(DateTime.parse(a['date'])));
+      filteredTransactions.sort((a, b) => _dia(b).compareTo(_dia(a)));
     } catch (e) {
       debugPrint('Error filtering transactions: $e');
       filteredTransactions.value = [];
@@ -355,7 +365,7 @@ class HomeController extends GetxController with LeDoBanco {
 
     for (var transaction in allTransactions) {
       // Filter by selected year
-      final date = DateTime.parse(transaction['date']);
+      final date = _dia(transaction);
       if (date.year != selectedYear.value) continue;
 
       String category = transaction['category'];
@@ -401,15 +411,14 @@ class HomeController extends GetxController with LeDoBanco {
       final endOfMonth = DateTime(year, month + 1, 0);
 
       filteredTransactions.value = transactions.where((transaction) {
-        final transDate = DateTime.parse(transaction['date']);
+        final transDate = _dia(transaction);
         return transDate
                 .isAfter(startOfMonth.subtract(const Duration(days: 1))) &&
             transDate.isBefore(endOfMonth.add(const Duration(days: 1)));
       }).toList();
 
       // Sort transactions by date
-      filteredTransactions.sort((a, b) =>
-          DateTime.parse(b['date']).compareTo(DateTime.parse(a['date'])));
+      filteredTransactions.sort((a, b) => _dia(b).compareTo(_dia(a)));
     } catch (e) {
       debugPrint('Error filtering transactions by month: $e');
       filteredTransactions.value = [];
@@ -502,7 +511,7 @@ class HomeController extends GetxController with LeDoBanco {
     final Map<String, Map<String, double>> monthlyTotals = {};
 
     for (var transaction in allTransactions) {
-      final date = DateTime.parse(transaction['date']);
+      final date = _dia(transaction);
       // Filter by selected year
       if (date.year != selectedYear.value) continue;
       final monthKey = Fmt.monthYear(date);

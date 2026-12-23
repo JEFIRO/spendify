@@ -104,7 +104,8 @@ class GoalsController extends GetxController with LeDoBanco {
           if (goal.category != 'All' && t['category'] != goal.category) {
             return false;
           }
-          final date = DateTime.tryParse(t['date'] ?? '');
+          final date = t['parsedDate'] as DateTime? ??
+              DateTime.tryParse(t['date'] ?? '');
           if (date == null) return false;
           return !date.isBefore(start) && !date.isAfter(end);
         })

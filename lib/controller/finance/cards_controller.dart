@@ -80,7 +80,10 @@ class CardsController extends GetxController with LeDoBanco {
     // O que se lança em qualquer tela chega pelas mudanças.
     ever<int>(Mudancas.instancia.versao, (_) => _refazer());
     // O mínimo informado e o cartão mudam no toque: a cadeia guardada, não.
-    everAll([_faturas, _todos], (_) => _cadeias.clear());
+    everAll([_faturas, _todos], (_) {
+      _cadeias.clear();
+      _limites.clear();
+    });
     // As faturas de todos os meses já estão aqui: a troca não lê nada.
     ever<DateTime>(mes.mesSelecionado, (_) {
       if (!nadaCarregado) geracao.value++;
@@ -138,6 +141,7 @@ class CardsController extends GetxController with LeDoBanco {
     final mudou = mudancas.depoisDe(_contasLidas.$2);
     contas.assignAll(_contasLidas.$1.map((c) => c.comSaldo(mudou)));
     _cadeias.clear();
+    _limites.clear();
     _versao.value++;
   }
 
@@ -159,6 +163,7 @@ class CardsController extends GetxController with LeDoBanco {
     contas.clear();
     _todos.clear();
     _cadeias.clear();
+    _limites.clear();
     _versao.value++;
     carregando.value = true;
   }
@@ -198,9 +203,12 @@ class CardsController extends GetxController with LeDoBanco {
   DateTime vencimentoDaCompra(CardModel c, DateTime dia) =>
       cicloDaCompra(c, dia, faturas: _faturas).vencimento;
 
+  final _limites = <CardModel, LimiteDoCartao>{};
+
   LimiteDoCartao limiteDe(CardModel c) {
     _versao.value;
-    return computeLimit(c, _movimentos, faturas: _faturas);
+    return _limites.putIfAbsent(
+        c, () => computeLimit(c, _movimentos, faturas: _faturas));
   }
 
   ResumoDosCartoes resumoDe(Iterable<CardModel> quais) => resumirCartoes(

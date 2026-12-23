@@ -46,7 +46,7 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> with RouteAware {
+class _HomeScreenState extends State<HomeScreen> {
   late final HomeController ctrl;
   late final SelectedMonthController mes;
   late final ResumoCardsController cards;
@@ -93,18 +93,8 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
     cards = ResumoCardsController.instancia;
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final rota = ModalRoute.of(context);
-    if (rota is PageRoute) observadorDeRotas.subscribe(this, rota);
-  }
-
   /// Voltou de outra tela. O que se grava no app já refaz sozinho quem o leu;
   /// aqui só falta saber se algo mudou por fora, em outro aparelho.
-  @override
-  void didPopNext() => _conferir();
-
   void _conferir() {
     if (!mounted) return;
     for (final c in [...permanentes, ctrl]) {
@@ -114,7 +104,6 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
 
   @override
   void dispose() {
-    observadorDeRotas.unsubscribe(this);
     _deslocamento.dispose();
     super.dispose();
   }
@@ -168,7 +157,8 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
 
     final fundo = isDark ? AppColor.darkBg : AppColor.lightBg;
 
-    final recuoDoTopo = MediaQuery.of(context).padding.top;
+    final recuos = MediaQuery.paddingOf(context);
+    final recuoDoTopo = recuos.top;
     final alturaDoCabecalho =
         recuoDoTopo + MonthlyTokens.alturaBarra + MonthlySummaryBody.altura;
 
@@ -176,6 +166,9 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
       backgroundColor: fundo,
       body: Stack(
         children: [
+          // Posicionado: solto, daria à pilha o tamanho dele, que é zero.
+          Positioned(top: 0, left: 0, child: _AoVoltar(fazer: _conferir)),
+
           // O conteúdo rola por baixo do cabeçalho; o vão do começo tem a
           // altura dele, para a Visão geral começar logo abaixo do gráfico.
           Positioned.fill(
@@ -276,7 +269,7 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
                           height: 80 +
                               BotaoVoltarAoTopo.tamanho +
                               12 +
-                              MediaQuery.of(context).padding.bottom,
+                              recuos.bottom,
                         ),
                       ),
                     ],
@@ -308,13 +301,47 @@ class _HomeScreenState extends State<HomeScreen> with RouteAware {
           BotaoVoltarAoTopo(
             deslocamento: _deslocamento,
             chaveDoTopo: _topo,
-            recuoDeBaixo:
-                16 + 56 + 12 + MediaQuery.of(context).padding.bottom,
+            recuoDeBaixo: 16 + 56 + 12 + recuos.bottom,
           ),
         ],
       ),
     );
   }
+}
+
+/// Chama [fazer] quando a tela que estava por cima sai.
+///
+/// Um widget à parte porque perguntar pela rota inscreve quem pergunta em tudo
+/// o que muda nela. Feita pela própria tela, a pergunta a reconstruía inteira
+/// debaixo de cada tela, folha ou diálogo que abrisse.
+class _AoVoltar extends StatefulWidget {
+  final VoidCallback fazer;
+
+  const _AoVoltar({required this.fazer});
+
+  @override
+  State<_AoVoltar> createState() => _AoVoltarState();
+}
+
+class _AoVoltarState extends State<_AoVoltar> with RouteAware {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final rota = ModalRoute.of(context);
+    if (rota is PageRoute) observadorDeRotas.subscribe(this, rota);
+  }
+
+  @override
+  void didPopNext() => widget.fazer();
+
+  @override
+  void dispose() {
+    observadorDeRotas.unsubscribe(this);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
 /// Cabeçalho desta tela, fora da rolagem.
@@ -343,7 +370,7 @@ class _CabecalhoFixo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final recuoDoTopo = MediaQuery.of(context).padding.top;
+    final recuoDoTopo = MediaQuery.paddingOf(context).top;
     const corpo = MonthlySummaryBody.altura;
 
     // Barra e corpo nascem FORA do builder: são sempre a mesma instância, e
@@ -412,10 +439,16 @@ class _CabecalhoFixo extends StatelessWidget {
                     // Galaxy A11. Cortar em silencio e feio; pintar a faixa
                     // amarela na home do cliente e pior.
                     maxHeight: double.infinity,
-                    child: Opacity(
+                    child: DecoratedBox(
+                      position: DecorationPosition.foreground,
                       // Some mais depressa do que encolhe, para não ficar uma
-                      // faixa de gráfico cortada pendurada na barra.
-                      opacity: (abertura * 1.6).clamp(0.0, 1.0),
+                      // faixa de gráfico cortada pendurada na barra. O fundo
+                      // por cima dá a mesma cor que a transparência daria, sem
+                      // compor o gráfico à parte a cada pixel de rolagem.
+                      decoration: BoxDecoration(
+                        color: fundo.withValues(
+                            alpha: 1 - (abertura * 1.6).clamp(0.0, 1.0)),
+                      ),
                       child: corpoDoMes,
                     ),
                   ),

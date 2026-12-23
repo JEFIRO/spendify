@@ -381,7 +381,7 @@ class _BudgetFieldState extends State<_BudgetField> {
   }
 
   @override
-  Widget build(BuildContext context) => Obx(() => AnimatedContainer(
+  Widget build(BuildContext context) => AnimatedContainer(
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         decoration: BoxDecoration(
@@ -438,7 +438,7 @@ class _BudgetFieldState extends State<_BudgetField> {
             ),
           ],
         ),
-      ));
+      );
 }
 
 // ── Step 2 — Monthly budget ───────────────────────────────────────────────────
@@ -503,38 +503,40 @@ class _BudgetStep extends StatelessWidget {
             spacing: 10,
             runSpacing: 10,
             children: _quickAmounts.map((amt) {
-              return Obx(() {
-                final isSelected = ctrl.budgetController.text == amt;
-                return GestureDetector(
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    ctrl.budgetController.text = amt;
-                  },
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? AppColor.primary.withValues(alpha: 0.15)
-                          : surfaceColor,
-                      borderRadius: BorderRadius.circular(100),
-                      border: Border.all(
-                        color: isSelected ? AppColor.primary : borderColor,
-                        width: 1.5,
+              return ListenableBuilder(
+                  listenable: ctrl.budgetController,
+                  builder: (_, __) {
+                    final isSelected = ctrl.budgetController.text == amt;
+                    return GestureDetector(
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        ctrl.budgetController.text = amt;
+                      },
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? AppColor.primary.withValues(alpha: 0.15)
+                              : surfaceColor,
+                          borderRadius: BorderRadius.circular(100),
+                          border: Border.all(
+                            color: isSelected ? AppColor.primary : borderColor,
+                            width: 1.5,
+                          ),
+                        ),
+                        child: Text(
+                          '${OnboardingController.currencySymbol}$amt',
+                          style: TextStyle(
+                            color: isSelected ? AppColor.primary : subTextColor,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
                       ),
-                    ),
-                    child: Text(
-                      '${OnboardingController.currencySymbol}$amt',
-                      style: TextStyle(
-                        color: isSelected ? AppColor.primary : subTextColor,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                );
-              });
+                    );
+                  });
             }).toList(),
           ),
         ],

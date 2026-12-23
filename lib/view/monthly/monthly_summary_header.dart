@@ -516,8 +516,9 @@ class _SemValor extends StatelessWidget {
             color: MonthlyPalette.of(context).esqueleto,
             borderRadius: BorderRadius.circular(6),
           ),
-          // Espaços da largura de um algarismo.
-          child: Text('\u2007' * 8, maxLines: 1, style: estilo),
+          // Algarismos da mesma letra: a altura é a do valor que vai chegar.
+          child: Text('0' * 8,
+              maxLines: 1, style: estilo.copyWith(color: Colors.transparent)),
         ),
       );
 }

@@ -6,8 +6,8 @@
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:spendify/config/formatters.dart';
 import 'package:spendify/controller/finance/accounts_controller.dart';
 import 'package:spendify/controller/finance/cards_controller.dart';
 import 'package:spendify/controller/wallet/entry_list_controller.dart';
@@ -233,7 +233,6 @@ class _EntryListScreenState extends State<EntryListScreen> {
   }
 
   PreferredSizeWidget _barra() {
-    final moeda = NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$');
     return AppBar(
       backgroundColor: fundoDaTela,
       surfaceTintColor: Colors.transparent,
@@ -280,7 +279,7 @@ class _EntryListScreenState extends State<EntryListScreen> {
                   return ValorContado(
                     valor: c.total,
                     construir: (v) => Text(
-                      '${moeda.format(v)}$sufixo',
+                      '${Fmt.money(v)}$sufixo',
                       style: const TextStyle(
                         color: cinzaDoTexto,
                         fontSize: 13,
@@ -415,7 +414,7 @@ class _SeletorDeMes extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nome = DateFormat.MMMM('pt_BR').format(mes);
+    final nome = Fmt.data('MMMM').format(mes);
     final titulo = '${nome[0].toUpperCase()}${nome.substring(1)}';
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -604,7 +603,6 @@ class _ItemDeLancamento extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final moeda = NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$');
     return InkWell(
       onTap: aoAbrir,
       child: Padding(
@@ -670,7 +668,7 @@ class _ItemDeLancamento extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  moeda.format(t.amount),
+                  Fmt.money(t.amount),
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 16,
@@ -827,10 +825,10 @@ class _ChipDeFiltro extends StatelessWidget {
 
 /// "13 . Dom." no mês exibido; "01/11 . Dom." quando a linha veio de outro.
 String _dataCurta(DateTime d, {required bool comMes}) {
-  final dia = DateFormat.E('pt_BR').format(d);
+  final dia = Fmt.data('E').format(d);
   final abrev = '${dia[0].toUpperCase()}${dia.substring(1, 3)}.';
   if (comMes) {
-    return '${DateFormat('dd/MM').format(d)} . $abrev';
+    return '${Fmt.dayMonth(d)} . $abrev';
   }
   return '${d.day.toString().padLeft(2, '0')} . $abrev';
 }
@@ -875,8 +873,7 @@ class _ItemPrevisto extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final moeda = NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$');
-    final dia = DateFormat('dd . E', 'pt_BR').format(p.data);
+    final dia = Fmt.data('dd . E').format(p.data);
 
     return InkWell(
       onTap: aoAbrir,
@@ -947,7 +944,7 @@ class _ItemPrevisto extends StatelessWidget {
                         color: Color(0xFF6E6E6E), fontSize: 12)),
                 const SizedBox(height: 2),
                 Text(
-                  moeda.format(p.valor),
+                  Fmt.money(p.valor),
                   style: const TextStyle(
                     color: Color(0xFF8A8A8A),
                     fontSize: 16,

@@ -97,7 +97,8 @@ class _FolhaDoGrafico extends StatelessWidget {
                     )
                   : Padding(
                       padding: const EdgeInsets.fromLTRB(12, 0, 20, 0),
-                      child: LineChart(_dados(pontos, mes)),
+                      child: RepaintBoundary(
+                          child: LineChart(_dados(pontos, mes))),
                     ),
             ),
             const SizedBox(height: 16),

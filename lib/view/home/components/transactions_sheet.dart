@@ -11,7 +11,6 @@
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:spendify/config/formatters.dart';
 import 'package:spendify/config/app_color.dart';
@@ -219,13 +218,13 @@ class _Linha extends StatelessWidget {
 /// o ponto escrito à mão daria "set.." em metade dos casos; aqui o ponto é
 /// posto uma vez, e a caixa é resolvida sempre.
 String dataCurta(DateTime d) {
-  final dia = DateFormat('dd', Fmt.locale).format(d);
-  var mes = DateFormat('MMM', Fmt.locale).format(d).toLowerCase();
+  final dia = Fmt.data('dd').format(d);
+  var mes = Fmt.data('MMM').format(d).toLowerCase();
   // pt-BR às vezes já devolve o mês com ponto, às vezes não.
   if (!mes.endsWith('.')) mes = '$mes.';
   // Lançamento sem hora chega como meia-noite. Repetir "00:00" em toda linha
   // da lista parecia defeito; quem tem hora de verdade continua mostrando.
   final semHora = d.hour == 0 && d.minute == 0;
   if (semHora) return '$dia/$mes';
-  return '$dia/$mes ${DateFormat('HH:mm', Fmt.locale).format(d)}';
+  return '$dia/$mes ${Fmt.data('HH:mm').format(d)}';
 }

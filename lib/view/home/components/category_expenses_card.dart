@@ -208,7 +208,8 @@ class _Rosca extends StatelessWidget {
               painter: _AnelVazio(cor: cs.outlineVariant, espessura: anel),
             )
           else
-            PieChart(
+            RepaintBoundary(
+                child: PieChart(
               PieChartData(
                 centerSpaceRadius: centro,
                 sectionsSpace: 2,
@@ -241,7 +242,7 @@ class _Rosca extends StatelessWidget {
               ),
               duration: ResumoTokens.desenho,
               curve: ResumoTokens.easeTroca,
-            ),
+            )),
           _CentroDaRosca(
             titulo: emFoco?.nome,
             valor: valoresVisiveis

@@ -1,5 +1,3 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -244,7 +242,7 @@ class LequeDeLancar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bottomPad = MediaQuery.of(context).padding.bottom;
+    final bottomPad = MediaQuery.paddingOf(context).bottom;
     final acoes = _acoes();
     final scrim = Colors.black.withValues(alpha: isDark ? 0.60 : 0.40);
 
@@ -253,17 +251,14 @@ class LequeDeLancar extends StatelessWidget {
 
     return Stack(
       children: [
-        // Tap-to-dismiss scrim with backdrop blur
+        // Só escurece, sem desfocar: o desfoque refazia a tela inteira a cada
+        // quadro, e o leque abria a 33 quadros por segundo no Galaxy A11.
         GestureDetector(
           onTap: onClose,
           behavior: HitTestBehavior.opaque,
-          child: AnimatedOpacity(
+          child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
-            opacity: open ? 1.0 : 0.0,
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 4, sigmaY: 4),
-              child: Container(color: scrim),
-            ),
+            color: open ? scrim : scrim.withValues(alpha: 0),
           ),
         ),
 
