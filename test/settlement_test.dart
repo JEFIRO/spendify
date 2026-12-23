@@ -106,6 +106,19 @@ class BancoDeMentira implements SettlementGateway {
     linhas[id] = volta;
     return volta;
   }
+
+  @override
+  Future<TransactionModel> refazer(
+          String id, TransactionModel efetivada) async =>
+      linhas[id] = efetivada;
+
+  @override
+  Future<TransactionModel?> efetivadaDe(String id) async =>
+      linhas[id]?.confirmationStatus == 'confirmed' ? linhas[id] : null;
+
+  @override
+  Future<TransactionModel?> pendente(String id) async =>
+      linhas[id]?.confirmationStatus == 'pending' ? linhas[id] : null;
 }
 
 TransactionModel _receita({
@@ -184,14 +197,26 @@ void main() {
       expect(p.modoDoMesCorrente, ModoDeEfetivacao.mover);
     });
 
-    test('vencimento em mês futuro pergunta, mesmo com esse mês na tela', () {
-      // Era o buraco: comparar com o mês da tela fazia a receita de Janeiro,
-      // aberta em Janeiro, ser efetivada direto no modo "agora" — e a linha
-      // ia parar em Dezembro, sem ninguém perguntar nada.
+    test('vencimento no mês da tela não pergunta, e conta nesse mês', () {
+      // Era o buraco: a receita de Janeiro, aberta em Janeiro, efetivada no
+      // modo "agora" ia parar em Dezembro sem ninguém perguntar nada. Sem
+      // pergunta, ela tem de ficar onde o cliente a vê.
       final plano = decidirEfetivacao(
         vencimento: DateTime(2027, 1, 5),
         hoje: hoje,
         ehFixa: true,
+        mesNaTela: DateTime(2027, 1),
+      );
+      expect(plano, isA<EfetivarDireto>());
+      expect((plano as EfetivarDireto).modo, ModoDeEfetivacao.vencimento);
+    });
+
+    test('vencimento em mês futuro, com outro mês na tela, pergunta', () {
+      final plano = decidirEfetivacao(
+        vencimento: DateTime(2027, 1, 5),
+        hoje: hoje,
+        ehFixa: true,
+        mesNaTela: dezembro,
       );
       expect(plano, isA<PerguntarOndeContabilizar>());
       expect((plano as PerguntarOndeContabilizar).mesDeVencimento,

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show mergeSort;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:spendify/services/sair_da_conta.dart';
@@ -9,6 +10,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/model/categories_model.dart';
 import 'package:spendify/model/transaction_model.dart';
+import 'package:spendify/model/wallet/mudanca.dart';
+import 'package:spendify/services/mudancas.dart';
 import 'package:spendify/services/widget_service.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
 import 'package:spendify/services/notification_service.dart';
@@ -66,8 +69,20 @@ class HomeController extends GetxController {
   RxBool isAmountVisible = true.obs;
   var currentPeriodName = ''.obs;
   var previousPeriodName = ''.obs;
+
+  /// O que veio do banco e de quando é. As listas, os totais e o saldo acima
+  /// são isto com o que o cliente já mudou na tela por cima.
+  var _todosLidos = const <Linha>[];
+  var _todosEm = 0;
+  var _paginaLida = const <Linha>[];
+  var _paginaEm = 0;
+  var _saldoLido = 0.0;
+  var _saldoEm = 0;
+  Worker? _mudancas;
+
   @override
   void onClose() {
+    _mudancas?.dispose();
     clearCache();
     super.onClose();
   }
@@ -75,6 +90,11 @@ class HomeController extends GetxController {
   @override
   void onInit() async {
     super.onInit();
+    _mudancas = ever(Mudancas.instancia.versao, (_) {
+      _mostrarTodos();
+      _mostrarPagina();
+      _mostrarSaldo();
+    });
     await getProfile();
     await fetchTotalBalanceData();
     await getTransactions();
@@ -139,6 +159,7 @@ class HomeController extends GetxController {
       final userId = supabaseC.auth.currentUser?.id;
       if (userId == null) return;
 
+      final em = Mudancas.instancia.agora();
       final response = await supabaseC
           .from("transactions")
           .select()
@@ -146,28 +167,10 @@ class HomeController extends GetxController {
           .order('date', ascending: false)
           .limit(limit.value);
 
-      transactions.value = response
-          .map((transaction) {
-            final parsedDate = DateTime.tryParse(transaction['date']);
-            if (parsedDate == null) return null;
-            transaction['parsedDate'] = parsedDate;
-            return transaction;
-          })
-          .whereType<Map<String, dynamic>>()
-          .toList();
-
+      _paginaLida = _comDataLida(response);
+      _paginaEm = em;
+      _mostrarPagina();
       debugPrint('Fetched ${transactions.length} transactions');
-
-      // Update grouped transactions
-      groupedTransactions.value = groupTransactionsByMonth();
-
-      // Filter income and expense transactions (for display only)
-      incomeTransactions = transactions
-          .where((transaction) => transaction['type'] == 'income')
-          .toList();
-      expenseTransactions = transactions
-          .where((transaction) => transaction['type'] == 'expense')
-          .toList();
 
       await fetchTotalBalanceData();
     } catch (e) {
@@ -176,6 +179,58 @@ class HomeController extends GetxController {
     } finally {
       isLoading.value = false;
     }
+  }
+
+  static List<Linha> _comDataLida(List<Linha> linhas) => [
+        for (final l in linhas)
+          if (DateTime.tryParse('${l['date']}') case final DateTime data)
+            l..['parsedDate'] = data,
+      ];
+
+  /// [lidas] com o que mudou depois de [em], da mais nova para a mais antiga.
+  static List<Linha> _comMudancas(List<Linha> lidas, int em) {
+    final lista = comMudancas(
+      lidas,
+      Mudancas.instancia.depoisDe(em),
+      id: (l) => l['id'] as String?,
+      de: (l) => {...l, 'parsedDate': DateTime.parse('${l['date']}')},
+      cabe: (_) => true,
+    );
+    if (!identical(lista, lidas)) {
+      mergeSort(lista,
+          compare: (a, b) => (b['parsedDate'] as DateTime)
+              .compareTo(a['parsedDate'] as DateTime));
+    }
+    return lista;
+  }
+
+  static double _soma(Iterable<Linha> linhas, String tipo) => linhas
+      .where((l) => l['type'] == tipo)
+      .fold(0, (soma, l) => soma + ((l['amount'] as num?)?.toDouble() ?? 0));
+
+  void _mostrarTodos() {
+    if (_todosEm == 0) return;
+    final todos = _comMudancas(_todosLidos, _todosEm);
+    allTransactions.value = todos;
+    totalIncome.value = _soma(todos, 'income');
+    totalExpense.value = _soma(todos, 'expense');
+  }
+
+  void _mostrarPagina() {
+    if (_paginaEm == 0) return;
+    transactions.value =
+        _comMudancas(_paginaLida, _paginaEm).take(limit.value).toList();
+    groupedTransactions.value = groupTransactionsByMonth();
+    incomeTransactions =
+        transactions.where((l) => l['type'] == 'income').toList();
+    expenseTransactions =
+        transactions.where((l) => l['type'] == 'expense').toList();
+  }
+
+  void _mostrarSaldo() {
+    if (_saldoEm == 0) return;
+    totalBalance.value =
+        _saldoLido + deltaEmConta(Mudancas.instancia.depoisDe(_saldoEm));
   }
 
   var filteredTransactions = <Map<String, dynamic>>[].obs;
@@ -355,12 +410,15 @@ class HomeController extends GetxController {
     try {
       final userId = supabaseC.auth.currentUser?.id;
       if (userId == null) return;
+      final em = Mudancas.instancia.agora();
       final row = await supabaseC
           .from('user_balances')
           .select('balance')
           .eq('user_id', userId)
           .maybeSingle();
-      totalBalance.value = ((row?['balance'] as num?) ?? 0).toDouble();
+      _saldoLido = ((row?['balance'] as num?) ?? 0).toDouble();
+      _saldoEm = em;
+      _mostrarSaldo();
     } catch (e) {
       debugPrint('HomeController: falha ao ler user_balances — $e');
     }
@@ -388,6 +446,7 @@ class HomeController extends GetxController {
       final userId = supabaseC.auth.currentUser?.id;
       if (userId == null) return;
 
+      final em = Mudancas.instancia.agora();
       final response = await supabaseC
           .from("transactions")
           .select()
@@ -395,62 +454,41 @@ class HomeController extends GetxController {
           .order('date', ascending: false);
 
       // Store all transactions for stats screen (no pagination limit)
-      allTransactions.value = response
-          .map((transaction) {
-            final parsedDate = DateTime.tryParse(transaction['date']);
-            if (parsedDate == null) return null;
-            transaction['parsedDate'] = parsedDate;
-            return transaction;
-          })
-          .whereType<Map<String, dynamic>>()
-          .toList();
-
-      // Split into income and expense
-      final allIncomeTransactions = response
-          .where((transaction) => transaction['type'] == 'income')
-          .toList();
-
-      final allExpenseTransactions = response
-          .where((transaction) => transaction['type'] == 'expense')
-          .toList();
-
-      // Calculate total income
-      totalIncome.value = allIncomeTransactions.fold(
-          0.0,
-          (double sum, transaction) =>
-              sum + ((transaction['amount'] as num?)?.toDouble() ?? 0.0));
-
-      // Calculate total expense
-      totalExpense.value = allExpenseTransactions.fold(
-          0.0,
-          (double sum, transaction) =>
-              sum + ((transaction['amount'] as num?)?.toDouble() ?? 0.0));
+      _todosLidos = _comDataLida(response);
+      _todosEm = em;
+      _mostrarTodos();
 
       await atualizarSaldo();
 
-      // Compute this month's spending for the widget
-      final now = DateTime.now();
-      final monthStart = DateTime(now.year, now.month, 1);
-      final monthSpent = allTransactions.where((t) {
-        final d = DateTime.tryParse(t['date'] ?? '');
-        return d != null && !d.isBefore(monthStart) && t['type'] == 'expense';
-      }).fold(0.0, (s, t) => s + ((t['amount'] as num?)?.toDouble() ?? 0.0));
-
-      WidgetService.update(
-        balance: totalBalance.value,
-        monthSpent: monthSpent,
-        monthlyBudget: monthlyBudget.value,
-        currencySymbol: currencySymbol.value,
-        userName: userName.value,
-      );
-
-      // Fire-and-forget de propósito: agendar aviso não segura a home.
-      unawaited(_scheduleSmartNotifications(allTransactions, monthSpent));
+      atualizarAvisos();
     } catch (e) {
       debugPrint('Error fetching total balance data: $e');
     } finally {
       isOverviewLoading.value = false;
     }
+  }
+
+  /// Leva o que está em memória para o widget do Android e para os avisos
+  /// agendados.
+  void atualizarAvisos() {
+    // Compute this month's spending for the widget
+    final now = DateTime.now();
+    final monthStart = DateTime(now.year, now.month, 1);
+    final monthSpent = _soma(
+        allTransactions.where(
+            (t) => !(t['parsedDate'] as DateTime).isBefore(monthStart)),
+        'expense');
+
+    WidgetService.update(
+      balance: totalBalance.value,
+      monthSpent: monthSpent,
+      monthlyBudget: monthlyBudget.value,
+      currencySymbol: currencySymbol.value,
+      userName: userName.value,
+    );
+
+    // Fire-and-forget de propósito: agendar aviso não segura a home.
+    unawaited(_scheduleSmartNotifications(allTransactions, monthSpent));
   }
 
   void toggleVisibility() {

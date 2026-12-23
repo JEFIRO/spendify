@@ -6,8 +6,10 @@ import 'package:spendify/config/app_color.dart';
 import 'package:spendify/config/formatters.dart';
 import 'package:spendify/controller/finance/pending_controller.dart';
 import 'package:spendify/model/transaction_model.dart';
+import 'package:spendify/services/mudancas.dart';
 import 'package:spendify/view/finance/finance_widgets.dart';
 import 'package:spendify/view/accounts/account_label.dart';
+import 'package:spendify/view/shared/lista_animada.dart';
 
 /// Devolve sempre a mesma instância. O contador do Perfil observa este
 /// controller; se a tela criasse outro por cima, o número do Perfil
@@ -56,7 +58,7 @@ class _PendingScreenState extends State<PendingScreen> {
             child: SizedBox(
               height: 54,
               child: ElevatedButton(
-                onPressed: () => _confirmarTodas(context, ctrl, cores),
+                onPressed: () => ctrl.confirmarTodas(context),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColor.primary,
                   elevation: 0,
@@ -88,16 +90,18 @@ class _PendingScreenState extends State<PendingScreen> {
         }
         return RefreshIndicator(
           onRefresh: ctrl.carregar,
-          child: ListView(
+          // O aviso é o primeiro item (nulo): rola junto com os outros.
+          child: ListaAnimada<TransactionModel?>(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-            children: [
-              _Aviso(ctrl: ctrl, cores: cores),
-              const SizedBox(height: 18),
-              ...ctrl.pendentes.map((t) => Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: _LinhaPendente(t: t, ctrl: ctrl, cores: cores),
-                  )),
-            ],
+            itens: [null, ...ctrl.pendentes],
+            chave: (t) =>
+                t == null ? 'aviso' : Mudancas.instancia.chaveDe(t.id!),
+            construir: (_, t) => Padding(
+              padding: EdgeInsets.only(bottom: t == null ? 18 : 10),
+              child: t == null
+                  ? _Aviso(ctrl: ctrl, cores: cores)
+                  : _LinhaPendente(t: t, ctrl: ctrl, cores: cores),
+            ),
           ),
         );
       }),
@@ -289,7 +293,7 @@ class _LinhaPendente extends StatelessWidget {
           Row(
             children: [
               TextButton(
-                onPressed: () => ctrl.confirmar(t),
+                onPressed: () => ctrl.confirmar(context, t),
                 style: TextButton.styleFrom(
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   minimumSize: Size.zero,
@@ -404,6 +408,7 @@ void _folhaDeAjuste(BuildContext context, PendingController ctrl,
     onConfirmar: () {
       final d = destino.value;
       ctrl.ajustar(
+        context,
         t: t,
         valor: parseValorBr(valor.text),
         descricao: descricao.text.trim().isEmpty ? null : descricao.text.trim(),
@@ -416,44 +421,6 @@ void _folhaDeAjuste(BuildContext context, PendingController ctrl,
   );
 }
 
-void _confirmarTodas(
-    BuildContext context, PendingController ctrl, FinCores cores) {
-  final prontas = ctrl.pendentes.where(ctrl.temDestino).length;
-  final faltando = ctrl.quantidade - prontas;
-
-  showDialog<void>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      backgroundColor: cores.elevado,
-      title: Text('Confirmar $prontas movimentação(ões)?',
-          style: TextStyle(color: cores.texto, fontSize: 18)),
-      content: Text(
-        faltando == 0
-            ? 'Elas passam a contar no seu saldo e no total do mês.'
-            : 'Elas passam a contar no seu saldo e no total do mês. '
-                'As outras $faltando ficam esperando, porque ainda não têm '
-                'conta ou cartão.',
-        style: TextStyle(color: cores.apagado, fontSize: 14, height: 1.45),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(),
-          child: Text('Cancelar', style: TextStyle(color: cores.apagado)),
-        ),
-        TextButton(
-          onPressed: () {
-            Navigator.of(ctx).pop();
-            ctrl.confirmarTodas();
-          },
-          child: const Text('Confirmar',
-              style: TextStyle(
-                  color: AppColor.primary, fontWeight: FontWeight.w600)),
-        ),
-      ],
-    ),
-  );
-}
-
 void _confirmarDescarte(BuildContext context, PendingController ctrl,
     TransactionModel t, FinCores cores) {
   showDialog<void>(
@@ -463,8 +430,8 @@ void _confirmarDescarte(BuildContext context, PendingController ctrl,
       title: Text('Descartar "${t.description}"?',
           style: TextStyle(color: cores.texto, fontSize: 18)),
       content: Text(
-        'A movimentação some de vez. Como ela nunca foi confirmada, '
-        'nada no seu saldo muda.',
+        'Ela sai desta lista. Como nunca foi confirmada, nada no seu saldo '
+        'muda.',
         style: TextStyle(color: cores.apagado, fontSize: 14, height: 1.45),
       ),
       actions: [
@@ -475,7 +442,7 @@ void _confirmarDescarte(BuildContext context, PendingController ctrl,
         TextButton(
           onPressed: () {
             Navigator.of(ctx).pop();
-            ctrl.descartar(t);
+            ctrl.descartar(context, t);
           },
           child: const Text('Descartar',
               style: TextStyle(

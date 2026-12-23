@@ -15,6 +15,7 @@ import 'package:spendify/view/accounts/accounts_dialogs.dart';
 import 'package:spendify/view/accounts/accounts_tokens.dart';
 import 'package:spendify/view/cards/card_visual.dart';
 import 'package:spendify/view/cards/cards_dialogs.dart';
+import 'package:spendify/view/shared/acao_imediata.dart';
 
 Future<void> abrirDetalhamentoDaFatura(BuildContext context, String cartaoId) =>
     abrirFolhaDoModulo<void>(
@@ -136,7 +137,7 @@ class DetalhamentoDaFaturaSheet extends StatelessWidget {
                             TextButton(
                               onPressed: ctrl.salvando.value
                                   ? null
-                                  : () => _desfazer(context, p),
+                                  : () => _desfazer(context, f, p),
                               style: TextButton.styleFrom(
                                 foregroundColor: tintaLegivel(
                                     cs.primary, cs.surfaceContainerLow),
@@ -183,7 +184,8 @@ class DetalhamentoDaFaturaSheet extends StatelessWidget {
     });
   }
 
-  Future<void> _desfazer(BuildContext context, TransactionModel p) async {
+  Future<void> _desfazer(
+      BuildContext context, FaturaDoCartao f, TransactionModel p) async {
     final cs = Theme.of(context).colorScheme;
     final ok = await perguntar(
       context,
@@ -193,6 +195,24 @@ class DetalhamentoDaFaturaSheet extends StatelessWidget {
       rotuloConfirmar: 'Desfazer',
       corConfirmar: cs.primary,
     );
-    if (ok) await CardsController.instancia.desfazerPagamento(p.id!);
+    if (!ok || !context.mounted) return;
+    final ctrl = CardsController.instancia;
+    agirNaHora(
+      context,
+      operacao: ctrl.desfazerNaHora(p.toLinha()),
+      feito: 'Pagamento desfeito',
+      falhou: 'Não foi possível desfazer o pagamento.',
+      // A conta que pagou pode ter sido removida depois: aí não há de onde
+      // pagar de novo. Já a fatura está no banco, porque tem pagamento.
+      desfazer: p.accountId == null
+          ? null
+          : () => ctrl.pagamentoNaHora(
+                pagamentoId: p.id!,
+                fatura: f,
+                contaId: p.accountId!,
+                valor: p.amount,
+                data: p.date,
+              )!,
+    );
   }
 }

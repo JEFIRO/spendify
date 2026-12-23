@@ -10,6 +10,8 @@ import 'package:spendify/data/repositories/finance_repository.dart';
 import 'package:spendify/data/repositories/transaction_repository.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/model/finance_models.dart';
+import 'package:spendify/model/wallet/mudanca.dart';
+import 'package:spendify/view/shared/acao_imediata.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
 
 class CommitmentsController extends GetxController {
@@ -178,25 +180,31 @@ class CommitmentsController extends GetxController {
   /// explica os lançamentos que ela gerou no passado.
   Future<void> alternarAtiva(RecurrenceModel r) async {
     if (r.id == null) return;
+    void mostrar(RecurrenceModel como) {
+      final i = recorrencias.indexWhere((x) => x.id == r.id);
+      if (i >= 0) recorrencias[i] = como;
+    }
+
+    mostrar(RecurrenceModel.fromJson(
+        {...r.toInsert(), 'id': r.id, 'active': !r.active}));
     try {
       await _repo.setRecurrenceActive(r.id!, !r.active);
-      await carregar();
     } catch (e) {
       debugPrint('CommitmentsController: falha ao pausar — $e');
+      mostrar(r);
       CustomToast.errorToast('Erro', 'Não foi possível alterar.');
     }
   }
 
   /// Lança a recorrência no mês atual, como pendente. O PRD exige que o
   /// cliente confirme antes de a movimentação valer.
-  Future<void> lancarNoMes(RecurrenceModel r) async {
-    try {
-      await _tx.materializeRecurrence(r, DateTime.now());
-      CustomToast.successToast(
-          'Lançado', 'Entrou como pendente, esperando sua confirmação.');
-    } catch (e) {
-      debugPrint('CommitmentsController: falha ao lançar — $e');
-      CustomToast.errorToast('Erro', 'Não foi possível lançar.');
-    }
-  }
+  void lancarNoMes(BuildContext context, RecurrenceModel r) => mudarNaHora(
+        context,
+        'salvar',
+        [
+          LinhaMudada(depois: _tx.ocorrenciaDe(r, DateTime.now()).toLinha()),
+        ],
+        feito: 'Lançada como pendente, esperando sua confirmação',
+        falhou: 'Não foi possível lançar.',
+      );
 }

@@ -61,10 +61,7 @@ class TransactionDetailsScreen extends StatelessWidget {
                     initialType: transaction['type'] ?? 'expense',
                     transaction: transaction,
                   ));
-              if (result == true) {
-                await ctrl.getTransactions();
-                Get.back();
-              }
+              if (result == true) Get.back();
             },
           ),
           IconButton(
@@ -152,7 +149,7 @@ class TransactionDetailsScreen extends StatelessWidget {
       title: Text('Excluir?',
           style: TextStyle(
               color: primary, fontSize: 18, fontWeight: FontWeight.w700)),
-      content: Text('Isso será excluído definitivamente.',
+      content: Text('Sai das listas e dos saldos.',
           style: TextStyle(color: muted, fontSize: 14)),
       actions: [
         TextButton(
@@ -166,12 +163,7 @@ class TransactionDetailsScreen extends StatelessWidget {
       ],
     ));
     if (ok == true) {
-      Get.dialog(
-        const Center(child: CircularProgressIndicator(color: AppColor.primary)),
-        barrierDismissible: false,
-      );
-      await txCtrl.deleteTransaction(transaction['id'].toString());
-      Get.back(); // dismiss loader
+      txCtrl.deleteTransaction(transaction['id'].toString());
       Get.back(); // pop details screen
     }
   }

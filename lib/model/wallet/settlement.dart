@@ -10,6 +10,8 @@
 // aparece é o da efetivação quando efetivada, e o do vencimento quando não.
 // Por isso efetivar pode mudar o mês — e por isso existe o diálogo.
 
+import 'package:spendify/model/wallet/mudanca.dart';
+
 /// Em que pé está a movimentação, do ponto de vista de quem olha a lista.
 enum Situacao { atrasada, pendente, efetivada }
 
@@ -65,7 +67,7 @@ sealed class PlanoDeEfetivacao {
   const PlanoDeEfetivacao();
 }
 
-/// Vence no mês que está na tela: não há o que perguntar.
+/// Vence no mês de hoje ou no que está na tela: não há o que perguntar.
 class EfetivarDireto extends PlanoDeEfetivacao {
   final ModoDeEfetivacao modo;
   const EfetivarDireto([this.modo = ModoDeEfetivacao.agora]);
@@ -96,19 +98,25 @@ class PerguntarOndeContabilizar extends PlanoDeEfetivacao {
 }
 
 /// A decisão. Compara mês com mês — o dia não importa aqui.
+///
+/// [mesNaTela] é o mês que o cliente está vendo. Vencer nele dispensa a
+/// pergunta: a linha continua contando onde ele a vê. Quando esse mês não é o de
+/// hoje, a efetivação leva a data do vencimento — com a de hoje, uma receita de
+/// Janeiro, aberta em Janeiro, cairia em Dezembro sem ninguém perguntar nada.
 PlanoDeEfetivacao decidirEfetivacao({
   required DateTime vencimento,
   required DateTime hoje,
   required bool ehFixa,
+  DateTime? mesNaTela,
 }) {
   final doVencimento = DateTime(vencimento.year, vencimento.month);
   final deHoje = DateTime(hoje.year, hoje.month);
 
-  // A pergunta é sobre o mês em que o dinheiro vai contar, e quem decide
-  // isso é a data da efetivação — hoje. O mês que está na tela não entra:
-  // comparar com ele fazia uma receita de Janeiro, aberta em Janeiro, ser
-  // efetivada sem pergunta e cair em Dezembro, porque "agora" é Dezembro.
   if (doVencimento == deHoje) return const EfetivarDireto();
+  if (mesNaTela != null &&
+      doVencimento == DateTime(mesNaTela.year, mesNaTela.month)) {
+    return const EfetivarDireto(ModoDeEfetivacao.vencimento);
+  }
 
   return PerguntarOndeContabilizar(
     mesDeVencimento: doVencimento,
@@ -116,6 +124,88 @@ PlanoDeEfetivacao decidirEfetivacao({
     ehFixa: ehFixa,
   );
 }
+
+/// Como a linha fica ao efetivar, sem esperar o servidor: a mesma conta que
+/// `settle_transaction` faz lá (0023). As duas precisam dar igual, porque a
+/// resposta dele entra no lugar desta previsão.
+///
+/// [idProvisorio] só é usado no modo `mover`, em que nasce outra linha.
+List<LinhaMudada> linhasAoEfetivar(
+  Linha origem,
+  ModoDeEfetivacao modo, {
+  required DateTime hoje,
+  required String idProvisorio,
+}) {
+  final vencimento = origem['due_date'] ?? origem['date'];
+  final quando =
+      modo == ModoDeEfetivacao.vencimento ? vencimento : diaNoBanco(hoje);
+  final efetivada = <String, dynamic>{
+    'date': quando,
+    'due_date': vencimento,
+    'settled_date': quando,
+    'confirmation_status': 'confirmed',
+    // Outra data pode ser outra fatura. Sem fatura gravada, a compra cai na que
+    // a data pede; a certa vem na resposta.
+    if (origem['card_id'] != null && quando != origem['date'])
+      'card_invoice_id': null,
+  };
+  return [
+    LinhaMudada(
+      antes: origem,
+      depois: modo == ModoDeEfetivacao.mover
+          ? {
+              for (final coluna in _copiadasAoMover)
+                if (origem[coluna] != null) coluna: origem[coluna],
+              'id': idProvisorio,
+              ...efetivada,
+              'settled_from': origem,
+            }
+          : {...origem, ...efetivada},
+    ),
+  ];
+}
+
+/// Como a linha fica ao voltar para pendente ou ao desfazer: a conta de
+/// `unsettle_transaction`. A que nasceu de uma ocorrência apagada sai, e a
+/// ocorrência volta com o id que tinha.
+List<LinhaMudada> linhasAoDesfazer(Linha atual) {
+  final apagada = atual['settled_from'] as Map?;
+  return [
+    LinhaMudada(
+      antes: atual,
+      depois: apagada != null
+          ? apagada.cast<String, dynamic>()
+          : {
+              ...atual,
+              'confirmation_status': 'pending',
+              'settled_date': null,
+              'date': atual['due_date'] ?? atual['date'],
+            },
+    ),
+  ];
+}
+
+/// O que `settle_transaction` leva da ocorrência apagada para a nova linha.
+const _copiadasAoMover = [
+  'user_id',
+  'amount',
+  'description',
+  'type',
+  'category',
+  'subcategory',
+  'account_id',
+  'card_id',
+  'source',
+  'notes',
+  'tags',
+  'installment_number',
+  'installments_total',
+  'is_refund',
+  'count_in_stats',
+  'count_in_total',
+  'count_in_budget',
+  'count_in_savings',
+];
 
 /// Em que mês a linha vai aparecer depois de efetivada por este modo. É a
 /// regra do razão aplicada ao resultado — e o que os testes checam.

@@ -6,16 +6,19 @@ import 'package:spendify/data/repositories/finance_repository.dart';
 import 'package:spendify/data/repositories/transaction_repository.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/model/finance_models.dart';
+import 'package:spendify/model/transaction_model.dart';
+import 'package:spendify/model/wallet/mudanca.dart';
+import 'package:spendify/services/fila_de_operacoes.dart';
 import 'package:spendify/services/notification_service.dart';
+import 'package:spendify/view/shared/acao_imediata.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
+import 'package:uuid/uuid.dart';
 
 class TransactionController extends GetxController {
   final amountController = TextEditingController();
   var selectedCategory = ''.obs;
   final titleController = TextEditingController();
   final selectedType = 'income'.obs;
-  var isLoading = false.obs;
-  var isSubmitted = false.obs;
   var selectedDate = DateTime.now().toIso8601String().obs;
   final homeC = Get.find<HomeController>();
 
@@ -72,171 +75,161 @@ class TransactionController extends GetxController {
     titleController.dispose();
   }
 
-  Future<void> addResource({bool silent = false}) async {
-    try {
-      // Validate inputs first
-      if (amountController.text.isEmpty) {
-        if (!silent) { CustomToast.errorToast('Erro', 'Informe o valor'); }
-        return;
-      }
+  /// Salva o que está no formulário. O lançamento entra nas telas, a folha
+  /// fecha, e a gravação corre por trás (acao_imediata.dart).
+  void addResource() {
+    if (amountController.text.isEmpty) {
+      CustomToast.errorToast('Erro', 'Informe o valor');
+      return;
+    }
+    if (titleController.text.isEmpty) {
+      CustomToast.errorToast('Erro', 'Informe uma descrição');
+      return;
+    }
+    if (selectedCategory.value.isEmpty) {
+      CustomToast.errorToast('Erro', 'Escolha uma categoria');
+      return;
+    }
+    final amount = double.tryParse(amountController.text);
+    if (amount == null) {
+      CustomToast.errorToast('Erro', 'Informe um valor válido');
+      return;
+    }
+    final userId = supabaseC.auth.currentUser?.id;
+    if (userId == null) {
+      CustomToast.errorToast('Erro', 'Você não está conectado');
+      return;
+    }
 
-      if (titleController.text.isEmpty) {
-        if (!silent) { CustomToast.errorToast('Erro', 'Informe uma descrição'); }
-        return;
-      }
+    final tipo = selectedType.value;
+    final categoria = selectedCategory.value;
+    final data = DateTime.parse(selectedDate.value);
 
-      if (selectedCategory.value.isEmpty) {
-        if (!silent) { CustomToast.errorToast('Erro', 'Escolha uma categoria'); }
-        return;
-      }
+    // Compra no crédito segue pelo repositório, que resolve em qual
+    // fatura ela cai pela regra de fechamento do cartão. Despesa no
+    // crédito NÃO sai da conta agora — sai quando a fatura for paga.
+    final cartaoId = tipo == 'expense' ? cartaoEscolhido.value : null;
+    final cartao = cartoes.firstWhereOrNull((c) => c.id == cartaoId);
+    if (cartaoId != null && cartao == null) {
+      CustomToast.errorToast('Erro', 'Cartão não encontrado.');
+      return;
+    }
 
-      isSubmitted.value = true;
-      isLoading.value = true;
-      var currentUser = supabaseC.auth.currentUser;
-
-      // Parse amount from String to double
-      double amount;
-      try {
-        amount = double.parse(amountController.text);
-      } catch (e) {
-        if (!silent) { CustomToast.errorToast('Erro', 'Informe um valor válido'); }
-        isLoading.value = false;
-        isSubmitted.value = false;
-        return;
-      }
-
-      // Add resource
-      if (currentUser == null) {
-        if (!silent) CustomToast.errorToast('Erro', 'Você não está conectado');
-        return;
-      }
-      // Compra no crédito segue pelo repositório, que resolve em qual
-      // fatura ela cai pela regra de fechamento do cartão. Despesa no
-      // crédito NÃO sai da conta agora — sai quando a fatura for paga.
-      final cartaoId = cartaoEscolhido.value;
-      if (cartaoId != null && selectedType.value == 'expense') {
-        final cartao = cartoes.firstWhereOrNull((c) => c.id == cartaoId);
-        if (cartao == null) {
-          if (!silent) {
-            CustomToast.errorToast('Erro', 'Cartão não encontrado.');
-          }
-          isLoading.value = false;
-          isSubmitted.value = false;
-          return;
-        }
-        final vezes = parcelas.value;
-        if (vezes > 1) {
-          // Parcelado: cada parcela cai na fatura do seu próprio mês, e o
-          // rateio dos centavos é do modelo — a primeira absorve a sobra,
-          // para a soma das parcelas fechar com o total.
-          await _txRepo.createInstallmentPurchase(
+    // Parcelado: cada parcela cai na fatura do seu próprio mês, e o rateio dos
+    // centavos é do modelo.
+    final compra = cartao == null || parcelas.value < 2
+        ? null
+        : InstallmentPurchaseModel(
+            id: const Uuid().v4(),
+            userId: userId,
             description: titleController.text,
             totalAmount: amount,
-            installments: vezes,
-            firstDueDate: DateTime.parse(selectedDate.value),
-            category: selectedCategory.value,
-            card: cartao,
-            purchasedOn: DateTime.parse(selectedDate.value),
+            installments: parcelas.value,
+            firstDueDate: data,
+            category: categoria,
+            cardId: cartao.id,
+            purchasedOn: data,
           );
-        } else {
-          await _txRepo.addCardExpense(
-            card: cartao,
-            amount: amount,
-            description: titleController.text,
-            category: selectedCategory.value,
-            date: DateTime.parse(selectedDate.value),
-          );
-        }
-      } else {
-        await supabaseC.from('transactions').insert({
-          'user_id': currentUser.id,
-          'amount': amount,
-          'description': titleController.text,
-          'type': selectedType.value,
-          'category': selectedCategory.value,
-          'date': selectedDate.value,
-          // Sem account_id a movimentação não move saldo nenhum.
-          'account_id': contaEscolhida.value,
-          'payment_method': contaEscolhida.value == null ? null : 'debit',
-        });
-      }
+    final novos = compra != null
+        ? _txRepo.parcelasDe(compra)
+        : [
+            TransactionModel(
+              id: const Uuid().v4(),
+              userId: userId,
+              amount: amount,
+              description: titleController.text,
+              type: tipo,
+              category: categoria,
+              date: data,
+              cardId: cartao?.id,
+              // Sem account_id a movimentação não move saldo nenhum.
+              accountId: cartao == null ? contaEscolhida.value : null,
+              paymentMethod: cartao != null
+                  ? 'credit'
+                  : (contaEscolhida.value == null ? null : 'debit'),
+              source: cartao == null ? null : 'manual',
+            ),
+          ];
+    final linhas = [for (final t in novos) LinhaMudada(depois: t.toLinha())];
 
-      // Update balance based on transaction type
-
-      if (!silent) {
-        // Fetch complete balance data first (to fix the main issue)
-        await homeC.fetchTotalBalanceData();
-
-        // Then get paginated transactions for display
-        await homeC.getTransactions();
-
-        // Check spending goals if this was an expense
-        if (selectedType.value == 'expense') {
-          final goalsC = Get.find<GoalsController>();
-          goalsC.checkAndAlert(amount);
-
-          // Check monthly budget threshold crossings
-          final budget = homeC.monthlyBudget.value;
-          if (budget > 0) {
-            final now = DateTime.now();
-            final monthStart = DateTime(now.year, now.month, 1);
-            final monthSpent = homeC.allTransactions
-                .where((t) {
-                  final d = DateTime.tryParse(t['date'] ?? '');
-                  return d != null &&
-                      !d.isBefore(monthStart) &&
-                      t['type'] == 'expense';
-                })
-                .fold(0.0, (s, t) => s + ((t['amount'] as num?)?.toDouble() ?? 0.0));
-            final prevSpent = monthSpent - amount;
-            final sym = homeC.currencySymbol.value;
-
-            if (prevSpent / budget < 1.0 && monthSpent / budget >= 1.0) {
-              NotificationService.showBudgetAlert(
-                title: 'Orçamento do mês estourado!',
-                body: 'Você passou do orçamento do mês, de $sym${budget.toStringAsFixed(0)}.',
-              );
-            } else if (prevSpent / budget < 0.8 && monthSpent / budget >= 0.8) {
-              NotificationService.showBudgetAlert(
-                title: '80% do orçamento do mês já foi',
-                body: 'Restam $sym${(budget - monthSpent).toStringAsFixed(0)} até o fim do mês.',
-              );
-            }
+    agirNaHora(
+      Get.context!,
+      operacao: Operacao(
+        'salvar',
+        linhas: linhas,
+        gravar: () async {
+          final ficaram = compra == null
+              ? await _txRepo.gravar(linhas)
+              : await _txRepo.gravarParcelada(compra, novos, cartao: cartao);
+          _depoisDeLancar(tipo, categoria, amount);
+          return ficaram;
+        },
+      ),
+      feito: 'Lançamento salvo',
+      falhou: 'Não foi possível salvar o lançamento',
+      desfazer: () => Operacao(
+        'desfazer',
+        linhas: [for (final l in linhas) l.inversa],
+        gravar: () async {
+          if (compra != null) {
+            await _txRepo.deleteInstallmentPurchase(compra.id!);
+            return null;
           }
+          return _txRepo.gravar([for (final l in linhas) l.inversa]);
+        },
+      ),
+    );
+
+    resetForm();
+    selectedType.value = 'income'; // Reset to default
+    Get.back();
+  }
+
+  /// Os avisos que saem de um lançamento novo, depois que ele está gravado.
+  void _depoisDeLancar(String tipo, String categoria, double amount) {
+    homeC.atualizarAvisos();
+
+    // Check spending goals if this was an expense
+    if (tipo == 'expense') {
+      final goalsC = Get.find<GoalsController>();
+      goalsC.checkAndAlert(amount);
+
+      // Check monthly budget threshold crossings
+      final budget = homeC.monthlyBudget.value;
+      if (budget > 0) {
+        final now = DateTime.now();
+        final monthStart = DateTime(now.year, now.month, 1);
+        final monthSpent = homeC.allTransactions.where((t) {
+          final d = DateTime.tryParse(t['date'] ?? '');
+          return d != null && !d.isBefore(monthStart) && t['type'] == 'expense';
+        }).fold(0.0, (s, t) => s + ((t['amount'] as num?)?.toDouble() ?? 0.0));
+        final prevSpent = monthSpent - amount;
+        final sym = homeC.currencySymbol.value;
+
+        if (prevSpent / budget < 1.0 && monthSpent / budget >= 1.0) {
+          NotificationService.showBudgetAlert(
+            title: 'Orçamento do mês estourado!',
+            body:
+                'Você passou do orçamento do mês, de $sym${budget.toStringAsFixed(0)}.',
+          );
+        } else if (prevSpent / budget < 0.8 && monthSpent / budget >= 0.8) {
+          NotificationService.showBudgetAlert(
+            title: '80% do orçamento do mês já foi',
+            body:
+                'Restam $sym${(budget - monthSpent).toStringAsFixed(0)} até o fim do mês.',
+          );
         }
-
-        // Reset log reminder — fires in 3 days if no new transaction is logged
-        NotificationService.rescheduleLogReminder();
-
-        // Spend spike detection
-        _checkSpendSpike(selectedType.value, amount);
-
-        // Under-budget milestone (last 2 days of month)
-        _checkUnderBudgetMilestone();
-
-        // Clear form
-        resetForm();
-        selectedType.value = 'income'; // Reset to default
-
-        // Close the current screen
-        Get.back();
-
-        // Show success message
-        CustomToast.successToast('Pronto', 'Lançamento salvo');
       }
-    } catch (e) {
-      // Log the error for debugging
-      debugPrint("Error in addResource: $e");
-
-      if (!silent) {
-        // Show error message if transaction submission fails
-        CustomToast.errorToast('Falha', "Não foi possível salvar o lançamento");
-      }
-      rethrow; // Let batch importers handle individual errors
-    } finally {
-      isLoading.value = false;
-      isSubmitted.value = false;
     }
+
+    // Reset log reminder — fires in 3 days if no new transaction is logged
+    NotificationService.rescheduleLogReminder();
+
+    // Spend spike detection
+    _checkSpendSpike(tipo, categoria);
+
+    // Under-budget milestone (last 2 days of month)
+    _checkUnderBudgetMilestone();
   }
 
   void resetForm() {
@@ -246,96 +239,55 @@ class TransactionController extends GetxController {
     selectedDate.value = DateTime.now().toIso8601String();
   }
 
-  Future<void> deleteTransaction(String transactionId) async {
-    try {
-      isLoading.value = true;
-      // Fetch the transaction to get its amount and type
-      final response = await supabaseC.from('transactions').select().eq('id', transactionId).single();
-
-      final amount = (response['amount'] as num).toDouble();
-      final type = response['type'] as String;
-
-      // Delete the transaction
-      await supabaseC.from('transactions').delete().eq('id', transactionId);
-
-      // Update the balance
-      final currentBalance = homeC.totalBalance.value;
-      if (type == 'income') {
-        homeC.totalBalance.value = currentBalance - amount;
-      } else {
-        homeC.totalBalance.value = currentBalance + amount;
-      }
-
-      // Refresh transactions and balance
-      await homeC.getTransactions();
-      await homeC.fetchTotalBalanceData();
-
-      CustomToast.successToast("Pronto", "Lançamento excluído");
-    } catch (e) {
-      CustomToast.errorToast("Erro", "Não foi possível excluir o lançamento");
-    } finally {
-      isLoading.value = false;
-    }
+  /// O lançamento como as listas da home o têm. As telas antigas abrem daqui,
+  /// então ele está sempre na mão.
+  Linha? _linhaDe(String id) {
+    final linha =
+        homeC.allTransactions.firstWhereOrNull((l) => l['id'] == id);
+    return linha == null ? null : TransactionModel.fromJson(linha).toLinha();
   }
 
-  Future<void> updateTransaction(String transactionId) async {
-    try {
-      isLoading.value = true;
-      // Fetch the old transaction to get its amount and type
-      final oldTransaction = await supabaseC.from('transactions').select().eq('id', transactionId).single();
-
-      final oldAmount = (oldTransaction['amount'] as num).toDouble();
-      final oldType = oldTransaction['type'] as String;
-
-      // Parse the new amount
-      final newAmount = double.tryParse(amountController.text) ?? 0.0;
-      final newType = selectedType.value;
-
-      // Update the transaction
-      await supabaseC.from('transactions').update({
-        'amount': newAmount,
-        'description': titleController.text,
-        'category': selectedCategory.value,
-        'type': newType,
-        'date': selectedDate.value,
-      }).eq('id', transactionId);
-
-      // Update the balance: reverse old transaction then apply new one
-      double updatedBalance = homeC.totalBalance.value;
-
-      if (oldType == 'income') {
-        updatedBalance -= oldAmount; // Reverse old income
-      } else {
-        updatedBalance += oldAmount; // Reverse old expense
-      }
-
-      if (newType == 'income') {
-        updatedBalance += newAmount; // Apply new income
-      } else {
-        updatedBalance -= newAmount; // Apply new expense
-      }
-
-      homeC.totalBalance.value = updatedBalance;
-
-      // Refresh transactions and balance
-      await homeC.getTransactions();
-      await homeC.fetchTotalBalanceData();
-
-      CustomToast.successToast("Pronto", "Lançamento atualizado");
-      Get.back(result: true);
-    } catch (e) {
-      CustomToast.errorToast("Erro", "Não foi possível atualizar o lançamento");
-    } finally {
-      isLoading.value = false;
-    }
+  void deleteTransaction(String transactionId) {
+    final antes = _linhaDe(transactionId);
+    if (antes == null) return;
+    mudarNaHora(
+      Get.context!,
+      'excluir',
+      [LinhaMudada(antes: antes)],
+      feito: 'Lançamento excluído',
+      falhou: 'Não foi possível excluir o lançamento',
+    );
   }
 
-  void _checkSpendSpike(String txType, double amount) {
+  void updateTransaction(String transactionId) {
+    final antes = _linhaDe(transactionId);
+    if (antes == null) return;
+    mudarNaHora(
+      Get.context!,
+      'corrigir',
+      [
+        LinhaMudada(
+          antes: antes,
+          depois: corrigida(antes, {
+            'amount': double.tryParse(amountController.text) ?? 0.0,
+            'description': titleController.text,
+            'category': selectedCategory.value,
+            'type': selectedType.value,
+            'date': diaNoBanco(DateTime.parse(selectedDate.value)),
+          }),
+        ),
+      ],
+      feito: 'Lançamento atualizado',
+      falhou: 'Não foi possível atualizar o lançamento',
+    );
+    Get.back(result: true);
+  }
+
+  void _checkSpendSpike(String txType, String category) {
     if (txType != 'expense') return;
     try {
       final txs = homeC.allTransactions;
       final sym = homeC.currencySymbol.value;
-      final category = selectedCategory.value;
       if (category.isEmpty) return;
 
       final now = DateTime.now();

@@ -35,6 +35,7 @@ import 'package:spendify/view/home/components/cards_card.dart';
 import 'package:spendify/view/home/components/back_to_top_button.dart';
 import 'package:spendify/view/home/components/category_expenses_card.dart';
 import 'package:spendify/view/home/components/latest_expenses_card.dart';
+import 'package:spendify/view/home/components/resumo_card.dart';
 import 'package:spendify/view/home/components/savings_card.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -755,10 +756,11 @@ class _OverviewCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        _ValorAnimado(
+        QuantiaAnimada(
           texto: valor,
           geracao: geracao,
-          style: TextStyle(
+          alinhamento: Alignment.centerLeft,
+          estilo: TextStyle(
             color: textoPrimario,
             fontSize: 19,
             fontWeight: FontWeight.w500,
@@ -793,11 +795,11 @@ class _OverviewCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _ValorAnimado(
+                    QuantiaAnimada(
                       texto: previsto,
                       geracao: geracao,
                       alinhamento: Alignment.centerRight,
-                      style: TextStyle(
+                      estilo: TextStyle(
                         color: textoApagado,
                         fontSize: 18,
                         fontFeatures: const [FontFeature.tabularFigures()],
@@ -829,10 +831,11 @@ class _OverviewCard extends StatelessWidget {
                   style: TextStyle(color: textoApagado, fontSize: 13),
                 ),
                 const SizedBox(height: 1),
-                _ValorAnimado(
+                QuantiaAnimada(
                   texto: previsto,
                   geracao: geracao,
-                  style: TextStyle(
+                  alinhamento: Alignment.centerLeft,
+                  estilo: TextStyle(
                     color: textoApagado,
                     fontSize: 16,
                     fontFeatures: const [FontFeature.tabularFigures()],
@@ -850,42 +853,6 @@ class _OverviewCard extends StatelessWidget {
         onTap: aoTocar,
         borderRadius: BorderRadius.circular(_raioCard),
         child: corpo,
-      ),
-    );
-  }
-}
-
-/// Valor que troca com um fade curto quando o mês muda. `FittedBox` no lugar
-/// de um tamanho fixo: "-R$ 128.499,20" cabe no mesmo card que "R$ 0,00",
-/// inclusive numa tela estreita.
-class _ValorAnimado extends StatelessWidget {
-  final String texto;
-  final int geracao;
-  final TextStyle style;
-  final Alignment alinhamento;
-
-  const _ValorAnimado({
-    required this.texto,
-    required this.geracao,
-    required this.style,
-    this.alinhamento = Alignment.centerLeft,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 300),
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeOutCubic,
-      layoutBuilder: (atual, anteriores) => Stack(
-        alignment: alinhamento,
-        children: [...anteriores, if (atual != null) atual],
-      ),
-      child: FittedBox(
-        key: ValueKey('$geracao|$texto'),
-        fit: BoxFit.scaleDown,
-        alignment: alinhamento,
-        child: Text(texto, maxLines: 1, style: style),
       ),
     );
   }

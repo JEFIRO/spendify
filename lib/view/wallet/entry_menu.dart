@@ -5,16 +5,18 @@
 // com o mesmo diálogo quando o vencimento é de outro mês.
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:spendify/data/repositories/transaction_repository.dart';
 import 'package:spendify/model/transaction_model.dart';
 import 'package:spendify/model/wallet/entry_form.dart';
+import 'package:spendify/model/wallet/mudanca.dart';
 import 'package:spendify/model/wallet/series_edit.dart';
+import 'package:spendify/view/shared/acao_imediata.dart';
 import 'package:spendify/view/wallet/new_entry_screen.dart';
 import 'package:spendify/view/wallet/new_entry_sheets.dart';
 import 'package:spendify/view/wallet/settle_action.dart';
+import 'package:uuid/uuid.dart';
 
 const _fundoDoMenu = Color(0xFF1E1E1E);
 const _cinza = Color(0xFFB0B0B0);
@@ -92,7 +94,7 @@ Future<void> abrirMenuDoLancamento(
     case 'parcial':
       await _parcial(context, t, tipo);
     case 'reembolso':
-      await _reembolso(context, t, tipo);
+      _reembolso(context, t, tipo);
     case 'efetivada':
       if (efetivada) {
         await voltarParaPendente(context, t: t, tipo: tipo);
@@ -138,44 +140,41 @@ PopupMenuItem<String> _item(String valor, IconData icone, String rotulo,
 
 Future<void> _excluir(
     BuildContext context, TransactionModel t, TransactionType tipo) async {
-  var escopo = AlcanceDaEdicao.soEsta;
+  var alvos = [t];
 
   if (t.ehFixa) {
-    final e = await escolherAlcance(context, tipo,
+    final escolha = await escolherNaSerie(context, t, tipo,
         titulo: 'Excluir ${tipo.artigoSubstantivo}');
-    if (e == null) return;
-    escopo = e;
+    if (escolha == null) return;
+    final (escopo, serie) = escolha;
+    alvos = switch (escopo) {
+      AlcanceDaEdicao.soEsta => [t],
+      AlcanceDaEdicao.estaEAsProximas => [
+          for (final o in serie)
+            if (!o.date.isBefore(t.date)) o
+        ],
+      AlcanceDaEdicao.todas => serie,
+    };
   } else {
     final ok = await _confirmar(
       context,
       titulo: 'Excluir ${tipo.artigoSubstantivo}?',
-      texto: 'Ela sai da lista e do saldo. Não dá para desfazer.',
+      texto: 'Ela sai da lista e do saldo.',
       acao: 'Excluir',
       cor: const Color(0xFFE57373),
     );
     if (ok != true) return;
   }
+  if (!context.mounted) return;
 
-  try {
-    switch (escopo) {
-      case AlcanceDaEdicao.soEsta:
-        await _repo.delete(t.id!);
-      case AlcanceDaEdicao.estaEAsProximas:
-        final serie = await _repo.daSerie(t.recurrenceId!);
-        for (final o in serie.where((o) => !o.date.isBefore(t.date))) {
-          await _repo.delete(o.id!);
-        }
-      case AlcanceDaEdicao.todas:
-        final serie = await _repo.daSerie(t.recurrenceId!);
-        for (final o in serie) {
-          await _repo.delete(o.id!);
-        }
-    }
-    if (context.mounted) _avisar(context, '${tipo.substantivo} excluída');
-  } catch (e) {
-    debugPrint('excluir: $e');
-    if (context.mounted) _avisar(context, 'Não deu para excluir.');
-  }
+  mudarNaHora(
+    context,
+    'excluir',
+    [for (final o in alvos) LinhaMudada(antes: o.toLinha())],
+    feito: '${tipo.substantivo} excluída',
+    falhou: 'Não deu para excluir.',
+    cor: tipo.destaque,
+  );
 }
 
 // ── Alterar valor ──────────────────────────────────────────────────────────
@@ -186,27 +185,32 @@ Future<void> _alterarValor(
       inicial: t.amount, destaque: tipo.destaque);
   if (novo == null || novo <= 0 || !context.mounted) return;
 
-  var escopo = AlcanceDaEdicao.soEsta;
+  var alvos = [t];
   if (t.ehFixa) {
-    final e = await escolherAlcance(context, tipo,
+    final escolha = await escolherNaSerie(context, t, tipo,
         titulo: 'Alterar valor', semTodas: true);
-    if (e == null) return;
-    escopo = e;
+    if (escolha == null || !context.mounted) return;
+    final (escopo, serie) = escolha;
+    alvos = [
+      t,
+      ...ocorrenciasAlcancadas(alcance: escopo, serie: serie, atual: t),
+    ];
   }
 
-  try {
-    await _repo.adjust(id: t.id!, amount: novo);
-    if (escopo == AlcanceDaEdicao.estaEAsProximas) {
-      final serie = await _repo.daSerie(t.recurrenceId!);
-      for (final o in serie.where((o) => o.date.isAfter(t.date))) {
-        await _repo.adjust(id: o.id!, amount: novo);
-      }
-    }
-    if (context.mounted) _avisar(context, 'Valor alterado');
-  } catch (e) {
-    debugPrint('alterarValor: $e');
-    if (context.mounted) _avisar(context, 'Não deu para alterar o valor.');
-  }
+  mudarNaHora(
+    context,
+    'corrigir',
+    [
+      for (final o in alvos)
+        LinhaMudada(
+          antes: o.toLinha(),
+          depois: corrigida(o.toLinha(), {'amount': novo}),
+        ),
+    ],
+    feito: 'Valor alterado',
+    falhou: 'Não deu para alterar o valor.',
+    cor: tipo.destaque,
+  );
 }
 
 // ── Duplicar ───────────────────────────────────────────────────────────────
@@ -247,36 +251,37 @@ Future<void> _duplicar(
       ],
     ),
   );
-  if (quando == null) return;
+  if (quando == null || !context.mounted) return;
 
-  try {
-    await _repo.add(TransactionModel(
-      userId: t.userId,
-      amount: t.amount,
-      description: t.description,
-      type: t.type,
-      category: t.category,
-      subcategory: t.subcategory,
-      tags: t.tags,
-      notes: t.notes,
-      date: quando,
-      dueDate: quando,
-      accountId: t.accountId,
-      cardId: t.cardId,
-      paymentMethod: t.cardId == null ? null : 'credit',
-      // A cópia nasce pendente: duplicar é agendar de novo, não dar por
-      // feito o que ainda não aconteceu.
-      confirmationStatus: 'pending',
-      source: 'manual',
-    ));
-    if (context.mounted) {
-      _avisar(context,
-          '${tipo.substantivo} duplicada para ${DateFormat('dd/MM/yyyy').format(quando)}');
-    }
-  } catch (e) {
-    debugPrint('duplicar: $e');
-    if (context.mounted) _avisar(context, 'Não deu para duplicar.');
-  }
+  final copia = TransactionModel(
+    id: const Uuid().v4(),
+    userId: t.userId,
+    amount: t.amount,
+    description: t.description,
+    type: t.type,
+    category: t.category,
+    subcategory: t.subcategory,
+    tags: t.tags,
+    notes: t.notes,
+    date: quando,
+    dueDate: quando,
+    accountId: t.accountId,
+    cardId: t.cardId,
+    paymentMethod: t.cardId == null ? null : 'credit',
+    // A cópia nasce pendente: duplicar é agendar de novo, não dar por
+    // feito o que ainda não aconteceu.
+    confirmationStatus: 'pending',
+    source: 'manual',
+  );
+  mudarNaHora(
+    context,
+    'duplicar',
+    [LinhaMudada(depois: copia.toLinha())],
+    feito: '${tipo.substantivo} duplicada para '
+        '${DateFormat('dd/MM/yyyy').format(quando)}',
+    falhou: 'Não deu para duplicar.',
+    cor: tipo.destaque,
+  );
 }
 
 Widget _opcao(BuildContext ctx, String rotulo, DateTime Function() quando) =>
@@ -301,70 +306,96 @@ Future<void> _parcial(
   }
 
   final hoje = DateTime.now();
-  try {
-    // A parte que entrou nasce efetivada hoje; o resto continua esperando,
-    // com o mesmo vencimento. Duas linhas, porque são dois fatos.
-    await _repo.add(TransactionModel(
-      userId: t.userId,
-      amount: recebido,
-      description: '${t.description} (parcial)',
-      type: t.type,
-      category: t.category,
-      subcategory: t.subcategory,
-      tags: t.tags,
-      notes: t.notes,
-      date: hoje,
-      dueDate: t.dueDate ?? t.date,
-      settledDate: hoje,
-      accountId: t.accountId,
-      cardId: t.cardId,
-      paymentMethod: t.cardId == null ? null : 'credit',
-      confirmationStatus: 'confirmed',
-      source: 'manual',
-    ));
-    await _repo.adjust(id: t.id!, amount: t.amount - recebido);
-    await HapticFeedback.lightImpact();
-    if (context.mounted) {
-      _avisar(context, 'Parcial registrada. O restante segue pendente.');
-    }
-  } catch (e) {
-    debugPrint('parcial: $e');
-    if (context.mounted) _avisar(context, 'Não deu para registrar a parcial.');
-  }
+  // A parte que entrou nasce efetivada hoje; o resto continua esperando,
+  // com o mesmo vencimento. Duas linhas, porque são dois fatos.
+  final parte = TransactionModel(
+    id: const Uuid().v4(),
+    userId: t.userId,
+    amount: recebido,
+    description: '${t.description} (parcial)',
+    type: t.type,
+    category: t.category,
+    subcategory: t.subcategory,
+    tags: t.tags,
+    notes: t.notes,
+    date: hoje,
+    dueDate: t.dueDate ?? t.date,
+    settledDate: hoje,
+    accountId: t.accountId,
+    cardId: t.cardId,
+    paymentMethod: t.cardId == null ? null : 'credit',
+    confirmationStatus: 'confirmed',
+    source: 'manual',
+  );
+  mudarNaHora(
+    context,
+    'corrigir',
+    [
+      LinhaMudada(depois: parte.toLinha()),
+      LinhaMudada(
+        antes: t.toLinha(),
+        depois: corrigida(t.toLinha(), {'amount': t.amount - recebido}),
+      ),
+    ],
+    feito: 'Parcial registrada. O restante segue pendente.',
+    falhou: 'Não deu para registrar a parcial.',
+    cor: tipo.destaque,
+  );
 }
 
 // ── Reembolso ──────────────────────────────────────────────────────────────
 
-Future<void> _reembolso(
-    BuildContext context, TransactionModel t, TransactionType tipo) async {
+/// Reembolso é devolução, não ganho: a linha continua no saldo e sai das
+/// estatísticas. Vale na hora, e o "Desfazer" devolve.
+void _reembolso(
+    BuildContext context, TransactionModel t, TransactionType tipo) {
   final virar = !t.isRefund;
-  final ok = await _confirmar(
+  mudarNaHora(
     context,
-    titulo: virar ? 'Transformar em reembolso?' : 'Deixar de ser reembolso?',
-    texto: virar
-        ? 'Ela continua no saldo, mas sai das estatísticas de '
-            '${tipo.plural.toLowerCase()}: reembolso é devolução, não ganho.'
-        : 'Ela volta a contar nas estatísticas de ${tipo.plural.toLowerCase()}.',
-    acao: virar ? 'Transformar' : 'Reverter',
+    'corrigir',
+    [
+      LinhaMudada(
+        antes: t.toLinha(),
+        depois: corrigida(t.toLinha(), {
+          'is_refund': virar,
+          if (virar) 'count_in_stats': false,
+        }),
+      ),
+    ],
+    feito: virar
+        ? 'Virou reembolso: segue no saldo e sai das estatísticas'
+        : 'Reembolso desfeito',
+    falhou: 'Não deu para marcar.',
     cor: tipo.destaque,
   );
-  if (ok != true) return;
-
-  try {
-    await _repo.marcar(t.id!, {
-      'is_refund': virar,
-      if (virar) 'count_in_stats': false,
-    });
-    if (context.mounted) {
-      _avisar(context, virar ? 'Marcada como reembolso' : 'Reembolso desfeito');
-    }
-  } catch (e) {
-    debugPrint('reembolso: $e');
-    if (context.mounted) _avisar(context, 'Não deu para marcar.');
-  }
 }
 
 // ── Peças ──────────────────────────────────────────────────────────────────
+
+/// Pergunta até onde vai a mudança e já busca a série enquanto o cliente
+/// escolhe: quando ele tocar, as outras ocorrências estão na mão.
+Future<(AlcanceDaEdicao, List<TransactionModel>)?> escolherNaSerie(
+  BuildContext context,
+  TransactionModel t,
+  TransactionType tipo, {
+  required String titulo,
+  bool semTodas = false,
+}) async {
+  final serie = _repo.daSerie(t.recurrenceId!)..ignore();
+  final escopo =
+      await escolherAlcance(context, tipo, titulo: titulo, semTodas: semTodas);
+  if (escopo == null) return null;
+  if (!escopo.vaiAlemDesta) return (escopo, const <TransactionModel>[]);
+  try {
+    return (escopo, await serie);
+  } catch (e) {
+    debugPrint('série: $e');
+    if (context.mounted) {
+      _avisar(context, 'Não deu para ler as outras. Confira a conexão.');
+    }
+    return null;
+  }
+}
 
 Future<AlcanceDaEdicao?> escolherAlcance(
   BuildContext context,

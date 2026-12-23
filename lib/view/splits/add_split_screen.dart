@@ -499,7 +499,9 @@ class _AddSplitScreenState extends State<AddSplitScreen> {
   }
 
   void _showError(String msg) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
       content: Text(msg),
       backgroundColor: AppColor.expense,
       behavior: SnackBarBehavior.floating,

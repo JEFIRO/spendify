@@ -14,6 +14,9 @@ import 'package:spendify/main.dart';
 import 'package:spendify/model/finance/card_invoice.dart';
 import 'package:spendify/model/finance_models.dart';
 import 'package:spendify/model/transaction_model.dart';
+import 'package:spendify/model/wallet/mudanca.dart';
+import 'package:spendify/services/fila_de_operacoes.dart';
+import 'package:spendify/services/mudancas.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
 import 'package:uuid/uuid.dart';
 
@@ -50,6 +53,11 @@ class CardsController extends GetxController {
   List<CardInvoiceModel> _faturas = const [];
   List<TransactionModel> _movimentos = const [];
 
+  /// O que veio do banco, antes das mudanças da tela, e de quando é.
+  List<TransactionModel> _movimentosLidos = const [];
+  List<AccountModel> _contasLidas = const [];
+  var _lidoEm = 0;
+
   final RxBool carregando = true.obs;
   final RxBool salvando = false.obs;
 
@@ -57,17 +65,26 @@ class CardsController extends GetxController {
   /// cheio se não houver nada carregado antes.
   final RxBool falhou = false.obs;
 
-  /// Cresce a cada carga, para as quantias animarem.
+  /// Cresce na primeira carga e a cada troca de mês, para as quantias animarem.
   final RxInt geracao = 0.obs;
+
+  /// Cresce quando uma compra ou um pagamento muda: quem mostra fatura ou
+  /// limite dentro de um Obx se refaz.
+  final _versao = 0.obs;
 
   DateTime get mesSelecionado => mes.mesSelecionado.value;
 
   @override
   void onInit() {
     super.onInit();
-    // Trocar o mês e lançar em qualquer tela passam os dois por uma carga do
-    // SelectedMonthController; escutar a geração dele cobre os dois casos.
-    ever<int>(mes.geracao, (_) => carregar());
+    // Trocar o mês passa por uma carga do SelectedMonthController; o que se
+    // lança em qualquer tela chega pelas mudanças.
+    ever<int>(mes.cargas, (_) => carregar());
+    ever<int>(Mudancas.instancia.versao, (_) => _refazer());
+    // As faturas de todos os meses já estão aqui: a troca não espera a carga.
+    ever<DateTime>(mes.mesSelecionado, (_) {
+      if (!nadaCarregado) geracao.value++;
+    });
     carregar();
   }
 
@@ -81,6 +98,7 @@ class CardsController extends GetxController {
       return;
     }
     final este = ++_pedido;
+    final em = Mudancas.instancia.agora();
     carregando.value = true;
     try {
       final r = await Future.wait<Object>([
@@ -92,18 +110,53 @@ class CardsController extends GetxController {
       // Resposta fora de ordem: só a última carga vale.
       if (este != _pedido) return;
       _faturas = r[1] as List<CardInvoiceModel>;
-      _movimentos = r[2] as List<TransactionModel>;
-      contas.assignAll(r[3] as List<AccountModel>);
-      _cadeias.clear();
+      _movimentosLidos = r[2] as List<TransactionModel>;
+      _contasLidas = r[3] as List<AccountModel>;
+      _lidoEm = em;
+      _aplicarMudancas();
       _todos.assignAll(r[0] as List<CardModel>);
       falhou.value = false;
-      geracao.value++;
+      if (nadaCarregado) geracao.value++;
     } catch (e) {
       debugPrint('CardsController: falha ao carregar — $e');
       if (este == _pedido) falhou.value = true;
     } finally {
       if (este == _pedido) carregando.value = false;
     }
+  }
+
+  void _aplicarMudancas() {
+    final mudancas = Mudancas.instancia.depoisDe(_lidoEm);
+    _movimentos = comMudancas(
+      _movimentosLidos,
+      mudancas,
+      id: (t) => t.id,
+      de: TransactionModel.fromJson,
+      cabe: (l) => l['card_id'] != null || l['card_invoice_id'] != null,
+    );
+    contas.assignAll(_contasLidas.map((c) => c.comSaldo(mudancas)));
+    _cadeias.clear();
+    _versao.value++;
+  }
+
+  /// O cliente mudou um lançamento: fatura e limite mudam no mesmo quadro.
+  void _refazer() {
+    if (!nadaCarregado) _aplicarMudancas();
+  }
+
+  /// Esquece tudo ao sair da conta: este controlador sobrevive ao logout, e
+  /// quem entrar depois não pode ver os cartões de quem saiu.
+  void limpar() {
+    _pedido++;
+    geracao.value = 0;
+    _faturas = const [];
+    _movimentos = _movimentosLidos = const [];
+    _contasLidas = const [];
+    contas.clear();
+    _todos.clear();
+    _cadeias.clear();
+    _versao.value++;
+    carregando.value = true;
   }
 
   List<CardModel> get cartoes =>
@@ -124,11 +177,14 @@ class CardsController extends GetxController {
   /// pergunta por fatura, limite e previsto do mesmo cartão no mesmo quadro.
   final _cadeias = <(String, DateTime), List<FaturaDoCartao>>{};
 
-  List<FaturaDoCartao> cadeiaDe(CardModel c) => _cadeias.putIfAbsent(
-        ('${c.id}|$hoje', mesSelecionado),
-        () => faturasDoCartao(c, _movimentos,
-            faturas: _faturas, ate: mesSelecionado, hoje: hoje),
-      );
+  List<FaturaDoCartao> cadeiaDe(CardModel c) {
+    _versao.value;
+    return _cadeias.putIfAbsent(
+      ('${c.id}|$hoje', mesSelecionado),
+      () => faturasDoCartao(c, _movimentos,
+          faturas: _faturas, ate: mesSelecionado, hoje: hoje),
+    );
+  }
 
   /// A fatura que vence no mês selecionado.
   FaturaDoCartao faturaDe(CardModel c) =>
@@ -138,8 +194,10 @@ class CardsController extends GetxController {
   DateTime vencimentoDaCompra(CardModel c, DateTime dia) =>
       cicloDaCompra(c, dia, faturas: _faturas).vencimento;
 
-  LimiteDoCartao limiteDe(CardModel c) =>
-      computeLimit(c, _movimentos, faturas: _faturas);
+  LimiteDoCartao limiteDe(CardModel c) {
+    _versao.value;
+    return computeLimit(c, _movimentos, faturas: _faturas);
+  }
 
   ResumoDosCartoes resumoDe(Iterable<CardModel> quais) => resumirCartoes(
         quais.map((c) => (fatura: faturaDe(c), limite: limiteDe(c))),
@@ -225,6 +283,58 @@ class CardsController extends GetxController {
         ),
         falha: 'Não foi possível pagar a fatura.',
         mexeNoDinheiro: true,
+      );
+
+  /// O pagamento como `pay_card_invoice` vai gravar, para a fatura e a conta
+  /// mudarem no toque. Nulo quando a fatura ainda não tem linha no banco: sem o
+  /// id dela não há onde abater, e quem chama espera por [pagar].
+  Operacao? pagamentoNaHora({
+    required String pagamentoId,
+    required FaturaDoCartao fatura,
+    required String contaId,
+    required double valor,
+    required DateTime data,
+  }) {
+    final faturaId = fatura.ciclo.faturaId;
+    if (faturaId == null) return null;
+    final linha = TransactionModel(
+      id: pagamentoId,
+      userId: usuarioId!,
+      amount: valor,
+      description: 'Pagamento de fatura',
+      type: 'transfer',
+      category: 'Transferência',
+      date: data,
+      accountId: contaId,
+      cardInvoiceId: faturaId,
+      flow: 'out',
+      paymentMethod: 'transfer',
+      source: 'invoice_payment',
+    ).toLinha();
+    return Operacao(
+      'pagar',
+      linhas: [LinhaMudada(depois: linha)],
+      gravar: () async {
+        await _repo.pagar(
+          pagamentoId: pagamentoId,
+          fatura: fatura,
+          contaId: contaId,
+          valor: valor,
+          data: data,
+        );
+        return null;
+      },
+    );
+  }
+
+  /// O contrário de [pagamentoNaHora]: o pagamento some da fatura e da conta.
+  Operacao desfazerNaHora(Linha pagamento) => Operacao(
+        'desfazer pagamento',
+        linhas: [LinhaMudada(antes: pagamento)],
+        gravar: () async {
+          await _repo.desfazerPagamento('${pagamento['id']}');
+          return null;
+        },
       );
 
   Future<bool> desfazerPagamento(String pagamentoId) => _escrever(

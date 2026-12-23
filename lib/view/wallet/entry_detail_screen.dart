@@ -1,9 +1,9 @@
 // A tela de Detalhes de uma movimentação.
 //
-// Ela relê a linha do banco ao abrir e depois de cada ação: a tela de lista
-// pode estar mostrando um retrato velho, e aqui o cliente mexe em coisas que
-// mudam o mês da linha. O switch "Pendente" chama a mesma função de efetivar
-// das outras duas telas, diálogo incluso.
+// Ela abre com a linha que a lista já tinha na mão e relê do banco por trás: a
+// lista pode estar mostrando um retrato velho. O que o cliente muda aqui vale na
+// hora (services/mudancas.dart). O switch "Pendente" chama a mesma função de
+// efetivar das outras duas telas, diálogo incluso.
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -11,16 +11,22 @@ import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:spendify/controller/finance/accounts_controller.dart';
 import 'package:spendify/controller/finance/cards_controller.dart';
+import 'package:spendify/controller/home_controller/home_controller.dart';
 import 'package:spendify/data/repositories/transaction_repository.dart';
 import 'package:spendify/model/finance_models.dart';
 import 'package:spendify/model/transaction_model.dart';
 import 'package:spendify/model/wallet/entry_form.dart';
+import 'package:spendify/model/wallet/mudanca.dart';
 import 'package:spendify/model/wallet/settlement.dart';
+import 'package:spendify/services/fila_de_operacoes.dart';
+import 'package:spendify/services/mudancas.dart';
+import 'package:spendify/view/shared/acao_imediata.dart';
 import 'package:spendify/view/wallet/entry_menu.dart';
 import 'package:spendify/view/wallet/new_entry_sheets.dart';
 import 'package:spendify/view/wallet/settle_action.dart';
 import 'package:spendify/view/accounts/account_label.dart';
 import 'package:spendify/view/cards/card_detail_screen.dart';
+import 'package:spendify/view/home/components/resumo_card.dart';
 
 const _fundo = Color(0xFF0A0A0A);
 const _card = Color(0xFF161616);
@@ -35,7 +41,15 @@ class EntryDetailScreen extends StatefulWidget {
   final String id;
   final TransactionType tipo;
 
-  const EntryDetailScreen({super.key, required this.id, required this.tipo});
+  /// A linha como quem abriu a tela já a tinha. Com ela não há o que esperar.
+  final TransactionModel? aberta;
+
+  const EntryDetailScreen({
+    super.key,
+    required this.id,
+    required this.tipo,
+    this.aberta,
+  });
 
   @override
   State<EntryDetailScreen> createState() => _EntryDetailScreenState();
@@ -45,11 +59,15 @@ class _EntryDetailScreenState extends State<EntryDetailScreen> {
   final _repo = TransactionRepository();
   late final AccountsController _contas;
 
+  /// A linha e a série como vieram do banco, e de quando são.
+  late TransactionModel? _lida = widget.aberta ?? _emMemoria();
+  var _serieLida = const <TransactionModel>[];
+  var _lidoEm = Mudancas.instancia.agora();
+
   TransactionModel? _t;
   List<TransactionModel> _serie = const [];
-  var _carregando = true;
-  var _mudou = false;
-  VoidCallback? _desfazerDeBaixo;
+  late var _carregando = _lida == null;
+  late final Worker _mudancas;
 
   @override
   void initState() {
@@ -57,42 +75,77 @@ class _EntryDetailScreenState extends State<EntryDetailScreen> {
     _contas = Get.isRegistered<AccountsController>()
         ? Get.find<AccountsController>()
         : Get.put(AccountsController());
-    _desfazerDeBaixo = assumirDesfazer(() {
-      _mudou = true;
-      if (_t != null) _carregar(_t!.id!);
-    });
-    _carregar(widget.id);
+    _aplicarMudancas();
+    _mudancas = ever(Mudancas.instancia.versao, (_) => _aoMudar());
+    _ler();
   }
 
   @override
   void dispose() {
-    aoDesfazerEfetivacao = _desfazerDeBaixo;
+    _mudancas.dispose();
     super.dispose();
   }
 
-  Future<void> _carregar(String id) async {
-    setState(() => _carregando = true);
+  /// O lançamento como a home já o tem, para a tela abrir com ele.
+  TransactionModel? _emMemoria() {
+    if (!Get.isRegistered<HomeController>()) return null;
+    final linha = Get.find<HomeController>()
+        .allTransactions
+        .firstWhereOrNull((l) => l['id'] == widget.id);
+    return linha == null ? null : TransactionModel.fromJson(linha);
+  }
+
+  Future<void> _ler() async {
     try {
-      final t = await _repo.byId(id);
+      // O que ainda está gravando nesta linha chega ao banco antes da leitura.
+      await FilaDeOperacoes.instancia.terminar(widget.id);
+      final em = Mudancas.instancia.agora();
+      final t = await _repo.byId(Mudancas.instancia.idNoServidor(widget.id));
       final serie = t?.recurrenceId == null
           ? <TransactionModel>[]
           : await _repo.daSerie(t!.recurrenceId!);
       if (!mounted) return;
-      // Estava aberta e sumiu: acabou de ser excluída, pela lixeira ou pelo
-      // menu. Não sobra o que mostrar, então volta para quem abriu.
-      if (t == null && _t?.id == id) {
-        Get.back<bool>(result: true);
-        return;
-      }
-      setState(() {
-        _t = t;
-        _serie = serie;
-        _carregando = false;
-      });
+      _lidoEm = em;
+      _lida = t;
+      _serieLida = serie;
+      _carregando = false;
+      setState(_aplicarMudancas);
     } catch (e) {
       debugPrint('EntryDetailScreen: $e');
       if (mounted) setState(() => _carregando = false);
     }
+  }
+
+  /// Uma mudança do cliente, daqui ou do menu, aparece no mesmo quadro.
+  void _aoMudar() {
+    if (!mounted) return;
+    final tinha = _t != null;
+    setState(_aplicarMudancas);
+    // Estava aberta e sumiu: acabou de ser excluída, pela lixeira ou pelo
+    // menu. Não sobra o que mostrar, então volta para quem abriu.
+    if (tinha && _t == null) Navigator.of(context).pop();
+  }
+
+  void _aplicarMudancas() {
+    final mudancas = Mudancas.instancia.depoisDe(_lidoEm);
+    final atual =
+        _lida == null ? null : seguir(_lida!.toLinha(), mudancas);
+    _t = atual == null ? null : TransactionModel.fromJson(atual);
+    _serie = _t?.recurrenceId == null
+        ? const []
+        : comMudancas(
+            _serieLida,
+            mudancas,
+            id: (o) => o.id,
+            de: TransactionModel.fromJson,
+            cabe: (l) => l['recurrence_id'] == _t!.recurrenceId,
+          );
+  }
+
+  /// Outra ocorrência da mesma série: já está na mão.
+  void _irPara(TransactionModel ocorrencia) {
+    _lida = ocorrencia;
+    setState(_aplicarMudancas);
   }
 
   AccountModel? get _conta => _contas.contas
@@ -116,49 +169,36 @@ class _EntryDetailScreenState extends State<EntryDetailScreen> {
 
   // ── Ações ────────────────────────────────────────────────────────────────
 
-  Future<void> _trocarPendencia(bool paraEfetivada) async {
-    final t = _t!;
-    if (paraEfetivada) {
-      final nova = await efetivar(context, t: t, tipo: widget.tipo);
-      if (nova != null) {
-        _mudou = true;
-        // No modo "mover" a linha é outra: seguimos a nova.
-        await _carregar(nova.id!);
-      }
-    } else {
-      final volta = await voltarParaPendente(context, t: t, tipo: widget.tipo);
-      if (volta != null) {
-        _mudou = true;
-        await _carregar(volta.id!);
-      }
-    }
-  }
+  void _trocarPendencia(bool paraEfetivada) => paraEfetivada
+      ? efetivar(context, t: _t!, tipo: widget.tipo)
+      : voltarParaPendente(context, t: _t!, tipo: widget.tipo);
 
-  Future<void> _alternar(String coluna, bool valor) async {
-    try {
-      await _repo.marcar(_t!.id!, {coluna: valor});
-      _mudou = true;
-      await _carregar(_t!.id!);
-    } catch (e) {
-      debugPrint('alternar $coluna: $e');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Não deu para salvar essa mudança.'),
-          behavior: SnackBarBehavior.floating,
-        ));
-      }
-    }
-  }
+  void _corrigir(String acao, Linha campos,
+          {required String falhou, String? feito}) =>
+      mudarNaHora(
+        context,
+        acao,
+        [
+          LinhaMudada(
+            antes: _t!.toLinha(),
+            depois: corrigida(_t!.toLinha(), campos),
+          ),
+        ],
+        feito: feito,
+        falhou: falhou,
+        cor: widget.tipo.destaque,
+      );
+
+  /// Sem aviso: a própria chave mostra que pegou, e tocar de novo desfaz.
+  void _alternar(String coluna, bool valor) => _corrigir(
+      coluna, {coluna: valor},
+      falhou: 'Não deu para salvar essa mudança.');
 
   /// O lápis do topo abre a tela inteira; o laço ao lado da descrição
   /// continua servindo para a correção rápida de uma palavra.
-  Future<void> _editar() async {
+  void _editar() {
     final t = _t;
-    if (t == null) return;
-    if (await abrirEdicao(context, t, widget.tipo)) {
-      _mudou = true;
-      await _carregar(t.id!);
-    }
+    if (t != null) abrirEdicao(context, t, widget.tipo);
   }
 
   Future<void> _editarDescricao() async {
@@ -203,10 +243,11 @@ class _EntryDetailScreenState extends State<EntryDetailScreen> {
       ),
     );
     ctrl.dispose();
-    if (novo == null || novo.isEmpty || novo == _t!.description) return;
-    await _repo.adjust(id: _t!.id!, description: novo);
-    _mudou = true;
-    await _carregar(_t!.id!);
+    if (!mounted || novo == null || novo.isEmpty || novo == _t?.description) {
+      return;
+    }
+    _corrigir('corrigir', {'description': novo},
+        feito: 'Descrição alterada', falhou: 'Não deu para salvar a descrição.');
   }
 
   /// As setas do seletor andam pelas ocorrências da série, não pelos meses
@@ -224,10 +265,7 @@ class _EntryDetailScreenState extends State<EntryDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return PopScope(
-      canPop: true,
-      onPopInvokedWithResult: (_, __) {},
-      child: Scaffold(
+    return Scaffold(
         backgroundColor: _fundo,
         appBar: AppBar(
           backgroundColor: _fundo,
@@ -236,7 +274,7 @@ class _EntryDetailScreenState extends State<EntryDetailScreen> {
           leading: IconButton(
             icon: const Icon(PhosphorIconsLight.arrowLeft, color: Colors.white),
             tooltip: 'Voltar',
-            onPressed: () => Get.back<bool>(result: _mudou),
+            onPressed: () => Get.back<void>(),
           ),
           title: const Text('Detalhes',
               style: TextStyle(color: Colors.white, fontSize: 20)),
@@ -264,47 +302,43 @@ class _EntryDetailScreenState extends State<EntryDetailScreen> {
                     icon: const Icon(PhosphorIconsLight.trash,
                         color: Colors.white),
                     tooltip: 'Excluir',
-                    onPressed: () async {
-                      await abrirMenuDoLancamento(
-                        context,
-                        onde: const Offset(0, 0),
-                        t: _t!,
-                        tipo: widget.tipo,
-                        soExcluir: true,
-                      );
-                      _mudou = true;
-                      if (mounted) await _carregar(_t!.id!);
-                    },
+                    onPressed: () => abrirMenuDoLancamento(
+                      context,
+                      onde: const Offset(0, 0),
+                      t: _t!,
+                      tipo: widget.tipo,
+                      soExcluir: true,
+                    ),
                   ),
                   Builder(
                     builder: (ctx) => IconButton(
                       icon: const Icon(Icons.more_vert, color: Colors.white),
                       tooltip: 'Mais opções',
-                      onPressed: () async {
+                      onPressed: () {
                         final caixa = ctx.findRenderObject() as RenderBox?;
-                        await abrirMenuDoLancamento(
+                        abrirMenuDoLancamento(
                           context,
                           onde:
                               caixa?.localToGlobal(Offset.zero) ?? Offset.zero,
                           t: _t!,
                           tipo: widget.tipo,
                         );
-                        _mudou = true;
-                        if (mounted) await _carregar(_t!.id!);
                       },
                     ),
                   ),
                 ],
         ),
         body: _carregando
-            ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
+            ? const Padding(
+                padding: EdgeInsets.all(20),
+                child: EsqueletoDoCard(alturaDoBloco: 112, alturaDaLinha: 56),
+              )
             : _t == null
                 ? const Center(
                     child: Text('Movimentação não encontrada',
                         style: TextStyle(color: _cinzaTexto)),
                   )
                 : _corpo(),
-      ),
     );
   }
 
@@ -501,7 +535,7 @@ class _EntryDetailScreenState extends State<EntryDetailScreen> {
             icon: const Icon(PhosphorIconsLight.caretLeft),
             color: anterior == null ? const Color(0xFF3A3A3A) : Colors.white,
             tooltip: 'Ocorrência anterior',
-            onPressed: anterior == null ? null : () => _carregar(anterior.id!),
+            onPressed: anterior == null ? null : () => _irPara(anterior),
           ),
           Container(
             constraints: const BoxConstraints(minWidth: 140),
@@ -521,7 +555,7 @@ class _EntryDetailScreenState extends State<EntryDetailScreen> {
             icon: const Icon(PhosphorIconsLight.caretRight),
             color: proxima == null ? const Color(0xFF3A3A3A) : Colors.white,
             tooltip: 'Próxima ocorrência',
-            onPressed: proxima == null ? null : () => _carregar(proxima.id!),
+            onPressed: proxima == null ? null : () => _irPara(proxima),
           ),
         ],
       ),
@@ -581,7 +615,7 @@ class _EntryDetailScreenState extends State<EntryDetailScreen> {
           const SizedBox(height: 8),
           for (final o in _serie.reversed.take(12))
             InkWell(
-              onTap: o.id == _t!.id ? null : () => _carregar(o.id!),
+              onTap: o.id == _t!.id ? null : () => _irPara(o),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 child: Row(

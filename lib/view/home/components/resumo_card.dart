@@ -13,6 +13,8 @@ import 'package:flutter/material.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:spendify/config/app_color.dart';
+import 'package:spendify/config/formatters.dart';
+import 'package:spendify/view/shared/valor_contado.dart';
 
 /// Medidas e estilos dos cards do Resumo. Nenhum widget deles escreve número
 /// solto: tudo sai daqui, para os quatro ficarem na mesma métrica.
@@ -517,10 +519,11 @@ class EsqueletoDoCard extends StatelessWidget {
   }
 }
 
-/// Uma quantia que troca com um fade curto quando o mês muda.
+/// Uma quantia que troca com um fade curto quando o mês muda, e conta até o
+/// novo valor quando é o mesmo mês que mudou.
 ///
-/// `geracao` sobe a cada carga: sem ela, trocar de um mês para outro de mesmo
-/// valor passaria sem animação nenhuma, e o cliente não veria que a tela
+/// `geracao` sobe a cada mês que chega: sem ela, trocar de um mês para outro de
+/// mesmo valor passaria sem animação nenhuma, e o cliente não veria que a tela
 /// respondeu. `FittedBox` em vez de tamanho fixo porque "-R$ 128.499,20" cabe
 /// no mesmo lugar que "R$ 0,00".
 class QuantiaAnimada extends StatelessWidget {
@@ -539,6 +542,9 @@ class QuantiaAnimada extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final valor = quantiaDe(texto);
+    Text escrito(String t) => Text(t, maxLines: 1, style: estilo);
+
     return AnimatedSwitcher(
       duration: ResumoTokens.troca,
       switchInCurve: ResumoTokens.easeTroca,
@@ -548,10 +554,15 @@ class QuantiaAnimada extends StatelessWidget {
         children: [...anteriores, if (atual != null) atual],
       ),
       child: FittedBox(
-        key: ValueKey('$geracao|$texto'),
+        key: ValueKey(valor == null ? texto : geracao),
         fit: BoxFit.scaleDown,
         alignment: alinhamento,
-        child: Text(texto, maxLines: 1, style: estilo),
+        child: valor == null
+            ? escrito(texto)
+            : ValorContado(
+                valor: valor,
+                construir: (v) => escrito(v == valor ? texto : Fmt.money(v)),
+              ),
       ),
     );
   }

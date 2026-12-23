@@ -698,7 +698,6 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
               // ── Save button ──────────────────────────────────────────────
               Obx(() {
-                final isLoading = controller.isLoading.isTrue;
                 final btnColor =
                     _isExpense.value ? AppColor.expense : AppColor.income;
                 final label = _isEditMode
@@ -707,31 +706,20 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 return Padding(
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
                   child: GestureDetector(
-                    onTap: isLoading ? null : _submit,
-                    child: AnimatedOpacity(
-                      duration: const Duration(milliseconds: 180),
-                      opacity: isLoading ? 0.6 : 1.0,
-                      child: Container(
-                        width: double.infinity,
-                        height: 52,
-                        decoration: BoxDecoration(
-                          color: btnColor,
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Center(
-                          child: isLoading
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                      color: Colors.white, strokeWidth: 2),
-                                )
-                              : Text(label,
-                                  style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w600)),
-                        ),
+                    onTap: _submit,
+                    child: Container(
+                      width: double.infinity,
+                      height: 52,
+                      decoration: BoxDecoration(
+                        color: btnColor,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Center(
+                        child: Text(label,
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600)),
                       ),
                     ),
                   ),

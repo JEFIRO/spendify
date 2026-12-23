@@ -245,7 +245,7 @@ Future<void> abrirTransferencia(BuildContext context, Account origem) async {
                           borderRadius: BorderRadius.circular(999),
                         ),
                       ),
-                      onPressed: () async {
+                      onPressed: () {
                         final quanto = valorDeMoeda(valor.text);
                         if (quanto <= 0) {
                           CustomToast.errorToast(
@@ -254,13 +254,14 @@ Future<void> abrirTransferencia(BuildContext context, Account origem) async {
                           );
                           return;
                         }
-                        Navigator.of(ctx).pop();
-                        await ctrl.transferir(
+                        ctrl.transferir(
+                          ctx,
                           deId: origem.id!,
                           paraId: destino.value,
                           valor: quanto,
                           data: data.value,
                         );
+                        Navigator.of(ctx).pop();
                       },
                       child: Text('Transferir',
                           style:

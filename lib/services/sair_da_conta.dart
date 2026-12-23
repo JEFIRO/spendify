@@ -9,9 +9,13 @@
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:spendify/controller/finance/accounts_month_controller.dart';
+import 'package:spendify/controller/finance/cards_controller.dart';
 import 'package:spendify/controller/monthly/selected_month_controller.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/routes/app_pages.dart';
+import 'package:spendify/services/fila_de_operacoes.dart';
+import 'package:spendify/services/mudancas.dart';
+import 'package:spendify/view/shared/acao_imediata.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -24,6 +28,10 @@ const _doAparelho = ['name', 'email', 'walkthrough_shown_v1'];
 /// sair não pode continuar olhando a conta por causa de uma falha de rede.
 Future<void> sairDaConta() async {
   final prefs = await SharedPreferences.getInstance();
+  // O que a tela já mostrou como feito ainda pode estar gravando.
+  await FilaDeOperacoes.instancia
+      .esvaziar()
+      .timeout(const Duration(seconds: 5), onTimeout: () {});
   try {
     await supabaseC.auth.signOut();
   } on AuthException catch (e) {
@@ -34,11 +42,16 @@ Future<void> sairDaConta() async {
     for (final chave in _doAparelho) {
       await prefs.remove(chave);
     }
+    esquecerFalhas();
+    Mudancas.instancia.limpar();
     if (Get.isRegistered<SelectedMonthController>()) {
       Get.find<SelectedMonthController>().limpar();
     }
     if (Get.isRegistered<AccountsMonthController>()) {
       Get.find<AccountsMonthController>().limpar();
+    }
+    if (Get.isRegistered<CardsController>()) {
+      Get.find<CardsController>().limpar();
     }
     Get.offAllNamed(Routes.LOGIN);
   }

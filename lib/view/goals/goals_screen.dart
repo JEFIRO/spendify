@@ -1048,7 +1048,8 @@ class _AddBudgetSheetState extends State<_AddBudgetSheet> {
     final amount = double.tryParse(_amountController.text.trim());
     if (amount == null || amount <= 0) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Informe um valor válido')));
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Informe um valor válido')));
       return;
     }
     setState(() => _isSaving = true);
@@ -1339,11 +1340,14 @@ class _AddSavingsSheetState extends State<_AddSavingsSheet> {
     final amount = double.tryParse(_amountController.text.trim());
     if (name.isEmpty) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Dê um nome para a meta')));
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Dê um nome para a meta')));
       return;
     }
     if (amount == null || amount <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
           const SnackBar(content: Text('Informe um valor desejado válido')));
       return;
     }
@@ -1615,12 +1619,15 @@ class _AddMoneySheetState extends State<_AddMoneySheet> {
     final amount = double.tryParse(_amountController.text.trim());
     if (amount == null || amount <= 0) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Informe um valor válido')));
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Informe um valor válido')));
       return;
     }
     final contaId = _contaId;
     if (contaId == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(
         content: Text('Cadastre uma conta para dizer de onde o dinheiro sai'),
       ));
       return;

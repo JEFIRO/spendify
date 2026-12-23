@@ -1,6 +1,8 @@
 // Modelos do núcleo financeiro do PRD.
 // Espelham as tabelas criadas em supabase/migrations/0004_financial_core.sql.
 
+import 'package:spendify/model/wallet/mudanca.dart';
+
 double _d(dynamic v) => v == null ? 0.0 : (v as num).toDouble();
 double? _dn(dynamic v) => v == null ? null : (v as num).toDouble();
 int? _in(dynamic v) => v == null ? null : (v as num).toInt();
@@ -57,6 +59,24 @@ class AccountModel {
         imagePath: j['image_path'] as String?,
         categoryColor: j['category_color'] as String?,
       );
+
+  /// O saldo que a view deu, somado do que mudou na tela depois da leitura.
+  AccountModel comSaldo(Iterable<Mudanca> mudancas) {
+    final delta = deltaEmConta(mudancas, conta: id);
+    if (id == null || delta == 0) return this;
+    return AccountModel(
+      id: id,
+      userId: userId,
+      name: name,
+      kind: kind,
+      initialBalance: initialBalance,
+      archived: archived,
+      balance: (balance ?? 0) + delta,
+      imageId: imageId,
+      imagePath: imagePath,
+      categoryColor: categoryColor,
+    );
+  }
 
   Map<String, dynamic> toInsert() => {
         'user_id': userId,

@@ -14,7 +14,12 @@ import 'package:spendify/controller/wallet/entry_list_controller.dart';
 import 'package:spendify/model/transaction_model.dart';
 import 'package:spendify/model/wallet/entry_form.dart';
 import 'package:spendify/model/wallet/forecast.dart';
+import 'package:spendify/model/wallet/mudanca.dart';
 import 'package:spendify/model/wallet/settlement.dart';
+import 'package:spendify/services/mudancas.dart';
+import 'package:spendify/view/shared/acao_imediata.dart';
+import 'package:spendify/view/shared/lista_animada.dart';
+import 'package:spendify/view/shared/valor_contado.dart';
 import 'package:spendify/view/wallet/entry_detail_screen.dart';
 import 'package:spendify/view/wallet/entry_menu.dart';
 import 'package:spendify/view/wallet/new_entry_screen.dart';
@@ -49,13 +54,10 @@ class _EntryListScreenState extends State<EntryListScreen> {
     _contas = Get.isRegistered<AccountsController>()
         ? Get.find<AccountsController>()
         : Get.put(AccountsController());
-    // O "Desfazer" da SnackBar precisa recarregar esta lista.
-    aoDesfazerEfetivacao = () => c.recarregarTudo();
   }
 
   @override
   void dispose() {
-    aoDesfazerEfetivacao = null;
     _busca.dispose();
     Get.delete<EntryListController>(tag: widget.tipo.name);
     super.dispose();
@@ -72,104 +74,94 @@ class _EntryListScreenState extends State<EntryListScreen> {
   }
 
   // ── Ações ────────────────────────────────────────────────────────────────
+  // Nenhuma espera a rede nem relê a lista: a mudança chega ao controlador e
+  // aparece aqui no mesmo quadro (services/mudancas.dart).
 
-  Future<void> _tocarNoStatus(TransactionModel t) async {
-    final hoje = DateTime.now();
-    final situacao = c.situacaoDa(t, hoje);
-
-    if (situacao == Situacao.efetivada) {
-      final volta = await voltarParaPendente(context, t: t, tipo: widget.tipo);
-      if (volta != null) await c.recarregarTudo();
-      return;
+  void _tocarNoStatus(TransactionModel t) {
+    if (c.situacaoDa(t, DateTime.now()) == Situacao.efetivada) {
+      voltarParaPendente(context, t: t, tipo: widget.tipo);
+    } else {
+      efetivar(context, t: t, tipo: widget.tipo);
     }
-
-    final nova = await efetivar(
-      context,
-      t: t,
-      tipo: widget.tipo,
-    );
-    if (nova != null) await c.recarregarTudo();
   }
 
-  Future<void> _abrirDetalhes(TransactionModel t) async {
-    await Get.to(() => EntryDetailScreen(id: t.id!, tipo: widget.tipo));
-    await c.recarregarTudo();
-  }
-
-  /// Previsões em que já se tocou e que ainda estão virando linha.
-  ///
-  /// Lançar leva uma ida ao servidor, e nesse intervalo a previsão continua
-  /// na tela. Sem esta trava, dois toques viravam dois lançamentos iguais —
-  /// foi o que aconteceu no primeiro teste.
-  final _lancando = <String>{};
+  void _abrirDetalhes(TransactionModel t) => Get.to<void>(
+      () => EntryDetailScreen(id: t.id!, aberta: t, tipo: widget.tipo));
 
   /// O cliente tocou numa previsão.
   ///
   /// Previsão não se efetiva: primeiro ela vira lançamento de verdade, e
   /// aí sim segue o mesmo caminho de qualquer outro — diálogo de outro mês
   /// incluso, porque uma fixa de Março efetivada em Dezembro é exatamente
-  /// o caso que esse diálogo existe para resolver.
-  Future<void> _efetivarPrevista(LancamentoPrevisto p) async {
-    if (!_trancar(p)) return;
-    try {
-      final nova = await c.lancar(p);
-      if (!mounted) return;
-      final feita = await efetivar(
-        context,
-        t: nova,
-        tipo: widget.tipo,
-      );
-      // Desistiu no diálogo: a linha fica, pendente. É o que ele veria se
-      // tivesse esperado o dia chegar.
-      if (feita != null) await c.recarregarTudo();
-    } catch (e) {
-      debugPrint('efetivar prevista: $e');
-      if (mounted) _avisarFalha();
-    } finally {
-      _destrancar(p);
-    }
+  /// o caso que esse diálogo existe para resolver. Desistiu no diálogo: a
+  /// linha fica, pendente. É o que ele veria se tivesse esperado o dia chegar.
+  void _efetivarPrevista(LancamentoPrevisto p) {
+    final nova = _lancar(p);
+    if (nova != null) efetivar(context, t: nova, tipo: widget.tipo);
   }
 
   /// Tocar no corpo da previsão lança sem efetivar e abre os detalhes.
-  Future<void> _lancarEAbrir(LancamentoPrevisto p) async {
-    if (!_trancar(p)) return;
-    try {
-      final nova = await c.lancar(p);
-      if (!mounted || nova.id == null) return;
-      await _abrirDetalhes(nova);
-    } catch (e) {
-      debugPrint('lançar prevista: $e');
-      if (mounted) _avisarFalha();
-    } finally {
-      _destrancar(p);
-    }
+  void _lancarEAbrir(LancamentoPrevisto p) {
+    final nova = _lancar(p);
+    if (nova != null) _abrirDetalhes(nova);
   }
 
-  /// Uma previsão por recorrência e mês: é o que identifica a linha que
-  /// ainda não existe.
-  String _chave(LancamentoPrevisto p) =>
-      '${p.recorrenciaId}-${p.data.year}-${p.data.month}';
-
-  bool _trancar(LancamentoPrevisto p) => _lancando.add(_chave(p));
-
-  void _destrancar(LancamentoPrevisto p) => _lancando.remove(_chave(p));
-
-  void _avisarFalha() {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text('Não deu para lançar ${widget.tipo.artigoSubstantivo}.'),
-      behavior: SnackBarBehavior.floating,
-    ));
-  }
-
-  Future<void> _abrirMenu(TransactionModel t, Offset onde) async {
-    await abrirMenuDoLancamento(
+  /// A previsão vira linha na hora. Nulo se ela já não está na lista: é o
+  /// segundo toque de um toque duplo, que lançaria a mesma conta outra vez.
+  TransactionModel? _lancar(LancamentoPrevisto p) {
+    if (!c.previstas.any((x) => _chave(x) == _chave(p))) return null;
+    final nova = c.lancamentoDe(p);
+    mudarNaHora(
       context,
-      onde: onde,
-      t: t,
-      tipo: widget.tipo,
+      'lançar',
+      [LinhaMudada(depois: nova.toLinha())],
+      falhou: 'Não deu para lançar ${widget.tipo.artigoSubstantivo}.',
+      cor: widget.tipo.destaque,
     );
-    await c.recarregarTudo();
+    return nova;
   }
+
+  /// O que identifica um item entre uma montagem e outra: o lançamento pelo id
+  /// com que nasceu na tela, a previsão por recorrência e mês.
+  Object _chave(Object item) => switch (item) {
+        final TransactionModel t => Mudancas.instancia.chaveDe(t.id!),
+        final LancamentoPrevisto p =>
+          '${p.recorrenciaId}-${p.data.year}-${p.data.month}',
+        _ => item,
+      };
+
+  Widget _item(Object item, {required bool ultimo}) => Column(
+        children: [
+          switch (item) {
+            final LancamentoPrevisto p => _ItemPrevisto(
+                p: p,
+                tipo: widget.tipo,
+                aoEfetivar: () => _efetivarPrevista(p),
+                aoAbrir: () => _lancarEAbrir(p),
+              ),
+            final TransactionModel t => _ItemDeLancamento(
+                t: t,
+                tipo: widget.tipo,
+                situacao: c.situacaoDa(t, DateTime.now()),
+                deOutroMes: c.ehDeOutroMes(t),
+                nomeDaConta: _nomeDaConta(t),
+                aoTocarNoStatus: () => _tocarNoStatus(t),
+                aoAbrir: () => _abrirDetalhes(t),
+                aoAbrirMenu: (onde) => abrirMenuDoLancamento(
+                  context,
+                  onde: onde,
+                  t: t,
+                  tipo: widget.tipo,
+                ),
+                aoFiltrarCategoria: () => c.filtrarPorCategoria(t.category),
+                aoFiltrarSubcategoria: () =>
+                    c.filtrarPorSubcategoria(t.subcategory ?? 'Outros'),
+              ),
+            _ => const SizedBox.shrink(),
+          },
+          if (!ultimo) const Divider(height: 1, thickness: 1, color: linhaFina),
+        ],
+      );
 
   // ── Tela ─────────────────────────────────────────────────────────────────
 
@@ -184,18 +176,13 @@ class _EntryListScreenState extends State<EntryListScreen> {
         // O tema do app deixa o FAB quadrado; aqui ele é redondo, como o
         // resto dos discos desta tela.
         shape: const CircleBorder(),
-        onPressed: () async {
-          await Get.to(() => NewEntryScreen(tipo: widget.tipo));
-          await c.recarregarTudo();
-        },
+        onPressed: () => Get.to<void>(() => NewEntryScreen(tipo: widget.tipo)),
         child: const Icon(Icons.add, size: 28),
       ),
       body: Obx(() {
-        final itens = c.visiveis;
-        final previstas = c.previstasVisiveis;
         // As previstas vão depois das reais: primeiro o que aconteceu, depois
         // o que ainda vai acontecer.
-        final total = itens.length + previstas.length;
+        final itens = <Object>[...c.visiveis, ...c.previstasVisiveis];
         return Column(
           children: [
             _SeletorDeMes(
@@ -220,51 +207,22 @@ class _EntryListScreenState extends State<EntryListScreen> {
                 aoLimpar: c.limparFiltros,
               ),
             Expanded(
-              child: c.carregando.value && total == 0
+              child: c.carregando.value && itens.isEmpty
                   ? const Center(
                       child: CircularProgressIndicator(strokeWidth: 2))
-                  : total == 0
+                  : itens.isEmpty
                       ? _Vazio(tipo: widget.tipo)
                       : RefreshIndicator(
                           onRefresh: c.recarregarTudo,
                           backgroundColor: fundoDoCard,
                           color: widget.tipo.destaque,
-                          child: ListView.separated(
+                          child: ListaAnimada<Object>(
+                            itens: itens,
+                            chave: _chave,
                             // Espaço para o FAB não cobrir o último item.
                             padding: const EdgeInsets.only(bottom: 96),
-                            itemCount: total,
-                            separatorBuilder: (_, __) => const Divider(
-                              height: 1,
-                              thickness: 1,
-                              color: linhaFina,
-                            ),
-                            itemBuilder: (ctx, i) {
-                              if (i >= itens.length) {
-                                final p = previstas[i - itens.length];
-                                return _ItemPrevisto(
-                                  p: p,
-                                  tipo: widget.tipo,
-                                  aoEfetivar: () => _efetivarPrevista(p),
-                                  aoAbrir: () => _lancarEAbrir(p),
-                                );
-                              }
-                              final t = itens[i];
-                              return _ItemDeLancamento(
-                                t: t,
-                                tipo: widget.tipo,
-                                situacao: c.situacaoDa(t, DateTime.now()),
-                                deOutroMes: c.ehDeOutroMes(t),
-                                nomeDaConta: _nomeDaConta(t),
-                                aoTocarNoStatus: () => _tocarNoStatus(t),
-                                aoAbrir: () => _abrirDetalhes(t),
-                                aoAbrirMenu: (onde) => _abrirMenu(t, onde),
-                                aoFiltrarCategoria: () =>
-                                    c.filtrarPorCategoria(t.category),
-                                aoFiltrarSubcategoria: () =>
-                                    c.filtrarPorSubcategoria(
-                                        t.subcategory ?? 'Outros'),
-                              );
-                            },
+                            construir: (_, item) =>
+                                _item(item, ultimo: item == itens.last),
                           ),
                         ),
             ),
@@ -314,13 +272,15 @@ class _EntryListScreenState extends State<EntryListScreen> {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                Obx(() => Text(
-                      // Com previsão na lista o total deixa de ser só o que
-                      // já aconteceu; dizer isso evita o susto de ver um
-                      // número que a soma das linhas reais não explica.
-                      c.temPrevisao
-                          ? '${moeda.format(c.total)} · com previsão'
-                          : moeda.format(c.total),
+                Obx(() {
+                  // Com previsão na lista o total deixa de ser só o que
+                  // já aconteceu; dizer isso evita o susto de ver um
+                  // número que a soma das linhas reais não explica.
+                  final sufixo = c.temPrevisao ? ' · com previsão' : '';
+                  return ValorContado(
+                    valor: c.total,
+                    construir: (v) => Text(
+                      '${moeda.format(v)}$sufixo',
                       style: const TextStyle(
                         color: cinzaDoTexto,
                         fontSize: 13,
@@ -328,7 +288,9 @@ class _EntryListScreenState extends State<EntryListScreen> {
                         // total muda ao efetivar.
                         fontFeatures: [FontFeature.tabularFigures()],
                       ),
-                    )),
+                    ),
+                  );
+                }),
               ],
             ),
       actions: [
@@ -363,7 +325,9 @@ class _EntryListScreenState extends State<EntryListScreen> {
   }
 
   void _abrirExtrato() {
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(
       content: Text('O extrato ainda não está ligado nesta versão.'),
       behavior: SnackBarBehavior.floating,
     ));
@@ -748,7 +712,7 @@ class _ItemDeLancamento extends StatelessWidget {
 /// O botão de status: 56px de disco dentro de uma área de toque maior.
 ///
 /// A troca de ícone é um crossfade com escala — o check não aparece do nada,
-/// ele cresce no lugar do calendário. É o único momento animado da lista.
+/// ele cresce no lugar do calendário, e o disco muda de cor junto.
 class _DiscoDeStatus extends StatelessWidget {
   final Situacao situacao;
   final TransactionType tipo;
@@ -792,7 +756,9 @@ class _DiscoDeStatus extends StatelessWidget {
         child: InkResponse(
           onTap: aoTocar,
           radius: 32,
-          child: Container(
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
             // 56 de disco, e o Container garante os 48 mínimos de toque.
             width: 56,
             height: 56,

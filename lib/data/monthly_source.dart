@@ -32,3 +32,10 @@ abstract class MonthlySource {
 
   Future<MesCarregado> carregar(DateTime mes);
 }
+
+/// A fonte que guarda o mês lido e sabe refazê-lo sem ir à rede, com o que o
+/// cliente acabou de mudar por cima.
+abstract interface class MesRecalculavel {
+  /// Nulo quando [mes] não é o último que ela leu.
+  MesCarregado? recalcular(DateTime mes);
+}

@@ -460,42 +460,29 @@ class _CommonBottomSheetState extends State<CommonBottomSheet> {
 
   Widget _buildSubmitButton(bool isDark) {
     return Obx(() {
-      final isLoading = controller.isLoading.isTrue;
       final isExpense = _transactionType.value == Transactions.expense;
       final btnColor = isExpense ? AppColor.expense : AppColor.income;
 
       return GestureDetector(
-        onTap: isLoading
-            ? null
-            : () {
-                HapticFeedback.mediumImpact();
-                controller.addResource();
-              },
-        child: AnimatedOpacity(
-          duration: const Duration(milliseconds: 200),
-          opacity: isLoading ? 0.6 : 1.0,
-          child: Container(
-            width: double.infinity,
-            height: 50,
-            decoration: BoxDecoration(
-              color: btnColor,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Center(
-              child: isLoading
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
-                    )
-                  : Text(
-                      isExpense ? 'Nova despesa' : 'Nova receita',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+        onTap: () {
+          HapticFeedback.mediumImpact();
+          controller.addResource();
+        },
+        child: Container(
+          width: double.infinity,
+          height: 50,
+          decoration: BoxDecoration(
+            color: btnColor,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Center(
+            child: Text(
+              isExpense ? 'Nova despesa' : 'Nova receita',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ),

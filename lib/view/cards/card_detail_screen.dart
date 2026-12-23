@@ -180,15 +180,12 @@ class CartaoDetalhesScreen extends StatelessWidget {
             aoTocar: () => Get.to(
               () => EntryDetailScreen(
                 id: t.id!,
+                aberta: t,
                 tipo: ehEstornoNoCartao(t)
                     ? TransactionType.income
                     : TransactionType.expense,
               ),
-            )?.then((_) {
-              // O cartão não espera a carga do mês para mostrar o valor novo.
-              ctrl.carregar();
-              ctrl.mes.carregar();
-            }),
+            ),
           ),
       ],
     ];

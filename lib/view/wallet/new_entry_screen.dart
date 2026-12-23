@@ -3,6 +3,8 @@
 // O `TransactionType` troca título, cor de destaque e a lista de categorias.
 // Nada mais muda — as regras do razão valem igual para os dois lados.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -23,7 +25,10 @@ import 'package:uuid/uuid.dart';
 import 'package:spendify/config/formatters.dart';
 import 'package:spendify/model/wallet/dictation.dart';
 import 'package:spendify/model/wallet/entry_form.dart';
+import 'package:spendify/model/wallet/mudanca.dart';
 import 'package:spendify/model/wallet/split.dart';
+import 'package:spendify/services/fila_de_operacoes.dart';
+import 'package:spendify/view/shared/acao_imediata.dart';
 import 'package:spendify/view/shared/category_menu.dart';
 import 'package:spendify/view/shared/category_picker_field.dart';
 import 'package:spendify/view/shared/new_category_sheet.dart';
@@ -239,6 +244,8 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
     if (descartar == true && mounted) Navigator.of(context).pop();
   }
 
+  /// Salvar não espera a rede: os lançamentos entram nas telas, o formulário
+  /// fecha, e a gravação corre por trás (acao_imediata.dart).
   Future<void> _salvar() async {
     final falta = f.faltando;
     if (falta.isNotEmpty) {
@@ -271,13 +278,7 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
         _avisar('Este cartão não existe mais. Escolha outro.');
         return;
       }
-      // Compra parcelada no cartão: uma parcela por fatura, em faturas
-      // seguidas, mesmo quando o mês curto encosta uma data na outra.
       final parcelada = cartao != null && rep.ehParcelada;
-      final faturas = parcelada
-          ? await FinanceRepository()
-              .invoicesForInstallments(cartao, base, total)
-          : const <CardInvoiceModel>[];
       final valor = f.valorDaOcorrencia;
       final descricao = f.descricao.text.trim().isEmpty
           ? (f.categoria.value?.nome ?? widget.tipo.substantivo)
@@ -304,6 +305,7 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
               )
             ];
 
+      final linhas = <LinhaMudada>[];
       for (var i = 0; i < total; i++) {
         // Um grupo por ocorrência: a divisão de janeiro não é a de fevereiro.
         final grupo = pedacos.length > 1 ? const Uuid().v4() : null;
@@ -314,7 +316,8 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
         final data = rep.proxima(base, i);
 
         for (final (categoria, subcategoria, quanto) in pedacos) {
-          await _repo.add(TransactionModel(
+          final nova = TransactionModel(
+            id: const Uuid().v4(),
             userId: userId,
             // Em parcelada, o valor digitado é o total; a divisão já veio em
             // cima dele, então cada parte se divide pelas parcelas junto.
@@ -327,7 +330,6 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
             date: data,
             accountId: f.contaId.value,
             cardId: cartaoId,
-            cardInvoiceId: parcelada ? faturas[i].id : null,
             paymentMethod: cartao == null ? null : 'credit',
             confirmationStatus: confirmada ? 'confirmed' : 'pending',
             source: _ditado == null ? 'manual' : 'audio',
@@ -344,21 +346,77 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
             settledDate:
                 confirmada && cartao == null ? f.efetivacao.value : null,
             splitGroup: grupo,
-          ));
+          );
+          linhas.add(LinhaMudada(depois: nova.toLinha()));
         }
       }
 
-      if (f.contaId.value != null) await _lembrarConta(f.contaId.value!);
-
       if (!mounted) return;
-      await _atualizarHome(base);
-      if (mounted) Navigator.of(context).pop(true);
+      _mostrarEFechar(
+        'salvar',
+        linhas,
+        base,
+        gravar: parcelada ? () => _gravarParcelas(cartao, base, linhas) : null,
+      );
     } catch (e) {
       debugPrint('NewEntryScreen: falha ao salvar — $e');
       _avisar('Não deu para salvar. Confira a conexão e tente de novo.');
     } finally {
       f.salvando.value = false;
     }
+  }
+
+  /// Compra parcelada no cartão: uma parcela por fatura, em faturas seguidas,
+  /// mesmo quando o mês curto encosta uma data na outra.
+  Future<List<Linha?>> _gravarParcelas(
+      CardModel cartao, DateTime base, List<LinhaMudada> linhas) async {
+    int parcela(LinhaMudada l) => l.depois!['installment_number'] as int;
+    final faturas = await FinanceRepository()
+        .invoicesForInstallments(cartao, base, parcela(linhas.last));
+    return _repo.gravar([
+      for (final l in linhas)
+        LinhaMudada(depois: {
+          ...l.depois!,
+          'card_invoice_id': faturas[parcela(l) - 1].id,
+        }),
+    ]);
+  }
+
+  /// Põe [linhas] nas telas, manda gravar e fecha o formulário.
+  ///
+  /// Se o lançamento caiu em outro mês, o aviso oferece ir até lá no lugar do
+  /// "Desfazer" — senão ele some da vista sem explicação.
+  void _mostrarEFechar(
+    String acao,
+    List<LinhaMudada> linhas,
+    DateTime data, {
+    Gravacao? gravar,
+    bool comDesfazer = true,
+  }) {
+    final ctrl = _mesCtrl;
+    final atual = ctrl?.mesSelecionado.value;
+    final outroMes = atual != null &&
+        (data.year != atual.year || data.month != atual.month);
+    final nome = _mesPorExtenso.format(data);
+
+    if (f.contaId.value != null) unawaited(_lembrarConta(f.contaId.value!));
+    mudarNaHora(
+      context,
+      acao,
+      linhas,
+      gravar: gravar,
+      feito: outroMes
+          ? '${widget.tipo.substantivo} salva em '
+              '${nome[0].toUpperCase()}${nome.substring(1)}'
+          : '${widget.tipo.substantivo} salva',
+      falhou: 'Não deu para salvar. Confira a conexão.',
+      comDesfazer: comDesfazer,
+      botao: outroMes
+          ? ('Ver', () => ctrl!.irPara(DateTime(data.year, data.month)))
+          : null,
+      cor: widget.tipo.destaque,
+    );
+    Navigator.of(context).pop(true);
   }
 
   /// Grava as correções na linha que já existe.
@@ -373,15 +431,17 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
     // Numa conta fixa, perguntar antes de gravar: depois de escrito não
     // adianta o cliente descobrir que a correção valia para doze meses.
     var alcance = AlcanceDaEdicao.soEsta;
+    var serie = const <TransactionModel>[];
     if (t.ehFixa) {
       f.salvando.value = false;
-      final escolha = await escolherAlcance(
+      final escolha = await escolherNaSerie(
         context,
+        t,
         widget.tipo,
         titulo: 'Salvar ${widget.tipo.artigoSubstantivo}',
       );
       if (escolha == null || !mounted) return;
-      alcance = escolha;
+      (alcance, serie) = escolha;
       f.salvando.value = true;
     }
 
@@ -413,41 +473,33 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
           : null,
     };
 
-    await _repo.marcar(t.id!, campos);
-
-    if (alcance.vaiAlemDesta) await _espalharPelaSerie(t, alcance, campos);
-
-    if (f.contaId.value != null) await _lembrarConta(f.contaId.value!);
-    if (!mounted) return;
-    await _atualizarHome(base);
-    if (mounted) Navigator.of(context).pop(true);
-  }
-
-  /// Leva a correção para as outras ocorrências e para o molde da série.
-  ///
-  /// Só o que a série compartilha viaja: as datas e a efetivação de cada
-  /// mês continuam sendo daquele mês. Se esta parte falhar, a linha aberta
-  /// já está gravada — o cliente precisa saber que o resto não foi.
-  Future<void> _espalharPelaSerie(
-    TransactionModel t,
-    AlcanceDaEdicao alcance,
-    Map<String, dynamic> campos,
-  ) async {
+    // Só o que a série compartilha viaja para as outras ocorrências: as datas
+    // e a efetivação de cada mês continuam sendo daquele mês.
     final comuns = oQueVaiParaASerie(campos);
-    if (comuns.isEmpty) return;
-
-    final serie = await _repo.daSerie(t.recurrenceId!);
-    final alvos = ocorrenciasAlcancadas(
-      alcance: alcance,
-      serie: serie,
-      atual: t,
-    );
-    for (final o in alvos) {
-      await _repo.marcar(o.id!, comuns);
+    final linhas = [
+      LinhaMudada(antes: t.toLinha(), depois: corrigida(t.toLinha(), campos)),
+      for (final o in ocorrenciasAlcancadas(
+          alcance: alcance, serie: serie, atual: t))
+        LinhaMudada(antes: o.toLinha(), depois: corrigida(o.toLinha(), comuns)),
+    ];
+    if (!alcance.vaiAlemDesta) {
+      _mostrarEFechar('corrigir', linhas, base);
+      return;
     }
-
-    await FinanceRepository()
-        .updateRecurrence(t.recurrenceId!, moldeAtualizado(campos));
+    _mostrarEFechar(
+      'corrigir',
+      linhas,
+      base,
+      // O molde vai junto, senão o mês seguinte nasceria com os dados antigos.
+      // Ele não volta com as linhas, e por isso aqui não há "Desfazer".
+      comDesfazer: false,
+      gravar: () async {
+        final ficaram = await _repo.gravar(linhas);
+        await FinanceRepository()
+            .updateRecurrence(t.recurrenceId!, moldeAtualizado(campos));
+        return ficaram;
+      },
+    );
   }
 
   static String _soData(DateTime d) => '${d.year.toString().padLeft(4, '0')}-'
@@ -464,43 +516,16 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
     return 'Escolha a categoria.';
   }
 
-  /// Recarrega o mês que está no topo da home. Se o lançamento caiu em outro
-  /// mês, o aviso oferece ir até lá — senão ele some da vista sem explicação.
-  Future<void> _atualizarHome(DateTime data) async {
-    final ctrl = _mesCtrl;
-    if (ctrl == null) return;
-
-    final atual = ctrl.mesSelecionado.value;
-    final outroMes = data.year != atual.year || data.month != atual.month;
-
-    await ctrl.carregar();
-
-    if (!mounted || !outroMes) return;
-    final nome = _mesPorExtenso.format(data);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      backgroundColor: fundoDoSheet,
-      behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      content: Text(
-        '${widget.tipo.substantivo} salva em ${nome[0].toUpperCase()}${nome.substring(1)}',
-        style: const TextStyle(color: Colors.white),
-      ),
-      action: SnackBarAction(
-        label: 'Ver',
-        textColor: widget.tipo.destaque,
-        onPressed: () => ctrl.irPara(DateTime(data.year, data.month)),
-      ),
-    ));
-  }
-
   void _avisar(String texto) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      backgroundColor: fundoDoSheet,
-      behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      content: Text(texto, style: const TextStyle(color: Colors.white)),
-    ));
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        backgroundColor: fundoDoSheet,
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        content: Text(texto, style: const TextStyle(color: Colors.white)),
+      ));
   }
 
   // ───────────────────────────────────────────────────────── build

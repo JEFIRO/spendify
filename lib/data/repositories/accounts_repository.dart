@@ -122,7 +122,7 @@ class AccountsRepository {
 
       return (linhas as List)
           .cast<Map<String, dynamic>>()
-          .map(_paraTransacao)
+          .map(movimentacao)
           .whereType<Transaction>()
           .toList();
     } catch (e) {
@@ -134,7 +134,7 @@ class AccountsRepository {
   /// Mesmas regras de sinal da view `transaction_effects`, repetidas aqui pelo
   /// mesmo motivo que em MonthlyLedgerRepository: income soma, expense
   /// subtrai, transfer segue o `flow`.
-  Transaction? _paraTransacao(Map<String, dynamic> l) {
+  static Transaction? movimentacao(Map<String, dynamic> l) {
     final data = DateTime.tryParse('${l['date']}');
     if (data == null) return null;
 

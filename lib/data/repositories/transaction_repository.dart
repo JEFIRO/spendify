@@ -1,8 +1,13 @@
+import 'dart:convert';
+
 import 'package:spendify/data/repositories/finance_repository.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/model/finance/card_invoice.dart' show soODia;
 import 'package:spendify/model/finance_models.dart';
 import 'package:spendify/model/transaction_model.dart';
+import 'package:spendify/model/wallet/mudanca.dart';
+import 'package:spendify/services/mudancas.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:uuid/uuid.dart';
 
 /// Escrita de movimentações e as regras financeiras do PRD.
@@ -138,16 +143,6 @@ class TransactionRepository {
         .toList();
   }
 
-  /// Campos que só a tela de lista e a de detalhes mexem.
-  Future<void> marcar(String id, Map<String, dynamic> campos) async {
-    await supabaseC
-        .from('transactions')
-        .update({...campos, 'updated_at': _now()}).eq('id', id);
-    if (campos.containsKey('date') || campos.containsKey('card_id')) {
-      await acertarFatura(id);
-    }
-  }
-
   /// As tags que o cliente já usou, para a tela de lançamento oferecer as
   /// dele em vez de uma lista inventada. Sem tabela própria: elas vivem na
   /// coluna `tags` das próprias movimentações (0021_entry_details.sql).
@@ -198,6 +193,82 @@ class TransactionRepository {
 
   // ─────────────────────────────────────────────────────── escrita simples
 
+  /// Leva ao banco o que a tela já mostra: as linhas que nasceram, as que
+  /// mudaram e as que saíram. Devolve cada uma como ficou, na mesma ordem.
+  ///
+  /// Repetir é inofensivo: o id das novas nasce no aparelho, e atualizar ou
+  /// apagar duas vezes dá no mesmo. É o que permite tentar de novo quando a
+  /// resposta se perde.
+  Future<List<Linha?>> gravar(List<LinhaMudada> linhas) async {
+    final ficaram = [for (final l in linhas) l.depois];
+
+    final novas = [
+      for (var i = 0; i < linhas.length; i++)
+        if (linhas[i].antes == null) i,
+    ];
+    if (novas.isNotEmpty) {
+      final prontas = await _comFaturas(
+          [for (final i in novas) TransactionModel.fromJson(ficaram[i]!)]);
+      for (var n = 0; n < novas.length; n++) {
+        ficaram[novas[n]] = prontas[n].toLinha();
+      }
+      await _inserir([for (final i in novas) ficaram[i]!]);
+    }
+
+    // Uma mesma mudança em várias linhas é um pedido só.
+    final iguais = <String, (Linha, List<int>)>{};
+    for (var i = 0; i < linhas.length; i++) {
+      final (antes, depois) = (linhas[i].antes, linhas[i].depois);
+      if (antes == null || depois == null) continue;
+      final campos = {
+        for (final c in {...antes.keys, ...depois.keys})
+          if (jsonEncode(antes[c]) != jsonEncode(depois[c])) c: depois[c],
+      };
+      if (campos.isEmpty) continue;
+      (iguais[jsonEncode(campos)] ??= (campos, [])).$2.add(i);
+    }
+    String id(int i) =>
+        Mudancas.instancia.idNoServidor(linhas[i].ids.first);
+    await Future.wait([
+      for (final (campos, quais) in iguais.values)
+        supabaseC
+            .from('transactions')
+            .update({...campos, 'updated_at': _now()})
+            .inFilter('id', [for (final i in quais) id(i)]),
+    ]);
+    for (final (campos, quais) in iguais.values) {
+      final mudouDeFatura = !campos.containsKey('card_invoice_id') &&
+          (campos.containsKey('date') || campos.containsKey('card_id'));
+      for (final i in quais) {
+        final semFatura = ficaram[i]!['card_id'] != null &&
+            ficaram[i]!['card_invoice_id'] == null;
+        if (mudouDeFatura || semFatura) {
+          ficaram[i] = (await acertarFatura(id(i)))?.toLinha() ?? ficaram[i];
+        }
+      }
+    }
+
+    final saem = [
+      for (var i = 0; i < linhas.length; i++)
+        if (ficaram[i] == null) id(i),
+    ];
+    if (saem.isNotEmpty) {
+      await supabaseC.from('transactions').delete().inFilter('id', saem);
+    }
+    return ficaram;
+  }
+
+  Future<void> _inserir(List<Linha> linhas) async {
+    try {
+      await supabaseC.from('transactions').insert(linhas, defaultToNull: false);
+    } on PostgrestException catch (e) {
+      // A primeira tentativa chegou, e foi a resposta que se perdeu.
+      if (e.code != '23505' || !e.message.contains('transactions_pkey')) {
+        rethrow;
+      }
+    }
+  }
+
   /// Grava uma movimentação. A de cartão sai daqui sempre com fatura: era um
   /// passo que cada tela precisava lembrar, e quem esquecia (a conta fixa no
   /// cartão) criava uma compra que não aparecia em fatura nenhuma.
@@ -210,22 +281,33 @@ class TransactionRepository {
     return TransactionModel.fromJson(row);
   }
 
-  /// Grava de uma vez o que veio de SMS ou planilha. As compras de cartão
-  /// recebem a fatura aqui, com uma leitura por cartão e não por linha.
+  /// Grava de uma vez o que veio de SMS ou planilha.
   Future<void> importar(List<TransactionModel> linhas) async {
     if (linhas.isEmpty) return;
+    await supabaseC.from('transactions').insert([
+      for (final t in await _comFaturas(linhas)) t.toInsert(),
+    ]);
+  }
+
+  /// As compras de cartão com a fatura de cada uma: uma leitura por cartão, e
+  /// não por linha. A que já tem fatura fica com a dela.
+  Future<List<TransactionModel>> _comFaturas(
+      List<TransactionModel> linhas) async {
+    bool falta(TransactionModel t) =>
+        t.cardId != null && t.cardInvoiceId == null && !t.isTransfer;
     final faturas = <String, Map<DateTime, CardInvoiceModel>>{};
-    for (final id in linhas.map((t) => t.cardId).whereType<String>().toSet()) {
+    for (final id in linhas.where(falta).map((t) => t.cardId!).toSet()) {
       final card = await _finance.card(id);
       if (card == null) throw StateError('Cartão não encontrado');
-      faturas[id] = await _finance.invoicesForPurchases(
-          card, linhas.where((t) => t.cardId == id).map((t) => t.date));
+      faturas[id] = await _finance.invoicesForPurchases(card,
+          linhas.where((t) => falta(t) && t.cardId == id).map((t) => t.date));
     }
-    await supabaseC.from('transactions').insert([
+    return [
       for (final t in linhas)
-        t.copyWith(cardInvoiceId: faturas[t.cardId]?[soODia(t.date)]?.id)
-            .toInsert(),
-    ]);
+        falta(t)
+            ? t.copyWith(cardInvoiceId: faturas[t.cardId]?[soODia(t.date)]?.id)
+            : t,
+    ];
   }
 
   Future<TransactionModel> _comFatura(TransactionModel t) async {
@@ -237,84 +319,37 @@ class TransactionRepository {
   }
 
   /// Põe a movimentação na fatura que a data e o cartão dela pedem agora.
+  /// Devolve a linha como ficou.
   ///
   /// Parcela é exceção: ela segue a fila do parcelamento, uma por fatura, e só
   /// troca de fatura se trocar de cartão.
-  Future<void> acertarFatura(String id) async {
+  Future<TransactionModel?> acertarFatura(String id) async {
     final t = await byId(id);
-    if (t == null || t.isTransfer) return;
+    if (t == null || t.isTransfer) return t;
 
     String? certa;
     if (t.cardId != null) {
       final card = await _finance.card(t.cardId!);
-      if (card == null) return;
+      if (card == null) return t;
       if (t.isInstallment && t.cardInvoiceId != null) {
         final atual = await supabaseC
             .from('card_invoices')
             .select('card_id')
             .eq('id', t.cardInvoiceId!)
             .maybeSingle();
-        if (atual?['card_id'] == t.cardId) return;
+        if (atual?['card_id'] == t.cardId) return t;
       }
       certa = (await _finance.invoiceForPurchase(card, t.date)).id;
     }
-    if (certa == t.cardInvoiceId) return;
-    await supabaseC
+    if (certa == t.cardInvoiceId) return t;
+    final linha = await supabaseC
         .from('transactions')
-        .update({'card_invoice_id': certa}).eq('id', id);
-  }
-
-  Future<void> confirm(String id) async {
-    final row = await supabaseC
-        .from('transactions')
-        .update({'confirmation_status': 'confirmed', 'updated_at': _now()})
+        .update({'card_invoice_id': certa})
         .eq('id', id)
-        .select('card_id, card_invoice_id')
-        .maybeSingle();
-    if (row != null &&
-        row['card_id'] != null &&
-        row['card_invoice_id'] == null) {
-      await acertarFatura(id);
-    }
+        .select()
+        .single();
+    return TransactionModel.fromJson(linha);
   }
-
-  /// Ajusta uma movimentação antes de confirmá-la. O PRD pede confirmação
-  /// **e ajuste** por ocorrência: a recorrência traz o valor do mês passado,
-  /// o áudio e o SMS trazem o que o parser entendeu, e nada disso é
-  /// necessariamente o que aconteceu.
-  Future<void> adjust({
-    required String id,
-    double? amount,
-    String? description,
-    String? category,
-    DateTime? date,
-    String? accountId,
-    String? cardId,
-  }) async {
-    final campos = <String, dynamic>{'updated_at': _now()};
-    if (amount != null) campos['amount'] = amount;
-    if (description != null) campos['description'] = description;
-    if (category != null) campos['category'] = category;
-    if (date != null) campos['date'] = _ymd(date);
-    if (accountId != null) {
-      campos['account_id'] = accountId;
-      // Conta e cartão são excludentes: quem paga é um ou outro.
-      campos['card_id'] = null;
-      campos['payment_method'] = 'debit';
-    }
-    if (cardId != null) {
-      campos['card_id'] = cardId;
-      campos['account_id'] = null;
-      campos['payment_method'] = 'credit';
-    }
-    await supabaseC.from('transactions').update(campos).eq('id', id);
-    if (date != null || accountId != null || cardId != null) {
-      await acertarFatura(id);
-    }
-  }
-
-  Future<void> delete(String id) =>
-      supabaseC.from('transactions').delete().eq('id', id);
 
   /// Apaga as duas pernas de uma transferência de uma vez.
   Future<void> deleteTransfer(String transferGroupId) => supabaseC
@@ -322,38 +357,45 @@ class TransactionRepository {
       .delete()
       .eq('transfer_group_id', transferGroupId);
 
-  // ─────────────────────────────────────────────────────── despesa no cartão
-
-  /// Compra no crédito: despesa na data da compra, ligada à fatura certa.
-  /// Não mexe no saldo de conta nenhuma — o dinheiro só sai quando a fatura
-  /// for paga.
-  Future<TransactionModel> addCardExpense({
-    required CardModel card,
-    required double amount,
-    required String description,
-    required String category,
-    required DateTime date,
-    String source = 'manual',
-  }) async {
-    final invoice = await _finance.invoiceForPurchase(card, date);
-    return add(TransactionModel(
-      userId: _uid,
-      amount: amount,
-      description: description,
-      type: 'expense',
-      category: category,
-      date: date,
-      cardId: card.id,
-      cardInvoiceId: invoice.id,
-      paymentMethod: 'credit',
-      source: source,
-    ));
-  }
-
   // ─────────────────────────────────────────────────────── transferência
 
-  /// Transferência entre contas próprias: duas pernas, mesmo grupo.
-  /// Nenhuma das duas entra em receita ou despesa.
+  /// Transferência entre contas próprias: duas pernas, mesmo grupo, ainda por
+  /// gravar. Nenhuma das duas entra em receita ou despesa.
+  List<TransactionModel> pernasDaTransferencia({
+    required String fromAccountId,
+    required String toAccountId,
+    required double amount,
+    required DateTime date,
+    String description = 'Transferência',
+  }) {
+    if (fromAccountId == toAccountId) {
+      throw ArgumentError('Conta de origem e destino são a mesma');
+    }
+    if (amount <= 0) throw ArgumentError('Valor precisa ser maior que zero');
+
+    final grupo = _uuid.v4();
+    return [
+      for (final (conta, flow) in [
+        (fromAccountId, 'out'),
+        (toAccountId, 'in'),
+      ])
+        TransactionModel(
+          id: _uuid.v4(),
+          userId: _uid,
+          amount: amount,
+          description: description,
+          type: 'transfer',
+          category: 'Transferência',
+          date: date,
+          accountId: conta,
+          transferGroupId: grupo,
+          flow: flow,
+          paymentMethod: 'transfer',
+          source: 'manual',
+        ),
+    ];
+  }
+
   Future<String> transferBetweenAccounts({
     required String fromAccountId,
     required String toAccountId,
@@ -361,30 +403,15 @@ class TransactionRepository {
     required DateTime date,
     String description = 'Transferência',
   }) async {
-    if (fromAccountId == toAccountId) {
-      throw ArgumentError('Conta de origem e destino são a mesma');
-    }
-    if (amount <= 0) throw ArgumentError('Valor precisa ser maior que zero');
-
-    final group = _uuid.v4();
-    final base = {
-      'user_id': _uid,
-      'amount': amount,
-      'description': description,
-      'type': 'transfer',
-      'category': 'Transferência',
-      'date': _ymd(date),
-      'transfer_group_id': group,
-      'payment_method': 'transfer',
-      'source': 'manual',
-      'confirmation_status': 'confirmed',
-    };
-
-    await supabaseC.from('transactions').insert([
-      {...base, 'account_id': fromAccountId, 'flow': 'out'},
-      {...base, 'account_id': toAccountId, 'flow': 'in'},
-    ]);
-    return group;
+    final pernas = pernasDaTransferencia(
+      fromAccountId: fromAccountId,
+      toAccountId: toAccountId,
+      amount: amount,
+      date: date,
+      description: description,
+    );
+    await _inserir([for (final p in pernas) p.toLinha()]);
+    return pernas.first.transferGroupId!;
   }
 
   /// Pagamento de fatura, inteiro ou em parte. Sai da conta, abate a fatura e
@@ -503,74 +530,51 @@ class TransactionRepository {
 
   // ─────────────────────────────────────────────────────── parcelamento
 
-  /// Cria a compra parcelada e as N parcelas, uma por mês.
+  /// As parcelas de [compra], uma por mês, ainda por gravar.
   ///
   /// A soma das parcelas fecha exatamente com o total: o resto dos centavos
   /// vai na primeira (ver [InstallmentPurchaseModel.installmentAmount]).
-  /// Com cartão, cada parcela cai na fatura do seu próprio mês.
-  Future<InstallmentPurchaseModel> createInstallmentPurchase({
-    required String description,
-    required double totalAmount,
-    required int installments,
-    required DateTime firstDueDate,
-    required String category,
-    CardModel? card,
-    String? accountId,
-    DateTime? purchasedOn,
+  List<TransactionModel> parcelasDe(InstallmentPurchaseModel compra) => [
+        for (var n = 1; n <= compra.installments; n++)
+          TransactionModel(
+            id: _uuid.v4(),
+            userId: compra.userId,
+            amount: compra.installmentAmount(n),
+            description: '${compra.description} ($n/${compra.installments})',
+            type: 'expense',
+            category: compra.category,
+            date: _addMonths(compra.firstDueDate, n - 1),
+            cardId: compra.cardId,
+            accountId: compra.cardId == null ? compra.accountId : null,
+            installmentPurchaseId: compra.id,
+            installmentNumber: n,
+            installmentsTotal: compra.installments,
+            paymentMethod: compra.cardId == null ? 'debit' : 'credit',
+            source: 'installment',
+          ),
+      ];
+
+  /// Grava a compra parcelada e as [parcelas] dela. Com cartão, cada parcela cai
+  /// na fatura do seu próprio mês. Repetir com os mesmos ids não duplica nada.
+  Future<List<Linha?>> gravarParcelada(
+    InstallmentPurchaseModel compra,
+    List<TransactionModel> parcelas, {
+    CardModel? cartao,
   }) async {
-    if (installments < 1) throw ArgumentError('Precisa de ao menos 1 parcela');
-    if (card == null && accountId == null) {
-      throw ArgumentError('Informe um cartão ou uma conta');
-    }
-
-    final header = InstallmentPurchaseModel(
-      userId: _uid,
-      description: description,
-      totalAmount: totalAmount,
-      installments: installments,
-      firstDueDate: firstDueDate,
-      category: category,
-      cardId: card?.id,
-      accountId: accountId,
-      purchasedOn: purchasedOn ?? DateTime.now(),
-    );
-
-    final row = await supabaseC
-        .from('installment_purchases')
-        .insert(header.toInsert())
-        .select()
-        .single();
-    final saved = InstallmentPurchaseModel.fromJson(row);
-
-    final faturas = card == null
-        ? const <CardInvoiceModel>[]
+    await supabaseC.from('installment_purchases').upsert(
+        {'id': compra.id, ...compra.toInsert()},
+        ignoreDuplicates: true);
+    final faturas = cartao == null
+        ? null
         : await _finance.invoicesForInstallments(
-            card, firstDueDate, installments);
-
-    final linhas = <Map<String, dynamic>>[];
-    for (var n = 1; n <= installments; n++) {
-      final vencimento = _addMonths(firstDueDate, n - 1);
-      final invoiceId = card == null ? null : faturas[n - 1].id;
-      linhas.add({
-        'user_id': _uid,
-        'amount': saved.installmentAmount(n),
-        'description': '$description ($n/$installments)',
-        'type': 'expense',
-        'category': category,
-        'date': _ymd(vencimento),
-        if (card != null) 'card_id': card.id,
-        if (card != null) 'card_invoice_id': invoiceId,
-        if (card == null) 'account_id': accountId,
-        'installment_purchase_id': saved.id,
-        'installment_number': n,
-        'installments_total': installments,
-        'payment_method': card != null ? 'credit' : 'debit',
-        'source': 'installment',
-        'confirmation_status': 'confirmed',
-      });
-    }
-    await supabaseC.from('transactions').insert(linhas);
-    return saved;
+            cartao, compra.firstDueDate, compra.installments);
+    return gravar([
+      for (final (i, p) in parcelas.indexed)
+        LinhaMudada(depois: {
+          ...p.toLinha(),
+          if (faturas != null) 'card_invoice_id': faturas[i].id,
+        }),
+    ]);
   }
 
   /// Apaga a compra e, por cascade no banco, todas as parcelas dela.
@@ -584,22 +588,25 @@ class TransactionRepository {
   Future<TransactionModel> materializeRecurrence(
     RecurrenceModel r,
     DateTime month,
-  ) async {
-    final dia = _dayIn(DateTime(month.year, month.month, 1), r.dayOfMonth);
-    return add(TransactionModel(
-      userId: _uid,
-      amount: r.amount,
-      description: r.description,
-      type: r.type,
-      category: r.category,
-      date: dia,
-      accountId: r.cardId == null ? r.accountId : null,
-      cardId: r.cardId,
-      recurrenceId: r.id,
-      source: 'recurrence',
-      confirmationStatus: 'pending',
-    ));
-  }
+  ) =>
+      add(ocorrenciaDe(r, month));
+
+  /// A ocorrência de [r] no mês de [month], com id próprio, ainda por gravar.
+  TransactionModel ocorrenciaDe(RecurrenceModel r, DateTime month) =>
+      TransactionModel(
+        id: _uuid.v4(),
+        userId: _uid,
+        amount: r.amount,
+        description: r.description,
+        type: r.type,
+        category: r.category,
+        date: _dayIn(DateTime(month.year, month.month, 1), r.dayOfMonth),
+        accountId: r.cardId == null ? r.accountId : null,
+        cardId: r.cardId,
+        recurrenceId: r.id,
+        source: 'recurrence',
+        confirmationStatus: 'pending',
+      );
 
   // ─────────────────────────────────────────────────────── utilitários
 

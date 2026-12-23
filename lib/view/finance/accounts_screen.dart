@@ -6,6 +6,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/config/formatters.dart';
 import 'package:spendify/controller/finance/accounts_controller.dart';
+import 'package:spendify/controller/finance/accounts_month_controller.dart';
 import 'package:spendify/model/finance_models.dart';
 import 'package:spendify/view/finance/finance_widgets.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
@@ -344,7 +345,8 @@ void _folhaDeTransferencia(
         cores: cores,
       ),
     ],
-    onConfirmar: () => ctrl.transferir(
+    onConfirmar: () => AccountsMonthController.instancia.transferir(
+      context,
       deId: de.value,
       paraId: para.value,
       valor: parseValorBr(valor.text),

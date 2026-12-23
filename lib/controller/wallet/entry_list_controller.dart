@@ -5,15 +5,19 @@
 // escreve lá. Assim trocar o mês num lugar troca nos dois, sem sincronismo
 // manual e sem duas verdades.
 
+import 'package:flutter/foundation.dart' show mergeSort;
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:spendify/controller/monthly/selected_month_controller.dart';
 import 'package:spendify/data/repositories/finance_repository.dart';
 import 'package:spendify/data/repositories/transaction_repository.dart';
-import 'package:spendify/model/wallet/forecast.dart';
+import 'package:spendify/model/finance_models.dart';
 import 'package:spendify/model/transaction_model.dart';
 import 'package:spendify/model/wallet/entry_form.dart';
+import 'package:spendify/model/wallet/forecast.dart';
+import 'package:spendify/model/wallet/mudanca.dart';
 import 'package:spendify/model/wallet/settlement.dart';
+import 'package:spendify/services/mudancas.dart';
 
 class EntryListController extends GetxController {
   EntryListController({
@@ -58,12 +62,28 @@ class EntryListController extends GetxController {
   DateTime get mesSelecionado => _mes.mesSelecionado.value;
   SelectedMonthController get mes => _mes;
 
+  late final List<Worker> _ouvintes;
+
   @override
   void onInit() {
     super.onInit();
     _lerPreferencias();
-    // Trocar o mês em qualquer tela recarrega esta lista.
-    ever(_mes.mesSelecionado, (_) => carregar());
+    _ouvintes = [
+      // Trocar o mês em qualquer tela recarrega esta lista.
+      ever(_mes.mesSelecionado, (_) => carregar()),
+      // Uma ação do cliente, aqui ou noutra tela, aparece no mesmo quadro.
+      ever(Mudancas.instancia.versao, (_) => _refazer()),
+    ];
+  }
+
+  /// O mês vive mais que esta tela: sem soltar, a lista fechada continuaria
+  /// buscando o banco a cada troca de mês.
+  @override
+  void onClose() {
+    for (final o in _ouvintes) {
+      o.dispose();
+    }
+    super.onClose();
   }
 
   Future<void> _lerPreferencias() async {
@@ -88,51 +108,106 @@ class EntryListController extends GetxController {
 
   // ── Carga ────────────────────────────────────────────────────────────────
 
-  Future<void> carregar() async {
+  /// O que veio do banco, sem as mudanças que ainda não estão nele.
+  var _doMes = const <TransactionModel>[];
+  var _atrasadas = const <TransactionModel>[];
+  var _ativas = const <RecurrenceModel>[];
+  DateTime? _mesLido;
+  var _lidoEm = 0;
+
+  /// [reordenar] volta tudo para a ordem da data.
+  Future<void> carregar({bool reordenar = false}) async {
     carregando.value = true;
     final alvo = mesSelecionado;
+    final em = Mudancas.instancia.agora();
     try {
       final doMes = await _repo.doMes(mes: alvo, tipo: tipo.valorNoBanco);
-      var atrasadas = <TransactionModel>[];
-      if (sempreVencidas.value) {
-        atrasadas =
-            await _repo.vencidasAntesDe(mes: alvo, tipo: tipo.valorNoBanco);
-      }
+      final atrasadas = sempreVencidas.value
+          ? await _repo.vencidasAntesDe(mes: alvo, tipo: tipo.valorNoBanco)
+          : const <TransactionModel>[];
 
       // O mês pode ter mudado enquanto a consulta estava no ar.
       if (alvo != mesSelecionado) return;
-
-      deOutrosMeses.assignAll({for (final t in atrasadas) t.id!});
-      final tudo = [...atrasadas, ...doMes]
-        ..sort((a, b) => b.date.compareTo(a.date));
-      linhas.assignAll(tudo);
+      if (reordenar || alvo != _mesLido) linhas.clear();
+      _doMes = doMes;
+      _atrasadas = atrasadas;
+      _mesLido = alvo;
+      _lidoEm = em;
+      _refazer();
 
       // A previsão vem depois das linhas reais e nunca derruba a lista: se
       // as recorrências falharem, a tela segue com o que existe de fato.
       try {
-        final ativas = await _fin.recurrences(onlyActive: true);
-        if (alvo != mesSelecionado) return;
-        previstas.assignAll(previstosDoMes(
-          ativas: ativas,
-          jaNoMes: doMes,
-          mes: alvo,
-          hoje: DateTime.now(),
-          tipo: tipo.valorNoBanco,
-        ));
+        _ativas = await _fin.recurrences(onlyActive: true);
       } catch (e) {
-        previstas.clear();
+        _ativas = const [];
       }
+      _refazer();
     } finally {
-      carregando.value = false;
+      if (alvo == mesSelecionado) carregando.value = false;
     }
   }
 
-  /// Depois de efetivar ou editar: a linha pode ter mudado de mês, então a
-  /// lista inteira é relida — e a tela inicial junto, pelo mesmo controlador.
-  Future<void> recarregarTudo() async {
-    await carregar();
-    await _mes.carregar();
+  /// Monta a lista: o que veio do banco com as mudanças da tela por cima. Não
+  /// vai à rede, e por isso responde no quadro do toque.
+  void _refazer() {
+    final mes = _mesLido;
+    if (mes == null || mes != mesSelecionado) return;
+
+    final mudancas = Mudancas.instancia.depoisDe(_lidoEm);
+    List<TransactionModel> com(
+            List<TransactionModel> base, bool Function(Linha) cabe) =>
+        comMudancas(
+          base,
+          mudancas,
+          id: (t) => t.id,
+          de: TransactionModel.fromJson,
+          cabe: (l) => l['type'] == tipo.valorNoBanco && cabe(l),
+        );
+
+    final doMes = com(_doMes,
+        (l) => entreDatas(l, de: mes, ate: DateTime(mes.year, mes.month + 1)));
+    final atrasadas = com(
+        _atrasadas,
+        (l) =>
+            sempreVencidas.value &&
+            l['confirmation_status'] == 'pending' &&
+            entreDatas(l, ate: mes));
+
+    deOutrosMeses.assignAll({for (final t in atrasadas) t.id!});
+    linhas.assignAll(_emOrdem([...atrasadas, ...doMes]));
+    previstas.assignAll(previstosDoMes(
+      ativas: _ativas,
+      jaNoMes: doMes,
+      mes: mes,
+      hoje: DateTime.now(),
+      tipo: tipo.valorNoBanco,
+    ));
   }
+
+  /// Da mais nova para a mais velha. Quem já está na tela não troca de lugar:
+  /// efetivar muda a data da linha, e ela fugiria do dedo.
+  List<TransactionModel> _emOrdem(List<TransactionModel> tudo) {
+    String chave(TransactionModel t) => Mudancas.instancia.chaveDe(t.id!);
+    final lugar = {
+      for (final (i, t) in linhas.indexed) chave(t): i,
+    };
+    final ordem = tudo.where((t) => lugar.containsKey(chave(t))).toList()
+      ..sort((a, b) => lugar[chave(a)]!.compareTo(lugar[chave(b)]!));
+    final novas = tudo.where((t) => !lugar.containsKey(chave(t))).toList();
+    // Ordenação estável: duas do mesmo dia ficam na ordem em que vieram.
+    mergeSort(novas, compare: (a, b) => b.date.compareTo(a.date));
+    if (ordem.isEmpty) return novas;
+    for (final t in novas) {
+      final onde = ordem.indexWhere((o) => o.date.isBefore(t.date));
+      ordem.insert(onde < 0 ? ordem.length : onde, t);
+    }
+    return ordem;
+  }
+
+  /// O puxar para atualizar: relê a lista e o mês da tela inicial.
+  Future<void> recarregarTudo() =>
+      Future.wait([carregar(reordenar: true), _mes.carregar()]);
 
   // ── O que a tela mostra ──────────────────────────────────────────────────
 
@@ -180,19 +255,13 @@ class EntryListController extends GetxController {
 
   bool get temPrevisao => previstasVisiveis.isNotEmpty;
 
-  /// Transforma uma previsão em lançamento de verdade, no mês exibido.
+  /// A previsão como lançamento de verdade, no mês exibido.
   ///
   /// É o que o gerador faria quando o dia chegasse — só que agora, porque o
-  /// cliente pediu. Nasce pendente: lançar não é receber. Depois disto a
-  /// linha tem id, menu, detalhes e tudo o mais.
-  Future<TransactionModel> lancar(LancamentoPrevisto p) async {
-    final nova = await _repo.materializeRecurrence(
-      p.recorrencia,
-      DateTime(p.data.year, p.data.month),
-    );
-    await carregar();
-    return nova;
-  }
+  /// cliente pediu. Nasce pendente: lançar não é receber. Quem grava é a tela;
+  /// depois disso a linha tem menu, detalhes e tudo o mais.
+  TransactionModel lancamentoDe(LancamentoPrevisto p) =>
+      _repo.ocorrenciaDe(p.recorrencia, p.data);
 
   bool get temVencidasDeAntes =>
       visiveis.any((t) => deOutrosMeses.contains(t.id));

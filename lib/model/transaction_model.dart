@@ -225,6 +225,25 @@ class TransactionModel {
     return m;
   }
 
+  /// A linha como o banco a devolveria: é o formato em que uma mudança feita
+  /// na tela circula antes de o servidor responder (model/wallet/mudanca.dart).
+  /// Coluna ausente vale o mesmo que nula, e por isso as que não aceitam nulo
+  /// vão sempre.
+  Map<String, dynamic> toLinha() => {
+        'id': id,
+        ...toInsert(),
+        'tags': tags,
+        'is_refund': isRefund,
+        'auto_settle': autoSettle,
+        'count_in_stats': countInStats,
+        'count_in_total': countInTotal,
+        'count_in_budget': countInBudget,
+        'count_in_savings': countInSavings,
+        if (settledFrom != null) 'settled_from': settledFrom,
+        if (createdAt != null)
+          'created_at': createdAt!.toUtc().toIso8601String(),
+      };
+
   /// Colunas `date` do Postgres chegam como 'aaaa-mm-dd'.
   static DateTime? _data(dynamic v) =>
       v == null ? null : DateTime.parse(v as String);

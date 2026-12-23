@@ -19,6 +19,7 @@ import 'package:spendify/view/accounts/money_field.dart';
 import 'package:spendify/view/cards/card_visual.dart';
 import 'package:spendify/view/cards/cards_dialogs.dart';
 import 'package:spendify/view/cards/invoice_widgets.dart';
+import 'package:spendify/view/shared/acao_imediata.dart';
 
 Future<void> abrirPagamentoDaFatura(BuildContext context, FaturaDoCartao f) =>
     abrirFolhaDoModulo<void>(
@@ -266,6 +267,28 @@ class _PayInvoiceSheetState extends State<PayInvoiceSheet> {
 
   Future<void> _pagar() async {
     final valor = _valor;
+    final feito = 'Pagamento de ${Fmt.money(valor)} registrado';
+    final naHora = ctrl.pagamentoNaHora(
+      pagamentoId: _pagamentoId,
+      fatura: f,
+      contaId: _contaId!,
+      valor: valor,
+      data: _data,
+    );
+    if (naHora != null) {
+      agirNaHora(
+        context,
+        operacao: naHora,
+        feito: feito,
+        falhou: 'Não foi possível pagar a fatura.',
+        desfazer: () =>
+            ctrl.desfazerNaHora(naHora.mudanca.linhas.single.depois!),
+      );
+      Navigator.of(context).pop();
+      return;
+    }
+
+    // Fatura que ainda não existe no banco: a folha espera ela nascer.
     final ok = await ctrl.pagar(
       pagamentoId: _pagamentoId,
       fatura: f,
@@ -281,7 +304,7 @@ class _PayInvoiceSheetState extends State<PayInvoiceSheet> {
     scaffoldMessengerKey.currentState
       ?..clearSnackBars()
       ..showSnackBar(SnackBar(
-        content: Text('Pagamento de ${Fmt.money(valor)} registrado'),
+        content: Text(feito),
         duration: const Duration(seconds: 6),
         behavior: SnackBarBehavior.floating,
         persist: false,

@@ -272,7 +272,7 @@ void _menu(BuildContext context, RecurrenceModel r, CommitmentsController ctrl,
                 style: TextStyle(color: cores.apagado, fontSize: 12)),
             onTap: () {
               Navigator.of(ctx).pop();
-              ctrl.lancarNoMes(r);
+              ctrl.lancarNoMes(context, r);
             },
           ),
           ListTile(

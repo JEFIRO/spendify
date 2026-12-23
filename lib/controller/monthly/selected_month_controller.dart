@@ -13,6 +13,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:spendify/model/monthly/daily_spots.dart';
 import 'package:spendify/data/repositories/monthly_ledger_repository.dart';
 import 'package:spendify/model/monthly/monthly_transaction.dart';
+import 'package:spendify/services/mudancas.dart';
 
 /// Um ponto da linha de saldo: a transação e o saldo logo depois dela.
 class SelectedMonthController extends GetxController {
@@ -50,9 +51,15 @@ class SelectedMonthController extends GetxController {
   /// pinta por alguns instantes.
   final RxnString destacada = RxnString();
 
-  /// Cresce a cada carga. O AnimatedSwitcher usa como chave para animar a
-  /// troca de mês mesmo quando os números coincidem.
+  /// Cresce quando chega outro mês. O AnimatedSwitcher usa como chave para
+  /// animar a troca mesmo quando os números coincidem; no mesmo mês, o que
+  /// mudou conta do valor antigo ao novo.
   final RxInt geracao = 0.obs;
+  DateTime? _mesNaTela;
+
+  /// Cresce só quando o mês veio do banco. Contas e Cartões releem por aqui: o
+  /// que o cliente muda na tela eles já refazem sozinhos.
+  final RxInt cargas = 0.obs;
 
   // ── Limites de navegação ─────────────────────────────────────────────────
 
@@ -67,6 +74,8 @@ class SelectedMonthController extends GetxController {
   @override
   void onInit() {
     super.onInit();
+    // O controlador é um só e vive enquanto o app vive: o ouvinte também.
+    ever(Mudancas.instancia.versao, (_) => _recalcular());
     carregar();
   }
 
@@ -105,6 +114,7 @@ class SelectedMonthController extends GetxController {
   /// quem entrar depois não pode ver os números de quem saiu.
   void limpar() {
     _pedidos++;
+    _mesNaTela = null;
     transacoes.clear();
     pontos.clear();
     pontosPrevistos.clear();
@@ -129,6 +139,22 @@ class SelectedMonthController extends GetxController {
     // O mesmo vale para duas cargas do mesmo mês: só a última pedida conta.
     if (mes != mesSelecionado.value || pedido != _pedidos) return;
 
+    _aplicar(mes, carregado);
+    carregando.value = false;
+    cargas.value++;
+  }
+
+  /// O cliente mudou um lançamento: o mês se refaz no mesmo quadro, com o que
+  /// já está em memória.
+  void _recalcular() {
+    if (_fonte case final MesRecalculavel fonte) {
+      final mes = mesSelecionado.value;
+      final refeito = fonte.recalcular(mes);
+      if (refeito != null) _aplicar(mes, refeito);
+    }
+  }
+
+  void _aplicar(DateTime mes, MesCarregado carregado) {
     final lista = carregado.transacoes.toList()
       ..sort((a, b) => a.data.compareTo(b.data));
     final inicial = carregado.saldoInicial;
@@ -168,8 +194,10 @@ class SelectedMonthController extends GetxController {
     previsto.value = corrente + somaPendentes;
     receitasDoMes.value = entradas;
     despesasDoMes.value = saidas;
-    geracao.value++;
-    carregando.value = false;
+    if (mes != _mesNaTela) {
+      _mesNaTela = mes;
+      geracao.value++;
+    }
   }
 
   /// Transações agrupadas por dia, do mais recente para o mais antigo, com as

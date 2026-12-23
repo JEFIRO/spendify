@@ -28,10 +28,21 @@ class AllTransactionsController extends GetxController {
     return seen.toList()..sort();
   }
 
+  Worker? _mudancas;
+
   @override
   void onInit() {
     super.onInit();
+    // O que muda com a lista aberta (excluir, editar) muda aqui também.
+    _mudancas = ever(homeController.allTransactions,
+        (_) => _applyFilters(quantas: _displayCount));
     loadTransactions();
+  }
+
+  @override
+  void onClose() {
+    _mudancas?.dispose();
+    super.onClose();
   }
 
   void loadTransactions() {
@@ -84,7 +95,7 @@ class AllTransactionsController extends GetxController {
     _applyFilters();
   }
 
-  void _applyFilters() {
+  void _applyFilters({int quantas = _pageSize}) {
     final now = DateTime.now();
     final filter = selectedFilter.value;
     final month = specificMonth.value;
@@ -139,7 +150,7 @@ class AllTransactionsController extends GetxController {
     _allFiltered
       ..clear()
       ..addAll(result);
-    _displayCount = _pageSize;
+    _displayCount = quantas;
     _commitPage();
   }
 

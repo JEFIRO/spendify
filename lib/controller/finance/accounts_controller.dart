@@ -6,14 +6,13 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:spendify/data/repositories/finance_repository.dart';
-import 'package:spendify/data/repositories/transaction_repository.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/model/finance_models.dart';
+import 'package:spendify/services/mudancas.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
 
 class AccountsController extends GetxController {
   final _repo = FinanceRepository();
-  final _tx = TransactionRepository();
 
   final RxList<AccountModel> contas = <AccountModel>[].obs;
   final RxBool carregando = false.obs;
@@ -22,16 +21,36 @@ class AccountsController extends GetxController {
   double get saldoTotal =>
       contas.fold<double>(0, (soma, c) => soma + (c.balance ?? 0));
 
+  /// Como a view respondeu, e de quando é.
+  var _lidas = const <AccountModel>[];
+  var _lidoEm = 0;
+  Worker? _mudancas;
+
   @override
   void onInit() {
     super.onInit();
+    _mudancas = ever(Mudancas.instancia.versao, (_) => _refazer());
     carregar();
+  }
+
+  @override
+  void onClose() {
+    _mudancas?.dispose();
+    super.onClose();
+  }
+
+  void _refazer() {
+    final mudancas = Mudancas.instancia.depoisDe(_lidoEm);
+    contas.assignAll(_lidas.map((c) => c.comSaldo(mudancas)));
   }
 
   Future<void> carregar() async {
     carregando.value = true;
     try {
-      contas.value = await _repo.accountsWithBalance();
+      final (lidas, em) = await datado(_repo.accountsWithBalance);
+      _lidas = lidas;
+      _lidoEm = em;
+      _refazer();
     } catch (e) {
       debugPrint('AccountsController: falha ao carregar — $e');
       CustomToast.errorToast('Erro', 'Não foi possível carregar as contas.');
@@ -78,37 +97,6 @@ class AccountsController extends GetxController {
     } catch (e) {
       debugPrint('AccountsController: falha ao arquivar — $e');
       CustomToast.errorToast('Erro', 'Não foi possível arquivar.');
-    }
-  }
-
-  /// Transferência entre contas próprias. Não entra em receita nem despesa —
-  /// ver supabase/tests/0003_write_rules.sql.
-  Future<bool> transferir({
-    required String deId,
-    required String paraId,
-    required double valor,
-    required DateTime data,
-  }) async {
-    salvando.value = true;
-    try {
-      await _tx.transferBetweenAccounts(
-        fromAccountId: deId,
-        toAccountId: paraId,
-        amount: valor,
-        date: data,
-      );
-      await carregar();
-      CustomToast.successToast('Pronto', 'Transferência registrada.');
-      return true;
-    } on ArgumentError catch (e) {
-      CustomToast.errorToast('Não deu', e.message.toString());
-      return false;
-    } catch (e) {
-      debugPrint('AccountsController: falha na transferência — $e');
-      CustomToast.errorToast('Erro', 'Não foi possível transferir.');
-      return false;
-    } finally {
-      salvando.value = false;
     }
   }
 }

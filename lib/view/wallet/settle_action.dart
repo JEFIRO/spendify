@@ -1,25 +1,36 @@
-// Efetivar, com o diálogo quando é preciso, e desfazer.
+// Efetivar, com o diálogo quando é preciso, e voltar para pendente.
 //
 // Um lugar só. O ícone de status da lista, o checkbox "Efetivada" do menu e
-// o switch "Pendente" dos detalhes chamam esta função — se a regra mudar,
+// o switch "Pendente" dos detalhes chamam estas funções — se a regra mudar,
 // muda nos três ao mesmo tempo. A decisão em si é de settlement.dart; aqui
-// ficam a conversa com o cliente e o aviso de que deu certo.
+// ficam a conversa com o cliente e a operação que vai para a fila.
+//
+// Nenhuma das duas espera a rede: a linha muda na tela no mesmo quadro, e a
+// SnackBar oferece "Desfazer".
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import 'package:spendify/controller/monthly/selected_month_controller.dart';
 import 'package:spendify/data/repositories/settlement_repository.dart';
 import 'package:spendify/model/transaction_model.dart';
 import 'package:spendify/model/wallet/entry_form.dart';
+import 'package:spendify/model/wallet/mudanca.dart';
 import 'package:spendify/model/wallet/settlement.dart';
+import 'package:spendify/services/fila_de_operacoes.dart';
+import 'package:spendify/services/mudancas.dart';
+import 'package:spendify/view/shared/acao_imediata.dart';
+import 'package:uuid/uuid.dart';
 
 const _fundoDoDialogo = Color(0xFF1E1E1E);
 const _cinzaTexto = Color(0xFFB0B0B0);
 
-final _repo = SettlementRepository();
+/// O banco que efetiva. Os testes põem um de mentira aqui.
+@visibleForTesting
+SettlementGateway bancoDeEfetivacao = SettlementRepository();
 
-/// Efetiva `t`. Devolve a linha que passou a valer, ou null se o cliente
-/// desistiu ou algo falhou — a tela só recarrega quando volta algo.
+/// Efetiva `t` na hora. Devolve a linha como ela passa a aparecer, ou null se o
+/// cliente desistiu, se falta a conta ou se `t` ainda está gravando.
 Future<TransactionModel?> efetivar(
   BuildContext context, {
   required TransactionModel t,
@@ -41,60 +52,101 @@ Future<TransactionModel?> efetivar(
     vencimento: t.dueDate ?? t.date,
     hoje: DateTime.now(),
     ehFixa: t.ehFixa,
+    mesNaTela: Get.isRegistered<SelectedMonthController>()
+        ? Get.find<SelectedMonthController>().mesSelecionado.value
+        : null,
   );
 
   final modo = switch (plano) {
     EfetivarDireto(:final modo) => modo,
     PerguntarOndeContabilizar() => await _perguntar(context, plano, tipo),
   };
-  if (modo == null) return null;
+  if (modo == null || !context.mounted) return null;
 
-  try {
-    final nova = await _repo.efetivar(t.id!, modo);
-    await HapticFeedback.lightImpact();
-    if (context.mounted) _avisarEfetivada(context, nova, tipo);
-    return nova;
-  } catch (e) {
-    debugPrint('efetivar: $e');
-    if (context.mounted) {
-      _avisar(context, 'Não deu para efetivar. Tente de novo.');
-    }
-    return null;
-  }
+  final op = _operacaoDeEfetivar(t, modo);
+  final foi = agirNaHora(
+    context,
+    operacao: op,
+    feito: '${tipo.substantivo} efetivada',
+    falhou: 'Não deu para efetivar.',
+    cor: tipo.destaque,
+    desfazer: () => _operacaoDeDesfazer(_como(op.mudanca), acao: 'desfazer'),
+  );
+  return foi ? TransactionModel.fromJson(_como(op.mudanca)) : null;
 }
 
-/// Volta uma efetivada para pendente, com confirmação.
+/// Volta uma efetivada para pendente, na hora e sem perguntar: o "Desfazer" é a
+/// rede de proteção.
 Future<TransactionModel?> voltarParaPendente(
   BuildContext context, {
   required TransactionModel t,
   required TransactionType tipo,
 }) async {
-  final confirmou = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => _Dialogo(
-      titulo: 'Voltar para pendente?',
-      texto: 'O valor sai do saldo da conta e ${tipo.artigoSubstantivo} volta '
-          'a contar como ${tipo.ehReceita ? 'prevista' : 'previsto'}.',
-      acoes: [
-        _BotaoTexto('Cancelar', () => Navigator.of(ctx).pop(false)),
-        _BotaoPilula('Voltar para pendente', tipo.destaque,
-            () => Navigator.of(ctx).pop(true)),
-      ],
-    ),
+  final op = _operacaoDeDesfazer(t.toLinha(), acao: _situacao);
+  final foi = agirNaHora(
+    context,
+    operacao: op,
+    feito: '${tipo.substantivo} voltou para pendente',
+    falhou: 'Não deu para voltar para pendente.',
+    cor: tipo.destaque,
+    desfazer: () => _operacaoDeRefazer(t, _como(op.mudanca)),
   );
-  if (confirmou != true) return null;
+  return foi ? TransactionModel.fromJson(_como(op.mudanca)) : null;
+}
 
-  try {
-    final volta = await _repo.desfazer(t.id!);
-    await HapticFeedback.lightImpact();
-    return volta;
-  } catch (e) {
-    debugPrint('voltarParaPendente: $e');
-    if (context.mounted) {
-      _avisar(context, 'Não deu para desfazer. Tente de novo.');
-    }
-    return null;
-  }
+/// O nome da ação do ícone de status: é por ele que a fila ignora o segundo
+/// toque enquanto o primeiro está gravando.
+const _situacao = 'situação';
+
+/// A linha como a operação a deixou: a prevista e, depois, a do servidor.
+Linha _como(Mudanca m) => m.linhas.single.depois!;
+
+String _noServidor(String id) => Mudancas.instancia.idNoServidor(id);
+
+Operacao _operacaoDeEfetivar(TransactionModel t, ModoDeEfetivacao modo) {
+  final id = t.id!;
+  return Operacao(
+    _situacao,
+    linhas: linhasAoEfetivar(
+      t.toLinha(),
+      modo,
+      hoje: DateTime.now(),
+      idProvisorio: const Uuid().v4(),
+    ),
+    gravar: () async =>
+        [(await bancoDeEfetivacao.efetivar(_noServidor(id), modo)).toLinha()],
+    jaGravada: () => _seHouver(bancoDeEfetivacao.efetivadaDe(_noServidor(id))),
+  );
+}
+
+Operacao _operacaoDeDesfazer(Linha atual, {required String acao}) {
+  final linhas = linhasAoDesfazer(atual);
+  final id = atual['id'] as String;
+  final original = linhas.single.depois!['id'] as String;
+  return Operacao(
+    acao,
+    linhas: linhas,
+    gravar: () async =>
+        [(await bancoDeEfetivacao.desfazer(_noServidor(id))).toLinha()],
+    jaGravada: () => _seHouver(bancoDeEfetivacao.pendente(original)),
+  );
+}
+
+/// O "Desfazer" de quem voltou para pendente: a efetivação volta como era.
+Operacao _operacaoDeRefazer(TransactionModel efetivada, Linha pendente) {
+  final id = pendente['id'] as String;
+  return Operacao(
+    'desfazer',
+    linhas: [LinhaMudada(antes: pendente, depois: efetivada.toLinha())],
+    gravar: () async =>
+        [(await bancoDeEfetivacao.refazer(id, efetivada)).toLinha()],
+    jaGravada: () => _seHouver(bancoDeEfetivacao.efetivadaDe(id)),
+  );
+}
+
+Future<List<Linha?>?> _seHouver(Future<TransactionModel?> busca) async {
+  final t = await busca;
+  return t == null ? null : [t.toLinha()];
 }
 
 /// O diálogo da seção 2(b): onde essa efetivação vai contar.
@@ -136,44 +188,6 @@ Future<ModoDeEfetivacao?> _perguntar(
     ),
   );
 }
-
-void _avisarEfetivada(
-    BuildContext context, TransactionModel nova, TransactionType tipo) {
-  final messenger = ScaffoldMessenger.of(context);
-  messenger.clearSnackBars();
-  messenger.showSnackBar(SnackBar(
-    content: Text('${tipo.substantivo} efetivada'),
-    duration: const Duration(seconds: 5),
-    behavior: SnackBarBehavior.floating,
-    action: SnackBarAction(
-      label: 'Desfazer',
-      textColor: tipo.destaque,
-      onPressed: () async {
-        try {
-          await _repo.desfazer(nova.id!);
-          _aoDesfazer?.call();
-        } catch (e) {
-          debugPrint('desfazer: $e');
-        }
-      },
-    ),
-  ));
-}
-
-/// Quem está na tela diz o que fazer depois do "Desfazer". É um ponteiro só
-/// porque só existe uma tela por vez mostrando a SnackBar.
-VoidCallback? _aoDesfazer;
-
-/// Quem está na frente recebe o "Desfazer": a lista enquanto é ela a tela
-/// aberta, a de detalhes enquanto está por cima. Devolve o anterior, para a
-/// tela de cima restaurar ao sair.
-VoidCallback? assumirDesfazer(VoidCallback? f) {
-  final antes = _aoDesfazer;
-  _aoDesfazer = f;
-  return antes;
-}
-
-set aoDesfazerEfetivacao(VoidCallback? f) => _aoDesfazer = f;
 
 void _avisar(BuildContext context, String texto) {
   ScaffoldMessenger.of(context)
