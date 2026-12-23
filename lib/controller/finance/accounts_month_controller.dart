@@ -8,6 +8,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:spendify/controller/monthly/selected_month_controller.dart';
 import 'package:spendify/data/repositories/accounts_repository.dart';
 import 'package:spendify/data/repositories/transaction_repository.dart';
@@ -282,10 +283,15 @@ class AccountsMonthController extends GetxController {
         amount: valor,
         date: data,
       );
+      final linhas = [
+        for (final p in pernas) LinhaMudada(depois: p.toLinha()),
+      ];
       mudarNaHora(
         context,
         'salvar',
-        [for (final p in pernas) LinhaMudada(depois: p.toLinha())],
+        linhas,
+        gravar: () =>
+            audited('transferir', () => TransactionRepository().gravar(linhas)),
         feito: 'Transferência registrada',
         falhou: 'Não foi possível transferir.',
       );

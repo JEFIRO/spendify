@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/model/group_model.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
@@ -62,7 +63,8 @@ class GroupsController extends GetxController {
     }
   }
 
-  Future<GroupModel?> createGroup(String name, String emoji) async {
+  Future<GroupModel?> createGroup(String name, String emoji) =>
+      audited('criar_grupo', () async {
     try {
       final uid = supabaseC.auth.currentUser?.id;
       if (uid == null) return null;
@@ -92,13 +94,14 @@ class GroupsController extends GetxController {
       await fetchGroups();
       return group;
     } catch (e) {
+      AuditLogger.marcarFalha(e);
       debugPrint('GroupsController.createGroup error: $e');
       CustomToast.errorToast('Erro', 'Não foi possível criar o grupo');
       return null;
     }
-  }
+  });
 
-  Future<bool> joinGroup(String code) async {
+  Future<bool> joinGroup(String code) => audited('entrar_no_grupo', () async {
     try {
       final uid = supabaseC.auth.currentUser?.id;
       if (uid == null) return false;
@@ -140,13 +143,14 @@ class GroupsController extends GetxController {
       CustomToast.successToast('Entrou!', 'Você entrou em ${res['name']}');
       return true;
     } catch (e) {
+      AuditLogger.marcarFalha(e);
       debugPrint('GroupsController.joinGroup error: $e');
       CustomToast.errorToast('Erro', 'Não foi possível entrar no grupo');
       return false;
     }
-  }
+  });
 
-  Future<void> leaveGroup(String groupId) async {
+  Future<void> leaveGroup(String groupId) => audited('sair_do_grupo', () async {
     try {
       final uid = supabaseC.auth.currentUser?.id;
       if (uid == null) return;
@@ -191,10 +195,11 @@ class GroupsController extends GetxController {
       groups.removeWhere((g) => g.id == groupId);
       CustomToast.successToast('Saiu do grupo', 'Você saiu do grupo');
     } catch (e) {
+      AuditLogger.marcarFalha(e);
       debugPrint('GroupsController.leaveGroup error: $e');
       CustomToast.errorToast('Erro', 'Não foi possível sair do grupo');
     }
-  }
+  });
 
   // ── Helpers ──────────────────────────────────────────────────────────────────
 

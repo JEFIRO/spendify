@@ -11,6 +11,8 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:spendify/auditoria/audit_logger.dart';
+import 'package:spendify/auditoria/redactor.dart';
 import 'package:spendify/controller/finance/accounts_controller.dart';
 import 'package:spendify/controller/finance/cards_controller.dart';
 import 'package:spendify/controller/monthly/selected_month_controller.dart';
@@ -352,11 +354,19 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
       }
 
       if (!mounted) return;
+      final nome = widget.tipo.ehReceita ? 'salvar_receita' : 'salvar_despesa';
       _mostrarEFechar(
         'salvar',
         linhas,
         base,
-        gravar: parcelada ? () => _gravarParcelas(cartao, base, linhas) : null,
+        // Um toque em salvar é uma ação só, mesmo quando vira doze linhas.
+        gravar: () => audited(
+          nome,
+          dados: {'faixa_valor': Redactor.faixaDeValor(valor)},
+          () => parcelada
+              ? _gravarParcelas(cartao, base, linhas)
+              : _repo.gravar(linhas),
+        ),
       );
     } catch (e) {
       debugPrint('NewEntryScreen: falha ao salvar — $e');
@@ -493,12 +503,12 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
       // O molde vai junto, senão o mês seguinte nasceria com os dados antigos.
       // Ele não volta com as linhas, e por isso aqui não há "Desfazer".
       comDesfazer: false,
-      gravar: () async {
+      gravar: () => audited('editar_lancamento', () async {
         final ficaram = await _repo.gravar(linhas);
         await FinanceRepository()
             .updateRecurrence(t.recurrenceId!, moldeAtualizado(campos));
         return ficaram;
-      },
+      }, dados: {'entidade_id': t.id}),
     );
   }
 

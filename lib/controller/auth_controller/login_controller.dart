@@ -7,8 +7,10 @@ import 'package:flutter_dotenv/flutter_dotenv.dart' as dotenv;
 import 'package:get/get.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
+import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/routes/app_pages.dart';
+import 'package:spendify/view/diagnostico/termo_do_piloto.dart';
 import 'package:spendify/view/professional/professional_home.dart';
 import 'package:spendify/widgets/bottom_navigation.dart';
 
@@ -27,7 +29,8 @@ class LoginController extends GetxController {
   /// oferecia os provedores sociais. O painel profissional inteiro ficava
   /// inalcançável pela interface — existia no banco e não existia para
   /// ninguém.
-  Future<void> signInWithEmail(String email, String senha) async {
+  Future<void> signInWithEmail(String email, String senha) =>
+      audited('entrar_com_email', () async {
     if (email.trim().isEmpty || senha.isEmpty) {
       CustomToast.errorToast('Faltou algo', 'Preencha e-mail e senha.');
       return;
@@ -40,6 +43,7 @@ class LoginController extends GetxController {
       );
       await _navigateAfterAuth();
     } on AuthException catch (e) {
+      AuditLogger.marcarFalha(e);
       debugPrint('LoginController.signInWithEmail: ${e.message}');
       CustomToast.errorToast(
         'Não entrou',
@@ -48,14 +52,15 @@ class LoginController extends GetxController {
             : e.message,
       );
     } catch (e) {
+      AuditLogger.marcarFalha(e);
       debugPrint('LoginController.signInWithEmail: $e');
       CustomToast.errorToast('Não entrou', 'Tente de novo em instantes.');
     } finally {
       isPasswordLoading.value = false;
     }
-  }
+  });
 
-  Future<void> signInWithGoogle() async {
+  Future<void> signInWithGoogle() => audited('entrar_com_google', () async {
     isGoogleLoading.value = true;
     try {
       final serverClientId = dotenv.dotenv.env['GOOGLE_SERVER_CLIENT_ID'];
@@ -88,12 +93,13 @@ class LoginController extends GetxController {
       isGoogleLoading.value = false;
       await _navigateAfterAuth();
     } catch (e) {
+      AuditLogger.marcarFalha(e);
       isGoogleLoading.value = false;
       CustomToast.errorToast('Falha ao entrar', e.toString());
     }
-  }
+  });
 
-  Future<void> signInWithApple() async {
+  Future<void> signInWithApple() => audited('entrar_com_apple', () async {
     isAppleLoading.value = true;
     try {
       final rawNonce = _generateNonce();
@@ -119,6 +125,7 @@ class LoginController extends GetxController {
       isAppleLoading.value = false;
       await _navigateAfterAuth();
     } catch (e) {
+      AuditLogger.marcarFalha(e);
       isAppleLoading.value = false;
       if (e is SignInWithAppleAuthorizationException &&
           e.code == AuthorizationErrorCode.canceled) {
@@ -126,12 +133,13 @@ class LoginController extends GetxController {
       }
       CustomToast.errorToast('Falha ao entrar', e.toString());
     }
-  }
+  });
 
   Future<void> _navigateAfterAuth() async {
     final user = supabaseC.auth.currentUser;
     if (user == null) return;
     final userId = user.id;
+    await pedirTermoSePreciso();
 
     // Profissional vai direto ao painel dele.
     //

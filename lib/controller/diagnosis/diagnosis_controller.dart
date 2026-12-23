@@ -10,6 +10,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:spendify/data/repositories/finance_repository.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/model/finance_models.dart';
@@ -176,7 +177,7 @@ class DiagnosisController extends GetxController {
   /// pode voltar a oferecê-lo depois, em vez de dar o cliente por diagnosticado.
   void pular() => Get.offAll(() => const BottomNav());
 
-  Future<void> salvar() async {
+  Future<void> salvar() => audited('salvar_diagnostico', () async {
     if (!rendaValida) {
       currentStep.value = 0;
       pageController.jumpToPage(0);
@@ -261,10 +262,11 @@ class DiagnosisController extends GetxController {
 
       Get.offAll(() => const BottomNav());
     } catch (e) {
+      AuditLogger.marcarFalha(e);
       debugPrint('Diagnóstico: falha ao salvar — $e');
       CustomToast.errorToast('Erro', 'Não foi possível salvar o diagnóstico.');
     } finally {
       isSaving.value = false;
     }
-  }
+  });
 }

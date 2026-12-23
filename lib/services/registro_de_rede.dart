@@ -1,8 +1,12 @@
 // O que o app pede ao Supabase, visto do aparelho.
 //
-// Existe para medir, não para o cliente: `main.dart` só o instala em debug e
-// profile, e o build de release sai sem ele. Cada chamada guarda tabela ou RPC,
-// filtros, status, duração, bytes já descomprimidos e a tela que estava aberta.
+// É a única escuta de rede do app, e serve a dois: à medição de desempenho e à
+// auditoria do piloto. Cada chamada tem tabela ou RPC, filtros, status, duração,
+// bytes já descomprimidos e a tela que estava aberta.
+//
+// Em release a lista e os filtros não existem: filtro leva dado do cliente
+// (descrição, valor), e só a auditoria escuta, sem ele.
+//
 // O console do DevTools mostra uma linha por chamada (canal "rede"), e o
 // roteiro de integration_test/ lê a lista inteira.
 
@@ -10,6 +14,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:developer' as developer;
 
+import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 
@@ -29,7 +34,11 @@ class ChamadaDeRede {
   int status = 0;
   int bytes = 0;
 
-  ChamadaDeRede._(this.metodo, this.alvo, this.filtros, this.tela)
+  /// O que a auditoria pendurou aqui: a ação que pediu esta chamada.
+  final Object? marca;
+
+  ChamadaDeRede._(
+      this.metodo, this.alvo, this.filtros, this.tela, this.marca)
       : inicio = developer.Timeline.now;
 
   bool get emVoo => fim == null;
@@ -48,6 +57,10 @@ class RegistroDeRede extends http.BaseClient {
   /// O que o app está usando, quando há um.
   static RegistroDeRede? atual;
 
+  static Object? Function()? marcaDaChamada;
+  static void Function(ChamadaDeRede)? aoComecar;
+  static void Function(ChamadaDeRede)? aoTerminar;
+
   /// As mais antigas saem: uma sessão longa de debug não pode crescer sem fim.
   static const _limite = 2000;
 
@@ -61,16 +74,21 @@ class RegistroDeRede extends http.BaseClient {
     final c = ChamadaDeRede._(
       pedido.method,
       _alvo(pedido.url),
-      _filtros(pedido.url),
+      kReleaseMode ? '' : _filtros(pedido.url),
       Get.currentRoute,
+      marcaDaChamada?.call(),
     );
-    chamadas.addLast(c);
-    if (chamadas.length > _limite) chamadas.removeFirst();
+    if (!kReleaseMode) {
+      chamadas.addLast(c);
+      if (chamadas.length > _limite) chamadas.removeFirst();
+    }
+    aoComecar?.call(c);
 
     void terminar() {
       if (!c.emVoo) return;
       c.fim = developer.Timeline.now;
-      developer.log('$c', name: 'rede');
+      if (!kReleaseMode) developer.log('$c', name: 'rede');
+      aoTerminar?.call(c);
     }
 
     try {

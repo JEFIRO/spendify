@@ -4,6 +4,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/routes/app_pages.dart';
 import 'package:spendify/widgets/bottom_navigation.dart';
@@ -73,7 +74,7 @@ class OnboardingController extends GetxController {
     }
   }
 
-  Future<void> _save() async {
+  Future<void> _save() => audited('concluir_onboarding', () async {
     isSaving.value = true;
     try {
       final userId = supabaseC.auth.currentUser?.id;
@@ -100,14 +101,15 @@ class OnboardingController extends GetxController {
       // que o PRD pede. Quem não quiser preencher agora usa o "Pular" de lá.
       Get.offAllNamed(Routes.DIAGNOSIS);
     } catch (e) {
+      AuditLogger.marcarFalha(e);
       debugPrint('Onboarding save error: $e');
       CustomToast.errorToast('Erro', 'Não foi possível salvar. Tente de novo.');
     } finally {
       isSaving.value = false;
     }
-  }
+  });
 
-  Future<void> skip() async {
+  Future<void> skip() => audited('pular_onboarding', () async {
     isSaving.value = true;
     try {
       final userId = supabaseC.auth.currentUser?.id;
@@ -126,10 +128,11 @@ class OnboardingController extends GetxController {
       });
       Get.offAll(() => const BottomNav());
     } catch (e) {
+      AuditLogger.marcarFalha(e);
       debugPrint('Onboarding skip error: $e');
       Get.offAll(() => const BottomNav());
     } finally {
       isSaving.value = false;
     }
-  }
+  });
 }

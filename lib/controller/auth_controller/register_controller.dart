@@ -2,9 +2,11 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/routes/app_pages.dart';
 import 'package:spendify/services/erro_de_email.dart';
+import 'package:spendify/view/diagnostico/termo_do_piloto.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -72,7 +74,7 @@ class RegisterController extends GetxController {
   //   }
   // }
 
-  Future<void> register() async {
+  Future<void> register() => audited('criar_conta', () async {
     if (emailC.text.isNotEmpty &&
         passwordC.text.isNotEmpty &&
         nameC.text.isNotEmpty) {
@@ -91,6 +93,7 @@ class RegisterController extends GetxController {
             "email": emailC.text,
             "url": ""
           });
+          await pedirTermoSePreciso();
           Get.offAllNamed(Routes.ONBOARDING);
         } else if (res.user != null) {
           // Email confirmation required — trigger will create the users row.
@@ -100,6 +103,7 @@ class RegisterController extends GetxController {
         }
         isLoading.value = false;
       } catch (e) {
+        AuditLogger.marcarFalha(e);
         isLoading.value = false;
         debugPrint("Error during registration: $e");
         CustomToast.errorToast("Não deu para criar a conta", erroDeEmail(e));
@@ -107,5 +111,5 @@ class RegisterController extends GetxController {
     } else {
       CustomToast.errorToast("Erro", "Preencha nome, e-mail e senha");
     }
-  }
+  });
 }

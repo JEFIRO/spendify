@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:spendify/data/repositories/finance_repository.dart';
 import 'package:spendify/data/repositories/transaction_repository.dart';
 import 'package:spendify/main.dart';
@@ -23,7 +24,7 @@ class RecurrenceRunner {
   /// cliente troca de aparelho, ou quando ele apaga uma ocorrência de
   /// propósito e ela volta sozinha. Perguntar ao banco o que já existe
   /// acerta nos três casos.
-  static Future<int> gerarDoMes() async {
+  static Future<int> gerarDoMes() => audited('gerar_contas_fixas', () async {
     if (supabaseC.auth.currentUser == null) return 0;
 
     try {
@@ -55,12 +56,13 @@ class RecurrenceRunner {
       }
       return criadas;
     } catch (e) {
+      AuditLogger.marcarFalha(e);
       // Falhar aqui não pode travar a abertura do app: a geração é uma
       // conveniência, e o cliente ainda tem "Lançar neste mês" na mão.
       debugPrint('RecurrenceRunner: $e');
       return 0;
     }
-  }
+  });
 
   /// Quais recorrências ainda faltam gerar hoje.
   ///

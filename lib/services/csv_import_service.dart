@@ -63,6 +63,9 @@ class CsvMapa {
 /// vírgula lida como ponto, valor negativo entendido como receita. Separado
 /// da tela e do banco, dá para testar cada formato antes de o cliente ver.
 class CsvImportService {
+  static const dataNaoEntendida = 'Data não entendida';
+  static const valorNaoEntendido = 'Valor não entendido';
+
   /// O separador mais provável.
   ///
   /// Extrato brasileiro costuma vir com ponto e vírgula, porque a vírgula
@@ -242,14 +245,14 @@ class CsvImportService {
 
       if (data == null) {
         return CsvLinha(
-            bruto: bruto, descricao: descricao, problema: 'Data não entendida');
+            bruto: bruto, descricao: descricao, problema: dataNaoEntendida);
       }
       if (valor == null || valor == 0) {
         return CsvLinha(
             data: data,
             bruto: bruto,
             descricao: descricao,
-            problema: 'Valor não entendido');
+            problema: valorNaoEntendido);
       }
       if (descricao.isEmpty) {
         return CsvLinha(

@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -50,10 +53,11 @@ class NotificationService {
         ),
       );
 
-      await _plugin
+      final pode = await _plugin
           .resolvePlatformSpecificImplementation<
               AndroidFlutterLocalNotificationsPlugin>()
           ?.requestNotificationsPermission();
+      if (pode != null) unawaited(AuditLogger.permissao('notificacao', pode));
 
       _initialized = true;
     } catch (e) {
@@ -93,6 +97,7 @@ class NotificationService {
     if (!_initialized) return;
     try {
       await _plugin.show(id, titulo, corpo, _detalhesPrd);
+      AuditLogger.registrar('alerta', ok: true, dados: {'alerta': 'outro'});
     } catch (e) {
       debugPrint('mostrarAgora($id): $e');
     }
@@ -154,6 +159,7 @@ class NotificationService {
           iOS: DarwinNotificationDetails(),
         ),
       );
+      AuditLogger.registrar('alerta', ok: true, dados: {'alerta': 'orcamento'});
     } catch (e) {
       debugPrint('showBudgetAlert error: $e');
     }
@@ -409,6 +415,7 @@ class NotificationService {
           iOS: DarwinNotificationDetails(),
         ),
       );
+      AuditLogger.registrar('alerta', ok: true, dados: {'alerta': 'marco'});
     } catch (e) {
       debugPrint('showMilestone error: $e');
     }
@@ -440,6 +447,7 @@ class NotificationService {
           iOS: DarwinNotificationDetails(),
         ),
       );
+      AuditLogger.registrar('alerta', ok: true, dados: {'alerta': 'pico_de_gasto'});
     } catch (e) {
       debugPrint('showSpendSpike error: $e');
     }
@@ -468,6 +476,7 @@ class NotificationService {
           iOS: DarwinNotificationDetails(),
         ),
       );
+      AuditLogger.registrar('alerta', ok: true, dados: {'alerta': 'divisao'});
     } catch (e) {
       debugPrint('showSplitAlert error: $e');
     }

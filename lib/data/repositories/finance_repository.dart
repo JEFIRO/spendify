@@ -1,3 +1,4 @@
+import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/model/finance/card_invoice.dart';
 import 'package:spendify/model/finance_models.dart';
@@ -40,14 +41,16 @@ class FinanceRepository {
         .toList());
   }
 
-  Future<AccountModel> createAccount(AccountModel a) async {
+  Future<AccountModel> createAccount(AccountModel a) =>
+      audited('criar_conta_bancaria', () async {
     final row =
         await supabaseC.from('accounts').insert(a.toInsert()).select().single();
     return AccountModel.fromJson(row);
-  }
+  });
 
   Future<void> archiveAccount(String id) =>
-      supabaseC.from('accounts').update({'archived': true}).eq('id', id);
+      audited('arquivar_conta', () =>
+          supabaseC.from('accounts').update({'archived': true}).eq('id', id));
 
   // ─────────────────────────────────────────────────────────── cartões
 
@@ -68,11 +71,12 @@ class FinanceRepository {
     return row == null ? null : CardModel.fromJson(row);
   }
 
-  Future<CardModel> createCard(CardModel c) async {
+  Future<CardModel> createCard(CardModel c) =>
+      audited('criar_cartao', () async {
     final row =
         await supabaseC.from('cards').insert(c.toInsert()).select().single();
     return CardModel.fromJson(row);
-  }
+  });
 
   // ─────────────────────────────────────────────────────────── faturas
 
@@ -187,11 +191,12 @@ class FinanceRepository {
     return rows.map<DebtModel>((r) => DebtModel.fromJson(r)).toList();
   }
 
-  Future<DebtModel> createDebt(DebtModel d) async {
+  Future<DebtModel> createDebt(DebtModel d) =>
+      audited('criar_divida', () async {
     final row =
         await supabaseC.from('debts').insert(d.toInsert()).select().single();
     return DebtModel.fromJson(row);
-  }
+  });
 
   // ───────────────────────────────────────────────────────── recorrências
 
@@ -204,30 +209,33 @@ class FinanceRepository {
         .toList();
   }
 
-  Future<RecurrenceModel> createRecurrence(RecurrenceModel r) async {
+  Future<RecurrenceModel> createRecurrence(RecurrenceModel r) =>
+      audited('criar_conta_fixa', () async {
     final row = await supabaseC
         .from('recurrences')
         .insert(r.toInsert())
         .select()
         .single();
     return RecurrenceModel.fromJson(row);
-  }
+  });
 
   Future<void> setRecurrenceActive(String id, bool ativa) =>
-      supabaseC.from('recurrences').update({'active': ativa}).eq('id', id);
+      audited('ligar_conta_fixa', () =>
+          supabaseC.from('recurrences').update({'active': ativa}).eq('id', id));
 
   /// Atualiza o molde que gera os meses que ainda não existem.
   ///
   /// Corrigir as ocorrências já criadas não basta: sem isto, o mês seguinte
   /// nasceria com os dados antigos.
-  Future<void> updateRecurrence(String id, Map<String, dynamic> campos) async {
+  Future<void> updateRecurrence(String id, Map<String, dynamic> campos) =>
+      audited('editar_conta_fixa', () async {
     if (campos.isEmpty) return;
     await supabaseC
         .from('recurrences')
         .update(campos)
         .eq('id', id)
         .eq('user_id', _uid);
-  }
+  });
 
   // ───────────────────────────────────────────────────────────── saldo
 

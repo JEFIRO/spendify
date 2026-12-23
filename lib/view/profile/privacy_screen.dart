@@ -4,6 +4,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/controller/privacy_controller.dart';
 import 'package:spendify/services/sair_da_conta.dart';
+import 'package:spendify/view/diagnostico/diagnostico_na_privacidade.dart';
 import 'package:spendify/view/profile/politica_privacidade.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
 
@@ -81,12 +82,17 @@ class PrivacyScreen extends StatelessWidget {
               ),
 
               const SizedBox(height: 28),
+              _Secao('Diagnóstico do piloto', textMuted),
+              const DiagnosticoNaPrivacidade(),
+
+              const SizedBox(height: 28),
               _Secao('Seus dados', textMuted),
               _Linha(
                 icon: PhosphorIconsLight.downloadSimple,
                 label: 'Exportar meus dados',
                 subtitle:
-                    'Tudo o que o app tem sobre você, em JSON e em planilha.',
+                    'Tudo o que o app tem sobre você, em JSON e em planilha. O '
+                    'diagnóstico tem uma exportação própria, acima.',
                 textPrimary: textPrimary,
                 textMuted: textMuted,
                 divColor: divColor,

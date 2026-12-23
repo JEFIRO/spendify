@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:spendify/controller/home_controller/home_controller.dart';
 import 'package:spendify/main.dart';
@@ -283,7 +284,7 @@ class SplitsController extends GetxController {
     required DateTime date,
     required Map<String, double> shares,
     String? notes,
-  }) async {
+  }) => audited('dividir_despesa', () async {
     isSubmitting.value = true;
     try {
       final uid = supabaseC.auth.currentUser?.id;
@@ -344,20 +345,21 @@ class SplitsController extends GetxController {
       CustomToast.successToast('Adicionado', 'Despesa dividida');
       return true;
     } catch (e) {
+      AuditLogger.marcarFalha(e);
       debugPrint('createSplit error: $e');
       CustomToast.errorToast('Erro', 'Não foi possível dividir a despesa');
       return false;
     } finally {
       isSubmitting.value = false;
     }
-  }
+  });
 
   // ── Settle share ──────────────────────────────────────────────────────────────
 
   Future<void> settleShare({
     required SplitShare share,
     required SplitModel split,
-  }) async {
+  }) => audited('quitar_cota', () async {
     try {
       final uid = supabaseC.auth.currentUser?.id;
       if (uid == null) return;
@@ -414,10 +416,11 @@ class SplitsController extends GetxController {
 
       CustomToast.successToast('Quitado', 'Cota marcada como quitada');
     } catch (e) {
+      AuditLogger.marcarFalha(e);
       debugPrint('settleShare error: $e');
       CustomToast.errorToast('Erro', 'Não foi possível quitar a cota');
     }
-  }
+  });
 
   // ── Balance computation ───────────────────────────────────────────────────────
 

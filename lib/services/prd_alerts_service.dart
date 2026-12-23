@@ -1,3 +1,4 @@
+import 'package:spendify/auditoria/audit_logger.dart';
 import '../model/finance_models.dart';
 import 'notification_service.dart';
 
@@ -147,6 +148,11 @@ class PrdAlertsService {
     for (final a in avisos) {
       await NotificationService.agendarPara(
         id: a.id, titulo: a.titulo, corpo: a.corpo, quando: a.quando);
+    }
+    if (avisos.isNotEmpty) {
+      AuditLogger.registrar('alerta',
+          ok: true,
+          dados: {'alerta': 'vencimento', 'agendados': avisos.length});
     }
     return avisos.length;
   }

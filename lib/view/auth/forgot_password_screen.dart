@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/services/erro_de_email.dart';
@@ -25,7 +26,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     super.dispose();
   }
 
-  Future<void> _sendReset() async {
+  Future<void> _sendReset() => audited('recuperar_senha', () async {
     final email = _emailCtrl.text.trim();
     if (email.isEmpty || !email.contains('@')) {
       CustomToast.errorToast('E-mail inválido', 'Digite um e-mail válido');
@@ -36,11 +37,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       await supabaseC.auth.resetPasswordForEmail(email);
       if (mounted) setState(() => _sent = true);
     } catch (e) {
+      AuditLogger.marcarFalha(e);
       CustomToast.errorToast('Não deu para enviar', erroDeEmail(e));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
-  }
+  });
 
   @override
   Widget build(BuildContext context) {

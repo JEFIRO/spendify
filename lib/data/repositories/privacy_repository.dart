@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:spendify/auditoria/audit_logger.dart';
 import '../../main.dart';
 
 /// As operações da seção 10 do PRD: auditoria, consentimento, preferências de
@@ -59,7 +60,8 @@ class PrivacyRepository {
     return rows.map<Map<String, dynamic>>(Map<String, dynamic>.from).toList();
   }
 
-  Future<void> aceitar(String tipo, String versao) async {
+  Future<void> aceitar(String tipo, String versao) =>
+      audited('aceitar_termo', () async {
     await supabaseC.from('consents').insert({
       'user_id': _uid,
       'tipo': tipo,
@@ -67,7 +69,7 @@ class PrivacyRepository {
     });
     await registrar(acao: 'aceitou_consentimento', entidade: 'consents',
         depois: {'tipo': tipo, 'versao': versao});
-  }
+  });
 
   // ------------------------------------------------- preferências de alerta
 
@@ -89,21 +91,23 @@ class PrivacyRepository {
     return Map<String, dynamic>.from(criado);
   }
 
-  Future<void> salvarPreferencia(String campo, bool valor) async {
+  Future<void> salvarPreferencia(String campo, bool valor) =>
+      audited('alterar_aviso', () async {
     await supabaseC.from('notification_preferences').update({
       campo: valor,
       'atualizado_em': DateTime.now().toIso8601String(),
     }).eq('user_id', _uid);
-  }
+  });
 
   // ------------------------------------------------------------- exportação
 
   /// Todos os dados do cliente, em JSON.
-  Future<Map<String, dynamic>> exportarTudo() async {
+  Future<Map<String, dynamic>> exportarTudo() =>
+      audited('exportar_dados', () async {
     final j = await supabaseC.rpc('export_my_data');
     await registrar(acao: 'exportou_dados', entidade: 'users');
     return Map<String, dynamic>.from(j as Map);
-  }
+  });
 
   String exportarTudoComoTexto(Map<String, dynamic> dados) =>
       const JsonEncoder.withIndent('  ').convert(dados);
@@ -111,8 +115,9 @@ class PrivacyRepository {
   // --------------------------------------------------------------- exclusão
 
   /// Apaga a conta e os dados. Não tem volta.
-  Future<Map<String, dynamic>> excluirConta() async {
+  Future<Map<String, dynamic>> excluirConta() =>
+      audited('excluir_conta', () async {
     final j = await supabaseC.rpc('delete_my_account');
     return Map<String, dynamic>.from(j as Map);
-  }
+  });
 }

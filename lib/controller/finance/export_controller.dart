@@ -1,6 +1,7 @@
 import 'package:get/get.dart';
 import 'package:printing/printing.dart';
 
+import 'package:spendify/auditoria/audit_logger.dart';
 import '../../data/repositories/plan_repository.dart';
 import '../../data/repositories/transaction_repository.dart';
 import '../../model/month_report_model.dart';
@@ -32,7 +33,7 @@ class ExportController extends GetxController {
     required MonthReport relatorio,
     required String nome,
     String? clientId,
-  }) async {
+  }) => audited('exportar_pdf', () async {
     if (exportando.value) return;
     exportando.value = true;
     try {
@@ -46,6 +47,7 @@ class ExportController extends GetxController {
       final transacoes =
           await _tx.todasDoMes(mes: relatorio.mes, userId: clientId);
 
+      final relogio = Stopwatch()..start();
       final bytes = await PdfReportService.gerar(
         r: relatorio,
         transacoes: transacoes,
@@ -55,15 +57,24 @@ class ExportController extends GetxController {
         revisado: plano.temProfissional && relatorio.liberado,
       );
 
+      AuditLogger.registrar('exportacao',
+          ok: true,
+          ms: relogio.elapsedMilliseconds,
+          dados: {
+            'linhas': transacoes.length,
+            'tamanho_kb': bytes.length ~/ 1024,
+          });
+
       final mes = relatorio.mes;
       final arquivo =
           'relatorio-${mes.year}-${mes.month.toString().padLeft(2, '0')}.pdf';
 
       await Printing.sharePdf(bytes: bytes, filename: arquivo);
     } catch (e) {
+      AuditLogger.marcarFalha(e);
       CustomToast.errorToast('Não deu para exportar', 'Tente de novo em instantes.');
     } finally {
       exportando.value = false;
     }
-  }
+  });
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:spendify/config/formatters.dart';
 import 'package:spendify/data/repositories/transaction_repository.dart';
 import 'package:spendify/main.dart';
@@ -45,7 +46,7 @@ class SavingsController extends GetxController {
     /// Conta onde o dinheiro guardado vai ficar. Sem ela, a contribuição sai
     /// da conta de origem sem destino registrado.
     String? savingsAccountId,
-  }) async {
+  }) => audited('criar_meta', () async {
     try {
       final userId = supabaseC.auth.currentUser?.id;
       if (userId == null) return;
@@ -77,10 +78,11 @@ class SavingsController extends GetxController {
       }
       CustomToast.successToast('Meta criada', 'Meta de poupança criada');
     } catch (e) {
+      AuditLogger.marcarFalha(e);
       debugPrint('Error adding savings goal: $e');
       CustomToast.errorToast('Erro', 'Não foi possível criar a meta');
     }
-  }
+  });
 
   /// Guardar dinheiro é transferência, não despesa.
   ///
@@ -93,7 +95,7 @@ class SavingsController extends GetxController {
     String goalId,
     double amount, {
     required String fromAccountId,
-  }) async {
+  }) => audited('guardar_na_meta', () async {
     try {
       final goal = goals.firstWhereOrNull((g) => g.id == goalId);
       if (goal == null) return;
@@ -125,20 +127,22 @@ class SavingsController extends GetxController {
             'entrou como despesa.');
       }
     } catch (e) {
+      AuditLogger.marcarFalha(e);
       debugPrint('Error updating savings: $e');
       CustomToast.errorToast('Erro', 'Não foi possível atualizar a meta');
     }
-  }
+  });
 
-  Future<void> deleteGoal(String goalId) async {
+  Future<void> deleteGoal(String goalId) => audited('excluir_meta', () async {
     try {
       await supabaseC.from('savings_goals').delete().eq('id', goalId);
       goals.removeWhere((g) => g.id == goalId);
       await NotificationService.cancelSavingsReminder(goalId);
       CustomToast.successToast('Excluído', 'Meta de poupança removida');
     } catch (e) {
+      AuditLogger.marcarFalha(e);
       debugPrint('Error deleting savings goal: $e');
       CustomToast.errorToast('Erro', 'Não foi possível excluir a meta');
     }
-  }
+  });
 }

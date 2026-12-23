@@ -112,6 +112,7 @@ Future<bool> abrirEdicao(
     BuildContext context, TransactionModel t, TransactionType tipo) async {
   final salvou = await Navigator.of(context).push<bool>(
     MaterialPageRoute(
+      settings: const RouteSettings(name: '/NewEntryScreen'),
       builder: (_) => NewEntryScreen(tipo: tipo, editando: t),
       fullscreenDialog: true,
     ),

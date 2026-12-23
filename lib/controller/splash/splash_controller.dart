@@ -4,6 +4,7 @@ import 'package:spendify/main.dart';
 import 'package:spendify/routes/app_pages.dart';
 import 'package:spendify/services/auto_settle_runner.dart';
 import 'package:spendify/services/recurrence_runner.dart';
+import 'package:spendify/view/diagnostico/termo_do_piloto.dart';
 import 'package:spendify/view/professional/professional_home.dart';
 import 'package:spendify/widgets/bottom_navigation.dart';
 
@@ -27,6 +28,7 @@ class SplashController extends GetxController {
     final session = supabaseC.auth.currentSession;
 
     if (session != null) {
+      await pedirTermoSePreciso();
       try {
         // Profissional não tem onboarding nem diagnóstico: ele não lança
         // dinheiro, revisa o de outros. Mandá-lo para o fluxo do cliente

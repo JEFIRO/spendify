@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:speech_to_text/speech_to_text.dart';
+import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/controller/home_controller/home_controller.dart';
 import 'package:spendify/controller/wallet_controller/wallet_controller.dart';
@@ -29,6 +32,9 @@ Future<String?> ouvirLancamento() async {
   } catch (_) {
     disponivel = false;
   }
+  final relogio = Stopwatch()..start();
+  final comPermissao = disponivel || await speech.hasPermission;
+  unawaited(AuditLogger.permissao('microfone', comPermissao));
 
   final isDark = Get.isDarkMode;
   final terminou = await Get.bottomSheet<bool>(
@@ -48,6 +54,24 @@ Future<String?> ouvirLancamento() async {
   if (speech.isListening) await speech.stop();
 
   final text = voiceText.value.trim();
+  // Só se funcionou e quanto levou. O texto não passa por aqui.
+  AuditLogger.registrar('importacao',
+      ok: text.isNotEmpty,
+      ms: relogio.elapsedMilliseconds,
+      dados: {
+        'fonte': 'audio',
+        if (text.isEmpty)
+          'motivo': !comPermissao
+              ? 'sem_permissao'
+              : !disponivel
+                  ? 'indisponivel'
+                  : switch (speech.lastError?.errorMsg) {
+                      'error_network' || 'error_network_timeout' => 'sem_rede',
+                      'error_speech_timeout' || 'error_no_match' => 'sem_fala',
+                      null => terminou == true ? 'sem_fala' : 'cancelado',
+                      _ => 'outro',
+                    },
+      });
   if (text.isEmpty) {
     if (terminou == true) {
       Get.snackbar('Não ouvi nada', 'Tente de novo ou lance à mão pelo "+".',

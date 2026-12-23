@@ -7,6 +7,7 @@
 // Depois disso a semente nunca mais roda — quem apagar "Lazer" porque não
 // usa não quer vê-la voltar no próximo arranque.
 
+import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/model/finance/category.dart';
 import 'package:spendify/model/finance/category_seed.dart';
@@ -63,7 +64,8 @@ class CategoriesRepository {
   }
 
   /// Escreve a lista inicial de um tipo. Só é chamada quando não há nenhuma.
-  Future<void> semear(TipoDeCategoria tipo) async {
+  Future<void> semear(TipoDeCategoria tipo) =>
+      audited('criar_categorias_iniciais', () async {
     final iniciais = categoriasIniciais(tipo);
 
     final criadas = await supabaseC.from('categories').insert([
@@ -90,10 +92,10 @@ class CategoriesRepository {
     if (filhas.isNotEmpty) {
       await supabaseC.from('subcategories').insert(filhas);
     }
-  }
+  });
 
   /// Cria uma categoria e devolve a linha criada, já com id.
-  Future<Categoria> criar(Categoria c) async {
+  Future<Categoria> criar(Categoria c) => audited('criar_categoria', () async {
     final linha = await supabaseC
         .from('categories')
         .insert({...c.toJson(), 'user_id': _uid})
@@ -108,44 +110,46 @@ class CategoriesRepository {
       Subcategoria(categoriaId: nova.id!, nome: 'Outros'),
     );
     return nova.copyWith(subcategorias: [padrao]);
-  }
+  });
 
-  Future<Subcategoria> criarSubcategoria(Subcategoria s) async {
+  Future<Subcategoria> criarSubcategoria(Subcategoria s) =>
+      audited('criar_subcategoria', () async {
     final linha = await supabaseC
         .from('subcategories')
         .insert({...s.toJson(), 'user_id': _uid})
         .select()
         .single();
     return Subcategoria.fromJson(linha);
-  }
+  });
 
-  Future<void> atualizar(Categoria c) async {
+  Future<void> atualizar(Categoria c) => audited('editar_categoria', () async {
     if (c.id == null) return;
     await supabaseC
         .from('categories')
         .update(c.toJson())
         .eq('id', c.id!)
         .eq('user_id', _uid);
-  }
+  });
 
   /// Apaga a categoria e, junto, as subcategorias dela (cascata no banco).
   ///
   /// Os lançamentos ficam: eles guardam o nome da categoria, não um id, e
   /// apagar o histórico de alguém porque a lista mudou seria perda de dado
   /// de verdade por causa de uma arrumação de tela.
-  Future<void> apagar(String id) async {
+  Future<void> apagar(String id) => audited('excluir_categoria', () async {
     await supabaseC
         .from('categories')
         .delete()
         .eq('id', id)
         .eq('user_id', _uid);
-  }
+  });
 
-  Future<void> apagarSubcategoria(String id) async {
+  Future<void> apagarSubcategoria(String id) =>
+      audited('excluir_subcategoria', () async {
     await supabaseC
         .from('subcategories')
         .delete()
         .eq('id', id)
         .eq('user_id', _uid);
-  }
+  });
 }

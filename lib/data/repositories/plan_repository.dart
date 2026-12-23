@@ -1,3 +1,4 @@
+import 'package:spendify/auditoria/audit_logger.dart';
 import '../../main.dart';
 import '../../model/plano.dart';
 
@@ -16,7 +17,9 @@ class PlanRepository {
         'p_user': userId ?? _uid,
       });
       if (j == null) return Plano.gratuito;
-      return Plano.fromJson(Map<String, dynamic>.from(j as Map));
+      final plano = Plano.fromJson(Map<String, dynamic>.from(j as Map));
+      if (userId == null) AuditLogger.plano(plano.codigo);
+      return plano;
     } catch (_) {
       return Plano.gratuito;
     }

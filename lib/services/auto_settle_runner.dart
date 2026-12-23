@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:spendify/data/repositories/settlement_repository.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/model/transaction_model.dart';
@@ -15,7 +16,8 @@ class AutoSettleRunner {
   static final _repo = SettlementRepository();
 
   /// Quantas foram efetivadas agora.
-  static Future<int> rodar({DateTime? hoje}) async {
+  static Future<int> rodar({DateTime? hoje}) =>
+      audited('efetivar_sozinho', () async {
     final uid = supabaseC.auth.currentUser?.id;
     if (uid == null) return 0;
 
@@ -46,9 +48,10 @@ class AutoSettleRunner {
       }
       return feitas;
     } catch (e) {
+      AuditLogger.marcarFalha(e);
       // Falhar aqui não trava a abertura: o cliente ainda efetiva na mão.
       debugPrint('AutoSettleRunner: $e');
       return 0;
     }
-  }
+  });
 }

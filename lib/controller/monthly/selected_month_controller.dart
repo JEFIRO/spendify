@@ -8,6 +8,7 @@
 // GetX porque é o que o projeto inteiro já usa (controller por feature).
 
 import 'package:get/get.dart';
+import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:spendify/data/monthly_source.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:spendify/model/monthly/daily_spots.dart';
@@ -100,7 +101,7 @@ class SelectedMonthController extends GetxController {
     if (alvo == mesSelecionado.value) return;
     mesSelecionado.value = alvo;
     destacada.value = null;
-    carregar();
+    audited('trocar_de_mes', carregar);
   }
 
   void destacar(String? id) => destacada.value = id;

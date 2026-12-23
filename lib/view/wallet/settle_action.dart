@@ -11,6 +11,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:spendify/controller/monthly/selected_month_controller.dart';
 import 'package:spendify/data/repositories/settlement_repository.dart';
 import 'package:spendify/model/transaction_model.dart';
@@ -126,8 +127,11 @@ Operacao _operacaoDeDesfazer(Linha atual, {required String acao}) {
   return Operacao(
     acao,
     linhas: linhas,
-    gravar: () async =>
-        [(await bancoDeEfetivacao.desfazer(_noServidor(id))).toLinha()],
+    gravar: () async => [
+      (await audited('voltar_a_pendente', desfazer: acao == 'desfazer',
+              () => bancoDeEfetivacao.desfazer(_noServidor(id))))
+          .toLinha()
+    ],
     jaGravada: () => _seHouver(bancoDeEfetivacao.pendente(original)),
   );
 }
@@ -138,8 +142,11 @@ Operacao _operacaoDeRefazer(TransactionModel efetivada, Linha pendente) {
   return Operacao(
     'desfazer',
     linhas: [LinhaMudada(antes: pendente, depois: efetivada.toLinha())],
-    gravar: () async =>
-        [(await bancoDeEfetivacao.refazer(id, efetivada)).toLinha()],
+    gravar: () async => [
+      (await audited('efetivar', desfazer: true,
+              () => bancoDeEfetivacao.refazer(id, efetivada)))
+          .toLinha()
+    ],
     jaGravada: () => _seHouver(bancoDeEfetivacao.efetivadaDe(id)),
   );
 }

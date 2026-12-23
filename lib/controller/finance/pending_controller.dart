@@ -8,6 +8,7 @@
 import 'package:flutter/foundation.dart' show mergeSort;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:spendify/data/repositories/finance_repository.dart';
 import 'package:spendify/data/repositories/transaction_repository.dart';
 import 'package:spendify/model/finance_models.dart';
@@ -113,10 +114,12 @@ class PendingController extends GetxController {
       );
       return false;
     }
+    final linhas = [_com(t, _confirmada)];
     return mudarNaHora(
       context,
       'situação',
-      [_com(t, _confirmada)],
+      linhas,
+      gravar: () => _gravarConfirmadas(linhas),
       feito: '"${t.description}" confirmada',
       falhou: 'Não deu para confirmar.',
     );
@@ -133,10 +136,12 @@ class PendingController extends GetxController {
       return;
     }
 
+    final linhas = [for (final t in prontas) _com(t, _confirmada)];
     mudarNaHora(
       context,
       'situação',
-      [for (final t in prontas) _com(t, _confirmada)],
+      linhas,
+      gravar: () => _gravarConfirmadas(linhas),
       feito: semDestino == 0
           ? '${prontas.length} movimentação(ões) confirmada(s)'
           : '${prontas.length} confirmada(s); $semDestino sem conta ou '
@@ -156,28 +161,30 @@ class PendingController extends GetxController {
     String? cartaoId,
   }) {
     if (t.id == null) return;
+    final linhas = [
+      _com(t, {
+        if (valor != null) 'amount': valor,
+        if (descricao != null) 'description': descricao,
+        if (categoria != null) 'category': categoria,
+        if (data != null) 'date': diaNoBanco(data),
+        // Conta e cartão são excludentes: quem paga é um ou outro.
+        if (contaId != null) ...{
+          'account_id': contaId,
+          'card_id': null,
+          'payment_method': 'debit',
+        },
+        if (cartaoId != null) ...{
+          'card_id': cartaoId,
+          'account_id': null,
+          'payment_method': 'credit',
+        },
+      }),
+    ];
     mudarNaHora(
       context,
       'corrigir',
-      [
-        _com(t, {
-          if (valor != null) 'amount': valor,
-          if (descricao != null) 'description': descricao,
-          if (categoria != null) 'category': categoria,
-          if (data != null) 'date': diaNoBanco(data),
-          // Conta e cartão são excludentes: quem paga é um ou outro.
-          if (contaId != null) ...{
-            'account_id': contaId,
-            'card_id': null,
-            'payment_method': 'debit',
-          },
-          if (cartaoId != null) ...{
-            'card_id': cartaoId,
-            'account_id': null,
-            'payment_method': 'credit',
-          },
-        }),
-      ],
+      linhas,
+      gravar: () => audited('ajustar_lancamento', () => _tx.gravar(linhas)),
       feito: 'Ajustada',
       falhou: 'Não deu para salvar o ajuste.',
     );
@@ -195,6 +202,9 @@ class PendingController extends GetxController {
   }
 
   static const _confirmada = {'confirmation_status': 'confirmed'};
+
+  Future<List<Linha?>> _gravarConfirmadas(List<LinhaMudada> linhas) =>
+      audited('confirmar_lancamento', () => _tx.gravar(linhas));
 
   static LinhaMudada _com(TransactionModel t, Linha campos) => LinhaMudada(
         antes: t.toLinha(),

@@ -1,3 +1,4 @@
+import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/model/advice_models.dart';
 
@@ -29,7 +30,7 @@ class AdviceRepository {
     required String titulo,
     String? corpo,
     DateTime? mes,
-  }) async {
+  }) => audited('recomendar', () async {
     await supabaseC.from('recommendations').insert({
       'professional_id': _uid,
       'client_id': clientId,
@@ -39,23 +40,23 @@ class AdviceRepository {
         'reference_month':
             DateTime(mes.year, mes.month).toIso8601String().split('T').first,
     });
-  }
+  });
 
   /// A decisão do cliente. `decided_at` quem põe é o gatilho, não nós.
   Future<void> decidir({
     required String id,
     required AdviceStatus para,
     String? nota,
-  }) async {
+  }) => audited('decidir_recomendacao', () async {
     await supabaseC.from('recommendations').update({
       'status': para.wire,
       if (nota != null && nota.trim().isNotEmpty) 'client_note': nota.trim(),
     }).eq('id', id);
-  }
+  });
 
-  Future<void> retirar(String id) async {
+  Future<void> retirar(String id) => audited('retirar_recomendacao', () async {
     await supabaseC.from('recommendations').delete().eq('id', id);
-  }
+  });
 
   // ── reuniões ──────────────────────────────────────────────────────────────
 
@@ -75,7 +76,7 @@ class AdviceRepository {
     required DateTime quando,
     String? observacoes,
     String? link,
-  }) async {
+  }) => audited('marcar_reuniao', () async {
     await supabaseC.from('meetings').insert({
       'professional_id': _uid,
       'client_id': clientId,
@@ -84,20 +85,22 @@ class AdviceRepository {
         'notes': observacoes.trim(),
       if (link != null && link.trim().isNotEmpty) 'external_link': link.trim(),
     });
-  }
+  });
 
   /// O que o cliente quer tratar. É o único campo que ele mexe.
-  Future<void> anotarNaReuniao(String id, String texto) async {
+  Future<void> anotarNaReuniao(String id, String texto) =>
+      audited('anotar_na_reuniao', () async {
     await supabaseC
         .from('meetings')
         .update({'client_notes': texto.trim()}).eq('id', id);
-  }
+  });
 
-  Future<void> mudarEstado(String id, String estado) async {
+  Future<void> mudarEstado(String id, String estado) =>
+      audited('mudar_reuniao', () async {
     await supabaseC.from('meetings').update({'status': estado}).eq('id', id);
-  }
+  });
 
-  Future<void> desmarcar(String id) async {
+  Future<void> desmarcar(String id) => audited('desmarcar_reuniao', () async {
     await supabaseC.from('meetings').delete().eq('id', id);
-  }
+  });
 }

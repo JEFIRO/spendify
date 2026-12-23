@@ -1,3 +1,4 @@
+import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/model/professional_models.dart';
 
@@ -92,15 +93,17 @@ class ProfessionalRepository {
     return linhas.map<ProfessionalNote>(ProfessionalNote.fromJson).toList();
   }
 
-  Future<void> anotar(String clientId, String texto) async {
+  Future<void> anotar(String clientId, String texto) =>
+      audited('anotar_no_cliente', () async {
     await supabaseC.from('professional_notes').insert({
       'professional_id': _uid,
       'client_id': clientId,
       'body': texto,
     });
-  }
+  });
 
-  Future<void> apagarAnotacao(String id) async {
+  Future<void> apagarAnotacao(String id) =>
+      audited('apagar_anotacao', () async {
     await supabaseC.from('professional_notes').delete().eq('id', id);
-  }
+  });
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/controller/home_controller/home_controller.dart';
@@ -43,7 +44,7 @@ class _SupportScreenState extends State<SupportScreen> {
     super.dispose();
   }
 
-  Future<void> _submit() async {
+  Future<void> _submit() => audited('falar_com_suporte', () async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isLoading = true);
 
@@ -61,11 +62,12 @@ class _SupportScreenState extends State<SupportScreen> {
         Get.back();
       }
     } catch (e) {
+      AuditLogger.marcarFalha(e);
       CustomToast.errorToast('Erro', 'Não foi possível enviar. Tente de novo.');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
-  }
+  });
 
   @override
   Widget build(BuildContext context) {

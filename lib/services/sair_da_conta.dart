@@ -8,6 +8,7 @@
 
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:spendify/controller/finance/accounts_month_controller.dart';
 import 'package:spendify/controller/finance/cards_controller.dart';
 import 'package:spendify/controller/monthly/selected_month_controller.dart';
@@ -27,6 +28,8 @@ const _doAparelho = ['name', 'email', 'walkthrough_shown_v1'];
 /// A ida para o login acontece mesmo se o servidor recusar: quem pediu para
 /// sair não pode continuar olhando a conta por causa de uma falha de rede.
 Future<void> sairDaConta() async {
+  // Antes de sair: depois, o registro já seria de conta nenhuma.
+  AuditLogger.registrar('acao', acao: 'sair', ok: true);
   final prefs = await SharedPreferences.getInstance();
   // O que a tela já mostrou como feito ainda pode estar gravando.
   await FilaDeOperacoes.instancia

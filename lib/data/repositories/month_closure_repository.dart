@@ -1,3 +1,4 @@
+import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/model/month_closure_model.dart';
 
@@ -43,7 +44,7 @@ class MonthClosureRepository {
   ///
   /// Cria a linha se ainda não existir: um mês que nunca foi encerrado não
   /// tem registro, e é isso que o deixa aberto.
-  Future<void> encerrar(DateTime mes) async {
+  Future<void> encerrar(DateTime mes) => audited('encerrar_mes', () async {
     final existente = await doMes(mes);
     if (existente.id == null) {
       await supabaseC.from('month_closures').insert({
@@ -56,20 +57,20 @@ class MonthClosureRepository {
         .update({'status': 'submitted'})
         .eq('user_id', _uid)
         .eq('month', _mes(mes));
-  }
+  });
 
   /// Profissional: pede complementação, dizendo o que falta.
   Future<void> pedirComplementacao({
     required String clientId,
     required DateTime mes,
     required String nota,
-  }) async {
+  }) => audited('pedir_complementacao', () async {
     await supabaseC
         .from('month_closures')
         .update({'status': 'changes_requested', 'review_note': nota})
         .eq('user_id', clientId)
         .eq('month', _mes(mes));
-  }
+  });
 
   /// Profissional: aprova o mês, o que libera o relatório.
   Future<void> aprovar({
@@ -77,7 +78,7 @@ class MonthClosureRepository {
     required DateTime mes,
     String? pontosIdentificados,
     String? planoDeAcoes,
-  }) async {
+  }) => audited('aprovar_mes', () async {
     await supabaseC
         .from('month_closures')
         .update({
@@ -88,5 +89,5 @@ class MonthClosureRepository {
         })
         .eq('user_id', clientId)
         .eq('month', _mes(mes));
-  }
+  });
 }

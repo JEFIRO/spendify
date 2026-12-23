@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:get/get.dart';
 import 'package:share_plus/share_plus.dart';
 
+import 'package:spendify/auditoria/audit_logger.dart';
 import '../data/repositories/privacy_repository.dart';
 import '../services/csv_seguro.dart';
 import '../widgets/toast/custom_toast.dart';
@@ -12,7 +13,7 @@ import '../widgets/toast/custom_toast.dart';
 ///
 /// Mudar o texto da política sem mudar esta constante faria o registro de
 /// consentimento apontar para algo que o cliente nunca leu.
-const String versaoDosTextos = '2026-12-3';
+const String versaoDosTextos = '2026-12-4';
 
 class PrivacyController extends GetxController {
   PrivacyController({PrivacyRepository? repo})
@@ -59,16 +60,18 @@ class PrivacyController extends GetxController {
 
   bool ligado(String campo) => prefs[campo] ?? true;
 
-  Future<void> alternar(String campo, bool valor) async {
+  Future<void> alternar(String campo, bool valor) =>
+      audited('alterar_aviso', otimista: true, () async {
     final antes = ligado(campo);
     prefs[campo] = valor; // responde na hora; desfaz se o banco recusar
     try {
       await _repo.salvarPreferencia(campo, valor);
     } catch (e) {
       prefs[campo] = antes;
+      AuditLogger.marcarRollback();
       CustomToast.errorToast('Não deu para salvar', 'Tente de novo.');
     }
-  }
+  });
 
   bool aceitou(String tipo) =>
       consentimentos.any((c) => c['tipo'] == tipo && c['revogado_em'] == null);
@@ -133,7 +136,9 @@ class PrivacyController extends GetxController {
 
   Future<Map<String, dynamic>?> excluirConta() async {
     try {
-      return await _repo.excluirConta();
+      final r = await _repo.excluirConta();
+      await AuditLogger.esquecerConta();
+      return r;
     } catch (e) {
       CustomToast.errorToast('Não deu para excluir', 'Tente de novo ou fale com o suporte.');
       return null;

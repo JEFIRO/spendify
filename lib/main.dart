@@ -1,9 +1,12 @@
-import 'package:flutter/foundation.dart';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:get/get.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:spendify/auditoria/iniciar.dart';
+import 'package:spendify/auditoria/telas.dart';
 import 'package:spendify/config/identidade.dart';
 import 'package:spendify/config/app_theme.dart';
 import 'package:spendify/controller/theme_controller.dart';
@@ -17,8 +20,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart' as dotenv;
 import 'package:intl/intl.dart';
 
-Future<void> main() async {
+// Tudo dentro da mesma zona: o erro que ninguém tratou vai para a auditoria.
+Future<void> main() async => runZonedGuarded(_abrir, erroDaZona);
+
+Future<void> _abrir() async {
   WidgetsFlutterBinding.ensureInitialized();
+  ouvirErros();
   GoogleFonts.config.allowRuntimeFetching = true;
 
   await initializeDateFormatting('pt_BR', null);
@@ -32,9 +39,11 @@ Future<void> main() async {
   await Supabase.initialize(
     url: supaUri!,
     anonKey: supaAnon!,
-    // Mede cada chamada em debug e profile; o release sai sem isto.
-    httpClient: kReleaseMode ? null : RegistroDeRede(),
+    // Mede cada chamada. No release só a auditoria do piloto a lê, e só depois
+    // do aceite do termo.
+    httpClient: RegistroDeRede(),
   );
+  await iniciarAuditoria(supabaseC);
 
   runApp(const MyApp());
 }
@@ -57,7 +66,7 @@ class MyApp extends StatelessWidget {
         darkTheme: AppTheme.darkTheme(),
         themeMode: themeController.themeMode,
         scaffoldMessengerKey: scaffoldMessengerKey,
-        navigatorObservers: [observadorDeRotas],
+        navigatorObservers: [observadorDeRotas, observadorDeTelas],
         initialRoute: Routes.SPLASH,
         getPages: AppPages.routes,
         locale: const Locale('pt', 'BR'),

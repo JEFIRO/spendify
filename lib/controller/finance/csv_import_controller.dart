@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
+import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:spendify/data/repositories/finance_repository.dart';
 import 'package:spendify/data/repositories/transaction_repository.dart';
 import 'package:spendify/main.dart';
@@ -136,6 +137,7 @@ class CsvImportController extends GetxController {
       );
       if (arquivo == null) return;
 
+      final relogio = Stopwatch()..start();
       final conteudo = _decodificar(await arquivo.readAsBytes());
       nomeArquivo.value = arquivo.name;
       // "fatura-cartao-1234.csv" já diz de qual cartão é.
@@ -151,15 +153,37 @@ class CsvImportController extends GetxController {
       cabecalho.value = lidas.first;
       mapa.value = CsvImportService.sugerirColunas(lidas.first);
       reinterpretar();
+      _registrarLeitura(relogio.elapsedMilliseconds);
 
       if (!mapa.value.completo) {
         CustomToast.errorToast('Diga quais são as colunas',
             'Não reconheci o cabeçalho desta planilha.');
       }
-    } catch (e) {
+    } catch (e, pilha) {
+      AuditLogger.registrar('importacao',
+          ok: false, dados: {'fonte': 'csv', 'motivo': 'formato'});
+      AuditLogger.erro(e, pilha);
       debugPrint('CsvImportController.escolherArquivo: $e');
       CustomToast.errorToast('Erro', 'Não consegui abrir a planilha.');
     }
+  }
+
+  /// Só contagens: nem o nome do arquivo nem o texto de uma linha saem daqui.
+  void _registrarLeitura(int ms) {
+    int com(String problema) =>
+        linhas.where((l) => l.problema == problema).length;
+    AuditLogger.registrar('importacao',
+        ok: mapa.value.completo,
+        ms: ms,
+        dados: {
+          'fonte': 'csv',
+          'linhas': linhas.length,
+          'linhas_com_erro': invalidas.length,
+          'erros_data': com(CsvImportService.dataNaoEntendida),
+          'erros_valor': com(CsvImportService.valorNaoEntendido),
+          'ignoradas_repetidas': repetidas,
+          if (!mapa.value.completo) 'motivo': 'formato',
+        });
   }
 
   /// Extrato de banco brasileiro costuma vir em Latin-1, não em UTF-8.
@@ -192,7 +216,7 @@ class CsvImportController extends GetxController {
   /// pode ser ajustada ou descartada antes de valer. Duplicar aquilo aqui
   /// seria manter duas telas com a mesma regra, e a hora de errar é quando
   /// as duas discordam.
-  Future<void> importar() async {
+  Future<void> importar() => audited('importar_csv', () async {
     final uid = supabaseC.auth.currentUser?.id;
     if (uid == null) return;
 
@@ -242,12 +266,13 @@ class CsvImportController extends GetxController {
           'Nada entrou no saldo ainda.');
       limpar();
     } catch (e) {
+      AuditLogger.marcarFalha(e);
       debugPrint('CsvImportController.importar: $e');
       CustomToast.errorToast('Erro ao importar', e.toString());
     } finally {
       importando.value = false;
     }
-  }
+  });
 
   List<TransactionModel> _comoMovimentacoes(
       String uid, List<CsvLinha> aEnviar) {

@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_sms_inbox/flutter_sms_inbox.dart';
 import 'package:get/get.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/config/feature_flags.dart';
 import 'package:spendify/services/sms_parser_service.dart';
@@ -135,10 +137,14 @@ class SmsController extends GetxController {
     isLoading.value = true;
     errorMessage.value = '';
     detectedTransactions.clear();
+    final relogio = Stopwatch()..start();
 
     try {
       final status = await Permission.sms.request();
+      unawaited(AuditLogger.permissao('sms', status.isGranted));
       if (!status.isGranted) {
+        AuditLogger.registrar('importacao',
+            ok: false, dados: {'fonte': 'sms', 'motivo': 'sem_permissao'});
         hasPermission.value = false;
         errorMessage.value =
             'Permissão de SMS negada. Libere o acesso nas configurações.';
@@ -173,13 +179,20 @@ class SmsController extends GetxController {
 
       // Stage 1: raw message filter — skip messages whose exact text was already imported
       final payloads = <_SmsPayload>[];
+      var antigas = 0, repetidas = 0, naoFinanceiras = 0;
       for (final m in messages) {
         final body = m.body ?? '';
         if (body.isEmpty) continue;
 
         final msgDate = m.date;
-        if (msgDate != null && msgDate.isBefore(cutoff)) continue;
-        if (_importedHashes.contains(_hashOf(body))) continue;
+        if (msgDate != null && msgDate.isBefore(cutoff)) {
+          antigas++;
+          continue;
+        }
+        if (_importedHashes.contains(_hashOf(body))) {
+          repetidas++;
+          continue;
+        }
 
         final address = m.address ?? '';
         final lower = body.toLowerCase();
@@ -213,6 +226,8 @@ class SmsController extends GetxController {
             timestampMs: msgDate?.millisecondsSinceEpoch ??
                 DateTime.now().millisecondsSinceEpoch,
           ));
+        } else {
+          naoFinanceiras++;
         }
       }
 
@@ -230,11 +245,30 @@ class SmsController extends GetxController {
 
       detectedTransactions.assignAll(filtered);
 
+      // Quantas, nunca quais: nem remetente nem texto.
+      AuditLogger.registrar('importacao',
+          ok: true,
+          ms: relogio.elapsedMilliseconds,
+          dados: {
+            'fonte': 'sms',
+            'recebidas': messages.length,
+            'processadas': filtered.length,
+            'ignoradas_antigas': antigas,
+            'ignoradas_repetidas': repetidas + parsed.length - filtered.length,
+            'ignoradas_nao_financeiras': naoFinanceiras,
+            'sem_lancamento': payloads.length - parsed.length,
+          });
+
       if (filtered.isEmpty) {
         errorMessage.value =
             'Nenhum lançamento novo nos últimos $_scanDays dias.';
       }
-    } catch (e) {
+    } catch (e, pilha) {
+      AuditLogger.registrar('importacao',
+          ok: false,
+          ms: relogio.elapsedMilliseconds,
+          dados: {'fonte': 'sms', 'motivo': 'outro'});
+      AuditLogger.erro(e, pilha);
       errorMessage.value = 'Não foi possível ler os SMS: ${e.toString()}';
     } finally {
       isLoading.value = false;

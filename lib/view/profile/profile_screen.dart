@@ -5,6 +5,7 @@ import 'package:spendify/config/app_color.dart';
 import 'package:spendify/controller/home_controller/home_controller.dart';
 import 'package:spendify/controller/theme_controller.dart';
 import 'package:spendify/routes/app_pages.dart';
+import 'package:spendify/view/diagnostico/reportar_problema_screen.dart';
 import 'package:spendify/view/profile/edit_profile_screen.dart';
 import 'package:spendify/view/profile/notification_prefs_screen.dart';
 import 'package:spendify/view/profile/privacy_screen.dart';
@@ -176,9 +177,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
               )),
 
             _SettingRow(
+              icon: PhosphorIconsLight.bug,
+              label: 'Reportar problema',
+              subtitle: 'Conte o que deu errado, com os dados do aparelho',
+              trailing: PhosphorIcon(PhosphorIconsLight.caretRight, size: 18, color: textMuted),
+              textPrimary: textPrimary,
+              textMuted: textMuted,
+              divColor: divColor,
+              onTap: () => Get.to(() => const ReportarProblemaScreen()),
+            ),
+
+            _SettingRow(
               icon: PhosphorIconsLight.headset,
               label: 'Ajuda e suporte',
-              subtitle: 'Relate um problema ou peça ajuda',
+              subtitle: 'Tire uma dúvida ou mande uma sugestão',
               trailing: PhosphorIcon(PhosphorIconsLight.caretRight, size: 18, color: textMuted),
               textPrimary: textPrimary,
               textMuted: textMuted,

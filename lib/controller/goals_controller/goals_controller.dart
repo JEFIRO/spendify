@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:spendify/controller/home_controller/home_controller.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/model/spending_goal_model.dart';
@@ -43,7 +44,7 @@ class GoalsController extends GetxController {
     required String category,
     required double limitAmount,
     required String period,
-  }) async {
+  }) => audited('criar_limite', () async {
     try {
       final userId = supabaseC.auth.currentUser?.id;
       if (userId == null) return;
@@ -56,21 +57,23 @@ class GoalsController extends GetxController {
       await fetchGoals();
       CustomToast.successToast('Limite definido', 'Limite salvo');
     } catch (e) {
+      AuditLogger.marcarFalha(e);
       debugPrint('Error adding goal: $e');
       CustomToast.errorToast('Erro', 'Não foi possível salvar o limite');
     }
-  }
+  });
 
-  Future<void> deleteGoal(String goalId) async {
+  Future<void> deleteGoal(String goalId) => audited('excluir_limite', () async {
     try {
       await supabaseC.from('spending_goals').delete().eq('id', goalId);
       goals.removeWhere((g) => g.id == goalId);
       CustomToast.successToast('Excluído', 'Limite removido');
     } catch (e) {
+      AuditLogger.marcarFalha(e);
       debugPrint('Error deleting goal: $e');
       CustomToast.errorToast('Erro', 'Não foi possível excluir o limite');
     }
-  }
+  });
 
   /// Returns current spending for a goal's category & period from cached transactions.
   double currentSpending(SpendingGoal goal) {

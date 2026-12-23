@@ -61,8 +61,7 @@ bool mudarNaHora(
     botao: botao,
     cor: cor,
     desfazer: comDesfazer
-        ? () =>
-            _mudar('desfazer', [for (final l in op.mudanca.linhas) l.inversa])
+        ? () => _desfazer([for (final l in op.mudanca.linhas) l.inversa])
         : null,
   );
 }
@@ -73,6 +72,9 @@ Operacao _mudar(String acao, List<LinhaMudada> linhas, [Gravacao? gravar]) =>
       linhas: linhas,
       gravar: gravar ?? () => TransactionRepository().gravar(linhas),
     );
+
+Operacao _desfazer(List<LinhaMudada> linhas) => _mudar('desfazer', linhas,
+    () => TransactionRepository().gravar(linhas, desfazer: true));
 
 /// O que não gravou e espera o cliente decidir.
 final _falhas = <({Operacao op, String aviso, VoidCallback repetir})>[];

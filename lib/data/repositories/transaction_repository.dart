@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:spendify/data/repositories/finance_repository.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/model/finance/card_invoice.dart' show soODia;
@@ -199,7 +200,19 @@ class TransactionRepository {
   /// Repetir é inofensivo: o id das novas nasce no aparelho, e atualizar ou
   /// apagar duas vezes dá no mesmo. É o que permite tentar de novo quando a
   /// resposta se perde.
-  Future<List<Linha?>> gravar(List<LinhaMudada> linhas) async {
+  Future<List<Linha?>> gravar(List<LinhaMudada> linhas,
+      {bool desfazer = false}) {
+    Future<List<Linha?>> corpo() => _gravar(linhas);
+    if (linhas.every((l) => l.antes == null)) {
+      return audited('salvar_lancamento', desfazer: desfazer, corpo);
+    }
+    if (linhas.every((l) => l.depois == null)) {
+      return audited('excluir_lancamento', desfazer: desfazer, corpo);
+    }
+    return audited('editar_lancamento', desfazer: desfazer, corpo);
+  }
+
+  Future<List<Linha?>> _gravar(List<LinhaMudada> linhas) async {
     final ficaram = [for (final l in linhas) l.depois];
 
     final novas = [
@@ -272,22 +285,22 @@ class TransactionRepository {
   /// Grava uma movimentação. A de cartão sai daqui sempre com fatura: era um
   /// passo que cada tela precisava lembrar, e quem esquecia (a conta fixa no
   /// cartão) criava uma compra que não aparecia em fatura nenhuma.
-  Future<TransactionModel> add(TransactionModel t) async {
+  Future<TransactionModel> add(TransactionModel t) => audited('salvar_lancamento', () async {
     final row = await supabaseC
         .from('transactions')
         .insert((await _comFatura(t)).toInsert())
         .select()
         .single();
     return TransactionModel.fromJson(row);
-  }
+  });
 
   /// Grava de uma vez o que veio de SMS ou planilha.
-  Future<void> importar(List<TransactionModel> linhas) async {
+  Future<void> importar(List<TransactionModel> linhas) => audited('importar_lancamentos', () async {
     if (linhas.isEmpty) return;
     await supabaseC.from('transactions').insert([
       for (final t in await _comFaturas(linhas)) t.toInsert(),
     ]);
-  }
+  });
 
   /// As compras de cartão com a fatura de cada uma: uma leitura por cartão, e
   /// não por linha. A que já tem fatura fica com a dela.
@@ -352,10 +365,11 @@ class TransactionRepository {
   }
 
   /// Apaga as duas pernas de uma transferência de uma vez.
-  Future<void> deleteTransfer(String transferGroupId) => supabaseC
+  Future<void> deleteTransfer(String transferGroupId) =>
+      audited('excluir_transferencia', () => supabaseC
       .from('transactions')
       .delete()
-      .eq('transfer_group_id', transferGroupId);
+      .eq('transfer_group_id', transferGroupId));
 
   // ─────────────────────────────────────────────────────── transferência
 
@@ -402,7 +416,7 @@ class TransactionRepository {
     required double amount,
     required DateTime date,
     String description = 'Transferência',
-  }) async {
+  }) => audited('transferir', () async {
     final pernas = pernasDaTransferencia(
       fromAccountId: fromAccountId,
       toAccountId: toAccountId,
@@ -412,7 +426,7 @@ class TransactionRepository {
     );
     await _inserir([for (final p in pernas) p.toLinha()]);
     return pernas.first.transferGroupId!;
-  }
+  });
 
   /// Pagamento de fatura, inteiro ou em parte. Sai da conta, abate a fatura e
   /// **não** vira despesa.
@@ -428,18 +442,18 @@ class TransactionRepository {
     required double amount,
     DateTime? paidOn,
   }) =>
-      supabaseC.rpc('pay_card_invoice', params: {
+      audited('pagar_fatura', () => supabaseC.rpc('pay_card_invoice', params: {
         'p_id': id,
         'p_invoice_id': invoiceId,
         'p_account_id': fromAccountId,
         'p_amount': amount,
         'p_date': _ymd(paidOn ?? DateTime.now()),
-      });
+      }));
 
   /// Desfaz um pagamento. O saldo da conta e o da fatura são derivados dele, e
   /// voltam os dois juntos.
   Future<void> undoInvoicePayment(String id) =>
-      supabaseC.rpc('undo_invoice_payment', params: {'p_id': id});
+      audited('desfazer_pagamento_da_fatura', () => supabaseC.rpc('undo_invoice_payment', params: {'p_id': id}));
 
   /// Pagamento de parcela de dívida.
   ///
@@ -457,7 +471,7 @@ class TransactionRepository {
     required String fromAccountId,
     required double amount,
     DateTime? paidOn,
-  }) async {
+  }) => audited('pagar_divida', () async {
     if (amount <= 0) {
       throw ArgumentError('O valor da parcela precisa ser maior que zero.');
     }
@@ -488,7 +502,7 @@ class TransactionRepository {
       // 'settled' é o vocabulário do schema; 'paid' não existe lá.
       if (resta == 0) 'status': 'settled',
     }).eq('id', debt.id!);
-  }
+  });
 
   /// Contribuição para meta de poupança. Também é transferência: guardar
   /// dinheiro não é gastar. Se entrasse como despesa, inflaria o mês e a
@@ -499,7 +513,7 @@ class TransactionRepository {
     required double amount,
     required DateTime date,
     String description = 'Contribuição para meta',
-  }) async {
+  }) => audited('guardar_na_meta', () async {
     if (savingsAccountId != null) {
       return transferBetweenAccounts(
         fromAccountId: fromAccountId,
@@ -526,7 +540,7 @@ class TransactionRepository {
       'confirmation_status': 'confirmed',
     });
     return group;
-  }
+  });
 
   // ─────────────────────────────────────────────────────── parcelamento
 
@@ -560,7 +574,7 @@ class TransactionRepository {
     InstallmentPurchaseModel compra,
     List<TransactionModel> parcelas, {
     CardModel? cartao,
-  }) async {
+  }) => audited('comprar_parcelado', () async {
     await supabaseC.from('installment_purchases').upsert(
         {'id': compra.id, ...compra.toInsert()},
         ignoreDuplicates: true);
@@ -575,11 +589,11 @@ class TransactionRepository {
           if (faturas != null) 'card_invoice_id': faturas[i].id,
         }),
     ]);
-  }
+  });
 
   /// Apaga a compra e, por cascade no banco, todas as parcelas dela.
   Future<void> deleteInstallmentPurchase(String id) =>
-      supabaseC.from('installment_purchases').delete().eq('id', id);
+      audited('excluir_parcelamento', () => supabaseC.from('installment_purchases').delete().eq('id', id));
 
   // ─────────────────────────────────────────────────────── recorrência
 

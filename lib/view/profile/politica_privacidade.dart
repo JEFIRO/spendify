@@ -15,7 +15,7 @@ import 'package:spendify/controller/privacy_controller.dart';
 class PoliticaPrivacidadeScreen extends StatelessWidget {
   const PoliticaPrivacidadeScreen({super.key});
 
-  static const _secoes = <(String, String)>[
+  static const secoes = <(String, String)>[
     (
       'O que guardamos',
       'As movimentações que você registra, suas contas, cartões, dívidas e '
@@ -31,9 +31,23 @@ class PoliticaPrivacidadeScreen extends StatelessWidget {
           'app não lê os seus SMS.'
     ),
     (
+      'Dados de diagnóstico do piloto',
+      'Enquanto o app está em teste, e só se você aceitar o termo de '
+          'participação, registramos como ele se comporta: telas abertas, '
+          'tempos, ações e se deram certo, erros, modelo do aparelho, versões '
+          'e tipo de conexão. Nunca valores exatos, descrições, nomes, '
+          'áudio, senha, e-mail ou localização. A base é o seu '
+          'consentimento, e a finalidade é corrigir falhas. Ficam guardados '
+          'por 90 dias, sob um código e não sob o seu nome; depois restam só '
+          'totais. Quando você reporta um problema, vai também o que você '
+          'escreveu e a imagem que anexou, depois de revisar.'
+    ),
+    (
       'Quem pode ver',
       'Você. E o profissional vinculado à sua conta, se você tiver autorizado '
           'o acompanhamento — e só os seus dados, nunca os de outra família. '
+          'Os dados de diagnóstico são vistos só por quem desenvolve o app, e '
+          'cada consulta fica registrada. '
           'O administrador do sistema gerencia contas e planos e NÃO enxerga '
           'detalhe financeiro de ninguém. Isso não é promessa de texto: é '
           'regra no banco de dados, verificada por teste automático.'
@@ -41,13 +55,15 @@ class PoliticaPrivacidadeScreen extends StatelessWidget {
     (
       'Por quanto tempo',
       'Enquanto a conta existir. Quando você excluir a conta, os dados são '
-          'apagados junto, sem cópia para recuperar.'
+          'apagados junto, sem cópia para recuperar. Os dados de diagnóstico '
+          'duram 90 dias.'
     ),
     (
       'O que você pode fazer a qualquer momento',
       'Exportar tudo o que temos sobre você, em JSON e em planilha. Excluir a '
-          'conta e os dados. Desligar qualquer aviso. Tudo em Privacidade e '
-          'dados, sem precisar pedir a ninguém.'
+          'conta e os dados. Desligar qualquer aviso. Desligar o diagnóstico '
+          'do piloto, ver, exportar e apagar o que ele enviou. Tudo em '
+          'Privacidade e dados, sem precisar pedir a ninguém.'
     ),
     (
       'Registro das ações',
@@ -88,7 +104,7 @@ class PoliticaPrivacidadeScreen extends StatelessWidget {
           Text('Versão $versaoDosTextos',
               style: TextStyle(color: textMuted, fontSize: 12)),
           const SizedBox(height: 24),
-          for (final (titulo, corpo) in _secoes) ...[
+          for (final (titulo, corpo) in secoes) ...[
             Text(titulo,
                 style: TextStyle(
                     color: textPrimary,

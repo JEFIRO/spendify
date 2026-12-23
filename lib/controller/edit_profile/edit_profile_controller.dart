@@ -1,6 +1,7 @@
 // ignore_for_file: avoid_print
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:spendify/controller/home_controller/home_controller.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
@@ -71,7 +72,7 @@ class EditProfileController extends GetxController {
     }
   }
 
-  Future<void> save() async {
+  Future<void> save() => audited('salvar_preferencias', () async {
     isSaving.value = true;
     try {
       final userId = supabaseC.auth.currentUser?.id;
@@ -103,10 +104,11 @@ class EditProfileController extends GetxController {
       CustomToast.successToast('Salvo', 'Preferências atualizadas');
       Get.back();
     } catch (e) {
+      AuditLogger.marcarFalha(e);
       debugPrint('EditProfile save error: $e');
       CustomToast.errorToast('Erro', 'Não foi possível salvar. Tente de novo.');
     } finally {
       isSaving.value = false;
     }
-  }
+  });
 }

@@ -23,6 +23,8 @@ void main() {
     expect(find.textContaining('no próprio aparelho'), findsNothing);
     expect(find.textContaining('nem por nós'), findsNothing);
     expect(find.text('Versão $versaoDosTextos'), findsOneWidget);
+    expect(find.textContaining('termo de participação'), findsOneWidget);
+    expect(find.textContaining('por 90 dias'), findsOneWidget);
     // Texto novo, versão nova: a antiga é a que diz o contrário.
     expect(versaoDosTextos, isNot('2026-12-1'));
   });

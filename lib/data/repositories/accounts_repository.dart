@@ -6,6 +6,7 @@
 // que o repositório financeiro geral não tem por que conhecer.
 
 import 'package:flutter/foundation.dart';
+import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/model/finance/account.dart';
 import 'package:spendify/model/monthly/monthly_transaction.dart';
@@ -29,7 +30,8 @@ class AccountsRepository {
         .toList();
   }
 
-  Future<Account> criar(Account conta) async {
+  Future<Account> criar(Account conta) =>
+      audited('criar_conta_bancaria', () async {
     if (conta.padrao) await _desligarPadraoAtual();
     final linha = await supabaseC
         .from('accounts')
@@ -37,9 +39,10 @@ class AccountsRepository {
         .select()
         .single();
     return Account.fromJson(linha);
-  }
+  });
 
-  Future<Account> atualizar(Account conta) async {
+  Future<Account> atualizar(Account conta) =>
+      audited('editar_conta_bancaria', () async {
     final id = conta.id;
     if (id == null) throw ArgumentError('Conta sem id não pode ser atualizada');
     if (conta.padrao) await _desligarPadraoAtual(exceto: id);
@@ -50,23 +53,26 @@ class AccountsRepository {
         .select()
         .single();
     return Account.fromJson(linha);
-  }
+  });
 
-  Future<void> arquivar(String id) => supabaseC
+  Future<void> arquivar(String id) => audited('arquivar_conta', () => supabaseC
       .from('accounts')
-      .update({'archived': true, 'is_default': false}).eq('id', id);
+      .update({'archived': true, 'is_default': false}).eq('id', id));
 
   Future<void> desarquivar(String id) =>
-      supabaseC.from('accounts').update({'archived': false}).eq('id', id);
+      audited('desarquivar_conta', () =>
+          supabaseC.from('accounts').update({'archived': false}).eq('id', id));
 
   /// As movimentações da conta não são apagadas: o `on delete set null` da
   /// 0005 as deixa sem conta. Elas continuam no histórico e param de mexer em
   /// saldo de conta — é exatamente o que o diálogo de confirmação avisa.
   Future<void> excluir(String id) =>
-      supabaseC.from('accounts').delete().eq('id', id);
+      audited('excluir_conta_bancaria', () =>
+          supabaseC.from('accounts').delete().eq('id', id));
 
   /// Grava a ordem arrastada. Uma chamada por conta, mas só das que mudaram.
-  Future<void> reordenar(List<Account> naNovaOrdem) async {
+  Future<void> reordenar(List<Account> naNovaOrdem) =>
+      audited('reordenar_contas', () async {
     for (var i = 0; i < naNovaOrdem.length; i++) {
       final c = naNovaOrdem[i];
       if (c.id == null || c.ordem == i) continue;
@@ -74,13 +80,14 @@ class AccountsRepository {
           .from('accounts')
           .update({'sort_order': i}).eq('id', c.id!);
     }
-  }
+  });
 
   /// Só uma conta pode ser padrão: desliga a anterior antes de ligar esta.
-  Future<void> definirPadrao(String id) async {
+  Future<void> definirPadrao(String id) =>
+      audited('definir_conta_padrao', () async {
     await _desligarPadraoAtual(exceto: id);
     await supabaseC.from('accounts').update({'is_default': true}).eq('id', id);
-  }
+  });
 
   Future<void> _desligarPadraoAtual({String? exceto}) async {
     var q = supabaseC
@@ -96,9 +103,9 @@ class AccountsRepository {
   /// o app calculou vira saldo inicial. Mexer no inicial recalcula todos os
   /// meses de uma vez, que é o que a tela promete.
   Future<void> ajustarSaldoInicial(String id, double novoSaldoInicial) =>
-      supabaseC
+      audited('ajustar_saldo', () => supabaseC
           .from('accounts')
-          .update({'initial_balance': novoSaldoInicial}).eq('id', id);
+          .update({'initial_balance': novoSaldoInicial}).eq('id', id));
 
   /// Todo o histórico de conta até o fim de `mes`, que é o recorte que
   /// `computeAccountMonth` espera: ele separa sozinho o que virou saldo de

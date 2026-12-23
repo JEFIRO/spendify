@@ -7,6 +7,7 @@
 //
 // A interface existe para o teste poder imitar o banco sem subir nada.
 
+import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:spendify/data/repositories/transaction_repository.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/model/transaction_model.dart';
@@ -42,25 +43,25 @@ class SettlementRepository implements SettlementGateway {
       _efetivar(id, modo, DateTime.now());
 
   Future<TransactionModel> _efetivar(
-      String id, ModoDeEfetivacao modo, DateTime dia) async {
+      String id, ModoDeEfetivacao modo, DateTime dia) => audited('efetivar', () async {
     final row = await supabaseC.rpc('settle_transaction', params: {
       'p_id': id,
       'p_modo': modo.valorNoBanco,
       'p_hoje': diaNoBanco(dia),
     });
     return _naFaturaCerta(TransactionModel.fromJson(_umaLinha(row)));
-  }
+  }, dados: {'entidade_id': id});
 
   @override
-  Future<TransactionModel> desfazer(String id) async {
+  Future<TransactionModel> desfazer(String id) => audited('voltar_a_pendente', () async {
     final row =
         await supabaseC.rpc('unsettle_transaction', params: {'p_id': id});
     return _naFaturaCerta(TransactionModel.fromJson(_umaLinha(row)));
-  }
+  }, dados: {'entidade_id': id});
 
   @override
   Future<TransactionModel> refazer(
-      String id, TransactionModel efetivada) async {
+      String id, TransactionModel efetivada) => audited('efetivar', () async {
     // Nasceu de uma ocorrência apagada: só a função do banco apaga e cria no
     // mesmo passo.
     if (efetivada.settledFrom != null) {
@@ -84,7 +85,7 @@ class SettlementRepository implements SettlementGateway {
         .select()
         .single();
     return TransactionModel.fromJson(linha);
-  }
+  }, dados: {'entidade_id': id});
 
   @override
   Future<TransactionModel?> efetivadaDe(String id) async {

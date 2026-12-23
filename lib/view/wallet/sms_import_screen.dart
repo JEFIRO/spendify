@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/controller/home_controller/home_controller.dart';
 import 'package:spendify/controller/sms_controller/sms_controller.dart';
@@ -125,6 +126,7 @@ class _SmsImportScreenState extends State<SmsImportScreen> {
       // estas linhas entravam confirmadas e sem account_id — contavam no mês
       // sem sair de conta nenhuma, o mesmo lançamento solto corrigido na
       // despesa manual. Quem decide agora é a tela "A confirmar".
+      await audited('importar_sms', () async {
       await TransactionRepository().importar([
         for (final tx in toInsert)
           () {
@@ -156,6 +158,7 @@ class _SmsImportScreenState extends State<SmsImportScreen> {
       // Saldo é derivado do ledger (view user_balances); nada a gravar aqui.
 
       await _smsCtrl.markAsImported(selected);
+      });
       _smsCtrl.removeImported(selected);
 
       await homeC.fetchTotalBalanceData();

@@ -17,6 +17,7 @@ import 'package:spendify/config/identidade.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/config/app_theme.dart';
 import 'package:spendify/controller/home_controller/home_controller.dart';
+import 'package:spendify/view/diagnostico/reportar_problema_screen.dart';
 import 'package:spendify/view/finance/pending_screen.dart';
 import 'package:spendify/widgets/app_navigation.dart';
 
@@ -73,6 +74,14 @@ class AppDrawer extends StatelessWidget {
                                   destino == (atual ?? DestinoApp.inicio),
                             ),
                         ],
+                        Divider(
+                          height: AppDimens.spaceXXL,
+                          thickness: 1,
+                          indent: AppDimens.spaceXL,
+                          endIndent: AppDimens.spaceXL,
+                          color: cores.outlineVariant,
+                        ),
+                        const _ReportarProblema(),
                       ],
                     );
                   },
@@ -225,6 +234,35 @@ class _ItemDaGaveta extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Não é um destino: abre por cima de onde o cliente está, para o relato levar
+/// a tela em que o problema apareceu.
+class _ReportarProblema extends StatelessWidget {
+  const _ReportarProblema();
+
+  @override
+  Widget build(BuildContext context) {
+    final cores = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppDimens.spaceMD),
+      child: ListTile(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14),
+        horizontalTitleGap: 14,
+        minLeadingWidth: 0,
+        leading: PhosphorIcon(PhosphorIconsLight.bug,
+            color: cores.onSurfaceVariant, size: AppDimens.iconLG),
+        title: Text('Reportar problema',
+            style: TextStyle(color: cores.onSurface, fontSize: 15)),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          Navigator.of(context).pop();
+          Get.to(() => const ReportarProblemaScreen());
+        },
       ),
     );
   }
