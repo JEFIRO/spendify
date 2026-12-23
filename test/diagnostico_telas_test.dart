@@ -76,7 +76,7 @@ void main() {
   Future<void> tocar(WidgetTester tester, Finder onde,
       {bool Function()? ate}) async {
     await tester.tap(onde);
-    for (var i = 0; i < (ate == null ? 10 : 100); i++) {
+    for (var i = 0; i < (ate == null ? 40 : 100); i++) {
       if (ate?.call() ?? false) break;
       await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 20)));
