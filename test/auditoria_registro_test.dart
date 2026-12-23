@@ -424,12 +424,14 @@ void main() {
     observadorDeTelas.didPush(tela('/login'), null);
 
     await AuditLogger.enviar(jaTemRede: true);
-    final dados = servidor
-        .tipo('tela')
-        .firstWhere((e) => e['tela'] == 'NewEntryScreen')['p']! as Map;
+    final evento =
+        servidor.tipo('tela').firstWhere((e) => e['tela'] == 'NewEntryScreen');
+    final dados = evento['p']! as Map;
     expect(dados['requisicoes'], 1);
-    expect(dados['conteudo_ms'], lessThan(500));
-    expect(dados['completo_ms'], lessThan(500));
+    // Os 700 ms de espera ficam de fora, por mais lenta que a máquina esteja.
+    final semEspera = lessThanOrEqualTo((evento['ms']! as num) - 650);
+    expect(dados['conteudo_ms'], semEspera);
+    expect(dados['completo_ms'], semEspera);
   });
 
   test('auditar uma ação custa bem menos que 5 ms', () async {
