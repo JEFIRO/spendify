@@ -48,6 +48,9 @@ O SHA-1 acima é da `~/.android/debug.keystore` desta máquina. Serve só para b
 debug. Quando houver keystore de release, é preciso adicionar o SHA-1 dela também —
 senão o login quebra em produção.
 
+A chave de release se cria com `tool/assinatura/criar_chave.ps1`, que mostra o SHA-1
+no fim.
+
 Para conferir ou obter de outra keystore:
 
 ```powershell
