@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:uuid/uuid.dart';
 
+import 'package:spendify/config/identidade.dart';
 import 'package:spendify/auditoria/audit_logger.dart';
 import '../data/repositories/privacy_repository.dart';
 import '../services/csv_seguro.dart';
@@ -131,7 +132,7 @@ class PrivacyController extends GetxController with LeDoBanco {
           name: 'minhas-movimentacoes-$carimbo.csv',
           mimeType: 'text/csv',
         ),
-      ], text: 'Seus dados do AppCarlos');
+      ], text: 'Seus dados do ${Identidade.nome}');
     } catch (e) {
       CustomToast.errorToast('Não deu para exportar', 'Tente de novo em instantes.');
     } finally {

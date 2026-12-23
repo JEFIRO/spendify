@@ -62,7 +62,7 @@ struct SpendifyWidgetView: View {
 
             VStack(alignment: .leading, spacing: 0) {
                 // App name
-                Text("Spendify")
+                Text("KesFINapp")
                     .font(.system(size: 11, weight: .bold))
                     .foregroundColor(.white.opacity(0.75))
                     .tracking(0.5)
@@ -118,7 +118,7 @@ struct SpendifyWidget: Widget {
         StaticConfiguration(kind: kind, provider: SpendifyProvider()) { entry in
             SpendifyWidgetView(entry: entry)
         }
-        .configurationDisplayName("Spendify")
+        .configurationDisplayName("KesFINapp")
         .description("Your monthly spending at a glance.")
         .supportedFamilies([.systemSmall, .systemMedium])
     }

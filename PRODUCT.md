@@ -106,8 +106,6 @@ dívida, recorrência, parcela, transferência, fechamento, complementação,
 recomendação, margem. "Margem" é o que sobra no mês — não "economia", não "lucro".
 
 **Decisões em aberto:**
-- Nome do produto. "Spendify" é placeholder herdado do projeto original; "appCarlos"
-  é codinome interno, não marca.
 - `LICENSE` ausente. O README afirma MIT e aponta para um arquivo que nunca existiu
   no upstream (autor original: Ankit180898). Precisa ser resolvido antes da entrega.
 - No rateio em grupo, se o valor lançado é o total pago ou só a cota do cliente.
