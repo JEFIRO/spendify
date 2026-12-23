@@ -21,6 +21,7 @@ import 'package:spendify/view/accounts/accounts_tokens.dart';
 import 'package:spendify/view/monthly/month_picker_sheet.dart';
 import 'package:spendify/view/monthly/monthly_format.dart';
 import 'package:spendify/view/shared/esqueleto.dart';
+import 'package:spendify/view/shared/na_frente.dart';
 
 class ContasScreen extends StatefulWidget {
   const ContasScreen({super.key});
@@ -51,7 +52,12 @@ class _ContasScreenState extends State<ContasScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => NaFrente(
+        refazer: ctrl.refazer,
+        child: _tela(context),
+      );
+
+  Widget _tela(BuildContext context) {
     return Scaffold(
       backgroundColor: ContasTokens.fundo,
       appBar: _barra(),
@@ -64,19 +70,21 @@ class _ContasScreenState extends State<ContasScreen> {
         child: const Icon(Icons.add, size: 28),
       ),
       body: Obx(() {
-        // Lido para o Obx reagir à troca de mês e a cada recarga.
+        // Lidos para o Obx reagir à troca de mês e a cada recarga.
         final geracao = ctrl.geracao.value;
-        final mes = ctrl.mes.mesSelecionado.value;
+        ctrl.mes.mesSelecionado.value;
 
         return Column(
           children: [
-            BarraDeMes(
-              nomeDoMes: MonthlyFmt.nomeDoMes(mes),
-              podeVoltar: ctrl.mes.podeVoltar,
-              podeAvancar: ctrl.mes.podeAvancar,
-              onVoltar: ctrl.mes.voltarUmMes,
-              onAvancar: ctrl.mes.avancarUmMes,
-              onAbrirSeletor: () => abrirSeletorDeMes(context, ctrl.mes),
+            Obx(
+              () => BarraDeMes(
+                nomeDoMes: MonthlyFmt.nomeDoMes(ctrl.mes.mesPedido.value),
+                podeVoltar: ctrl.mes.podeVoltar,
+                podeAvancar: ctrl.mes.podeAvancar,
+                onVoltar: ctrl.mes.voltarUmMes,
+                onAvancar: ctrl.mes.avancarUmMes,
+                onAbrirSeletor: () => abrirSeletorDeMes(context, ctrl.mes),
+              ),
             ),
             Expanded(child: _corpo(geracao)),
           ],

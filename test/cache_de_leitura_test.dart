@@ -172,6 +172,19 @@ void main() {
     expect(banco.resumo.where((p) => p == 'GET transactions'), hasLength(1));
   });
 
+  test('mandar o diagnóstico do piloto não vence nada', () async {
+    await tela(_dezembro).leitura.rodar();
+    for (final funcao in ['registrar_eventos', 'export_my_data']) {
+      try {
+        await supabaseC.rpc(funcao);
+      } catch (_) {
+        // O banco de mentira pode não conhecer a função.
+      }
+    }
+    await tela(_dezembro).leitura.rodar();
+    expect(banco.resumo.where((p) => p == 'GET transactions'), hasLength(1));
+  });
+
   test('a view vence quando a tabela de onde ela sai é gravada', () async {
     banco.tabelas['user_balances'] = [
       {'user_id': usuarioDeTeste, 'balance': 100},
@@ -237,6 +250,31 @@ void main() {
     ]);
     await assentar(400);
     expect(t.mostrou.last, ['nova', 'dez']);
+  });
+
+  test('abrir uma tela não espera o que ainda vai para o disco', () async {
+    CacheDeLeitura(servidor, pasta: () async {
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      return pasta;
+    });
+    // Na abertura do app chegam muitas respostas de uma vez.
+    await Future.wait([
+      for (var m = 1; m <= 11; m++) tela(DateTime(2026, m)).leitura.rodar(),
+    ]);
+
+    final relogio = Stopwatch()..start();
+    final t = tela(_dezembro);
+    await t.leitura.rodar();
+    expect(t.mostrou.single, ['dez']);
+    expect(relogio.elapsedMilliseconds, lessThan(250),
+        reason: 'as 11 gravações levam mais de 440 ms');
+
+    // E nada do que esperava se perde.
+    await abrirOApp();
+    banco.rede = Rede.semRede;
+    final julho = tela(DateTime(2026, 7));
+    await julho.leitura.rodar();
+    expect(julho.mostrou, hasLength(1));
   });
 
   test('puxar para atualizar espera o banco', () async {

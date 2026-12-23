@@ -18,6 +18,7 @@ import 'package:spendify/view/cards/cards_dialogs.dart';
 import 'package:spendify/view/cards/invoice_widgets.dart';
 import 'package:spendify/view/finance/cards_screen.dart';
 import 'package:spendify/view/home/components/resumo_card.dart';
+import 'package:spendify/view/shared/obx_na_vez.dart';
 import 'package:spendify/view/home/components/transactions_sheet.dart'
     show dataCurta;
 
@@ -32,7 +33,7 @@ class CardDeCartoes extends StatelessWidget {
     final prefs = ResumoCardsController.instancia;
     final ctrl = CardsController.instancia;
 
-    return Obx(() {
+    return ObxNaVez(() {
       final geracao = ctrl.geracao.value;
       final doResumo = ctrl.cartoes.where((c) => c.showInSummary).toList();
       // Quem não usa cartão não ganha um card vazio na tela inicial: o

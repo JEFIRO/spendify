@@ -77,7 +77,7 @@ class _EntryDetailScreenState extends State<EntryDetailScreen> {
         ? Get.find<AccountsController>()
         : Get.put(AccountsController());
     _aplicarMudancas();
-    _mudancas = ever(Mudancas.instancia.versao, (_) => _aoMudar());
+    _mudancas = Mudancas.instancia.aoMudar(_aoMudar, telaAberta: true);
     _leitura.rodar();
   }
 

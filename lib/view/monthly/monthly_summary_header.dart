@@ -183,7 +183,7 @@ class MonthlyTopBar extends StatelessWidget {
           _menu(),
           Expanded(
             child: Obx(() {
-              final mes = ctrl.mesSelecionado.value;
+              final mes = ctrl.mesPedido.value;
               final anoAtual = DateTime.now().year;
               final texto = mes.year == anoAtual
                   ? MonthlyFmt.nomeDoMes(mes)

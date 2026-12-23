@@ -2,6 +2,7 @@
 // da fatura, barra de limite, navegador de mês e a moldura do card.
 
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:spendify/config/app_color.dart';
 import 'package:spendify/config/formatters.dart';
 import 'package:spendify/controller/monthly/selected_month_controller.dart';
@@ -174,14 +175,16 @@ class SeletorDeMesDoApp extends StatelessWidget {
   const SeletorDeMesDoApp({super.key, required this.mes, this.texto});
 
   @override
-  Widget build(BuildContext context) => BarraDeMes(
-        esquema: Theme.of(context).colorScheme,
-        nomeDoMes: texto ?? MonthlyFmt.nomeDoMes(mes.mesSelecionado.value),
-        podeVoltar: mes.podeVoltar,
-        podeAvancar: mes.podeAvancar,
-        onVoltar: mes.voltarUmMes,
-        onAvancar: mes.avancarUmMes,
-        onAbrirSeletor: () => abrirSeletorDeMes(context, mes),
+  Widget build(BuildContext context) => Obx(
+        () => BarraDeMes(
+          esquema: Theme.of(context).colorScheme,
+          nomeDoMes: texto ?? MonthlyFmt.nomeDoMes(mes.mesPedido.value),
+          podeVoltar: mes.podeVoltar,
+          podeAvancar: mes.podeAvancar,
+          onVoltar: mes.voltarUmMes,
+          onAvancar: mes.avancarUmMes,
+          onAbrirSeletor: () => abrirSeletorDeMes(context, mes),
+        ),
       );
 }
 

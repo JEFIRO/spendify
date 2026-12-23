@@ -50,7 +50,7 @@ class PendingController extends GetxController with LeDoBanco {
   @override
   void onInit() {
     super.onInit();
-    _mudancas = ever(Mudancas.instancia.versao, (_) => _refazer());
+    _mudancas = Mudancas.instancia.aoMudar(refazer);
     carregar();
   }
 
@@ -60,7 +60,7 @@ class PendingController extends GetxController with LeDoBanco {
     super.onClose();
   }
 
-  void _refazer() {
+  void refazer() {
     final antes = pendentes.length;
     var lista = comMudancas(
       _lidas.$1,
@@ -90,7 +90,7 @@ class PendingController extends GetxController with LeDoBanco {
       _lidas = lidas;
       _contasLidas = contasLidas;
       this.cartoes.assignAll(cartoes);
-      _refazer();
+      refazer();
     };
   }
 

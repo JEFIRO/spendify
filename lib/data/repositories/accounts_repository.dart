@@ -122,6 +122,7 @@ class AccountsRepository {
 
   /// Os últimos meses lidos, do mesmo jeito que em MonthlyLedgerRepository.
   static final _lidos = <DateTime, _Leitura>{};
+  static final _montados = <DateTime, ((int, int, int), List<Transaction>)>{};
 
   /// O que `computeAccountMonth` precisa para o mês: as movimentações dele e, no
   /// lugar de tudo que veio antes, uma linha de abertura por conta.
@@ -140,6 +141,7 @@ class AccountsRepository {
       datado(FinanceRepository().accountsWithBalance),
     ).wait;
 
+    _montados.remove(inicio);
     _lidos.remove(inicio);
     if (_lidos.length > 5) _lidos.remove(_lidos.keys.first);
     return _montar(_lidos[inicio] = (
@@ -163,9 +165,23 @@ class AccountsRepository {
   }
 
   /// Ao sair da conta.
-  static void esquecer() => _lidos.clear();
+  static void esquecer() {
+    _lidos.clear();
+    _montados.clear();
+  }
 
   static List<Transaction> _montar(_Leitura l) {
+    final de = (l.linhasEm, l.saldosEm, Mudancas.instancia.versao);
+    if (_montados[l.mes] case (final antes, final pronto) when antes == de) {
+      return pronto;
+    }
+    if (_montados.length > 5) _montados.remove(_montados.keys.first);
+    final pronto = _calcular(l);
+    _montados[l.mes] = (de, pronto);
+    return pronto;
+  }
+
+  static List<Transaction> _calcular(_Leitura l) {
     final mudancas = Mudancas.instancia;
     final linhas = comMudancas(
       l.linhas,

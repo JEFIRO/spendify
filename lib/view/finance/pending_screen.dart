@@ -11,6 +11,7 @@ import 'package:spendify/view/finance/finance_widgets.dart';
 import 'package:spendify/view/accounts/account_label.dart';
 import 'package:spendify/view/shared/esqueleto.dart';
 import 'package:spendify/view/shared/lista_animada.dart';
+import 'package:spendify/view/shared/na_frente.dart';
 
 /// Devolve sempre a mesma instância. O contador do Perfil observa este
 /// controller; se a tela criasse outro por cima, o número do Perfil
@@ -38,7 +39,12 @@ class _PendingScreenState extends State<PendingScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => NaFrente(
+        refazer: pendingController().refazer,
+        child: _tela(context),
+      );
+
+  Widget _tela(BuildContext context) {
     final ctrl = pendingController();
     final cores = FinCores(Theme.of(context).brightness == Brightness.dark);
 

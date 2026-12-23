@@ -23,6 +23,7 @@ import 'package:spendify/model/monthly/resumo_cards.dart';
 import 'package:spendify/view/home/components/category_trend_sheet.dart';
 import 'package:spendify/view/home/components/resumo_card.dart';
 import 'package:spendify/view/home/components/transactions_sheet.dart';
+import 'package:spendify/view/shared/obx_na_vez.dart';
 import 'package:spendify/view/wallet/statistics_screen.dart';
 
 /// Quantas categorias a lista mostra antes do "Ver todas".
@@ -51,7 +52,7 @@ class _CardDeDespesasPorCategoriaState
     final prefs = ResumoCardsController.instancia;
     final mes = Get.find<SelectedMonthController>();
 
-    return Obx(() {
+    return ObxNaVez(() {
       if (!prefs.visivel(CardDoResumo.porCategoria)) {
         return const SizedBox.shrink();
       }

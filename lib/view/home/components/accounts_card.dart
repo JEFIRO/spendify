@@ -24,6 +24,7 @@ import 'package:spendify/view/accounts/accounts_dialogs.dart';
 import 'package:spendify/view/accounts/accounts_screen.dart';
 import 'package:spendify/view/accounts/accounts_tokens.dart';
 import 'package:spendify/view/home/components/resumo_card.dart';
+import 'package:spendify/view/shared/obx_na_vez.dart';
 
 class CardDeContas extends StatelessWidget {
   /// Mostra "R$ •••" no lugar das quantias — o mesmo olho da Visão geral.
@@ -36,7 +37,7 @@ class CardDeContas extends StatelessWidget {
     final prefs = ResumoCardsController.instancia;
     final ctrl = AccountsMonthController.instancia;
 
-    return Obx(() {
+    return ObxNaVez(() {
       if (!prefs.visivel(CardDoResumo.contas)) return const SizedBox.shrink();
 
       // Lidos dentro do Obx: é o que faz o card recalcular quando o mês muda e

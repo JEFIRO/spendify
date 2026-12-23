@@ -78,7 +78,7 @@ class CardsController extends GetxController with LeDoBanco {
   void onInit() {
     super.onInit();
     // O que se lança em qualquer tela chega pelas mudanças.
-    ever<int>(Mudancas.instancia.versao, (_) => _refazer());
+    Mudancas.instancia.aoMudar(refazer);
     // O mínimo informado e o cartão mudam no toque: a cadeia guardada, não.
     everAll([_faturas, _todos], (_) {
       _cadeias.clear();
@@ -145,8 +145,8 @@ class CardsController extends GetxController with LeDoBanco {
     _versao.value++;
   }
 
-  /// O cliente mudou um lançamento: fatura e limite mudam no mesmo quadro.
-  void _refazer() {
+  /// O cliente mudou um lançamento: fatura e limite mudam sem esperar a rede.
+  void refazer() {
     if (!nadaCarregado) _aplicarMudancas();
   }
 

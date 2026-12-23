@@ -41,6 +41,7 @@ import 'package:spendify/view/wallet/entry_menu.dart';
 import 'package:spendify/view/wallet/new_entry_sheets.dart';
 import 'package:spendify/view/accounts/account_label.dart';
 import 'package:spendify/view/cards/card_visual.dart';
+import 'package:spendify/view/shared/na_frente.dart';
 
 const Color _fundo = Color(0xFF0A0A0A);
 const Color _divisor = Color(0x14FFFFFF);
@@ -551,7 +552,9 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
   // ───────────────────────────────────────────────────────── build
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => NaFrente(child: _tela(context));
+
+  Widget _tela(BuildContext context) {
     final destaque = widget.tipo.destaque;
 
     return PopScope(

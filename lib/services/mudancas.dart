@@ -2,13 +2,17 @@
 //
 // Uma lista só para o app inteiro. Quem mostra lançamentos guarda o que leu do
 // banco e, a cada mudança, refaz a conta por cima (model/wallet/mudanca.dart).
-// Por isso Início, Contas, Cartões e a lista mudam no mesmo quadro, e uma falha
-// de rede devolve todos ao mesmo lugar.
+// Por isso Início, Contas, Cartões e a lista contam a mesma história, e uma
+// falha de rede devolve todos ao mesmo lugar.
+//
+// Quem está na frente muda no quadro do toque. Refazer as telas de trás junto
+// atrasava esse quadro: elas vêm nos seguintes, uma por quadro.
 
 import 'dart:async';
 
 import 'package:get/get.dart';
 import 'package:spendify/model/wallet/mudanca.dart';
+import 'package:spendify/services/um_por_quadro.dart';
 
 class Mudancas {
   Mudancas();
@@ -22,8 +26,36 @@ class Mudancas {
   static Future<T> gravando<T>(Future<T> Function() gravar) =>
       runZoned(gravar, zoneValues: const {Mudancas: true});
 
-  /// Cresce quando algo muda no que já está na tela: refazer a conta.
-  final versao = 0.obs;
+  /// Cresce a cada mudança. Quem se refaz com ela usa [aoMudar].
+  int get versao => _versao;
+  var _versao = 0;
+
+  final _abertas = <void Function()>[];
+  final _permanentes = <void Function()>[];
+
+  /// Chama [refazer] a cada mudança. [telaAberta] é para quem só existe enquanto
+  /// a sua tela está aberta: a última a abrir é a que o cliente vê, e é a
+  /// primeira a mudar.
+  Worker aoMudar(void Function() refazer, {bool telaAberta = false}) {
+    final lista = telaAberta ? _abertas : _permanentes;
+    lista.add(refazer);
+    return Worker(() async {
+      lista.remove(refazer);
+      UmPorQuadro.sair(refazer);
+    }, 'aoMudar');
+  }
+
+  void _mudou({bool todas = false}) {
+    _versao++;
+    final quem = {..._abertas.reversed, ..._permanentes};
+    // Sem tela aberta por cima, o que está à vista é das permanentes.
+    final jaMostra = todas || _abertas.isEmpty ? quem.length : 1;
+    quem.skip(jaMostra).forEach(UmPorQuadro.entrar);
+    for (final refazer in quem.take(jaMostra)) {
+      UmPorQuadro.sair(refazer);
+      refazer();
+    }
+  }
 
   final _lista = <Mudanca>[];
   final _idNoServidor = <String, String>{};
@@ -43,7 +75,7 @@ class Mudancas {
   void aplicar(Mudanca m) {
     m.confirmadaEm = null;
     if (!_lista.contains(m)) _lista.add(m);
-    versao.value++;
+    _mudou();
   }
 
   /// [comoFicaram] é a resposta do servidor, quando ela diz mais que a
@@ -62,7 +94,7 @@ class Mudancas {
         for (var i = 0; i < m.linhas.length; i++)
           LinhaMudada(antes: m.linhas[i].antes, depois: comoFicaram[i]),
       ];
-      versao.value++;
+      _mudou();
     }
     // Uma leitura tão antiga não está mais em tela nenhuma.
     while (_lista.length > 200 && !_lista.first.noAr) {
@@ -71,7 +103,7 @@ class Mudancas {
   }
 
   void descartar(Mudanca m) {
-    if (_lista.remove(m)) versao.value++;
+    if (_lista.remove(m)) _mudou();
   }
 
   /// A linha que nasceu aqui como [local] ganhou outro id no banco. As mudanças
@@ -101,7 +133,7 @@ class Mudancas {
     _lista.clear();
     _idNoServidor.clear();
     _chave.clear();
-    versao.value++;
+    _mudou(todas: true);
   }
 }
 

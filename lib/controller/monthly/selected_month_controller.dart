@@ -9,8 +9,8 @@
 
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:get/get.dart';
 import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:spendify/controller/le_do_banco.dart';
@@ -42,6 +42,10 @@ class SelectedMonthController extends GetxController with LeDoBanco {
     DateTime.now().year,
     DateTime.now().month,
   ).obs;
+
+  /// O mês da última seta tocada. A barra mostra este: ela responde no quadro do
+  /// toque, e os números do mês vêm no seguinte.
+  late final Rx<DateTime> mesPedido = mesSelecionado.value.obs;
 
   @override
   final RxBool carregando = false.obs;
@@ -81,8 +85,8 @@ class SelectedMonthController extends GetxController with LeDoBanco {
   DateTime get primeiroMes => _fonte.primeiroMes;
   DateTime get ultimoMes => _fonte.ultimoMes;
 
-  bool get podeVoltar => mesSelecionado.value.isAfter(primeiroMes);
-  bool get podeAvancar => mesSelecionado.value.isBefore(ultimoMes);
+  bool get podeVoltar => mesPedido.value.isAfter(primeiroMes);
+  bool get podeAvancar => mesPedido.value.isBefore(ultimoMes);
 
   // ── Ciclo de vida ────────────────────────────────────────────────────────
 
@@ -90,7 +94,7 @@ class SelectedMonthController extends GetxController with LeDoBanco {
   void onInit() {
     super.onInit();
     // O controlador é um só e vive enquanto o app vive: os ouvintes também.
-    ever(Mudancas.instancia.versao, (_) => _recalcular());
+    Mudancas.instancia.aoMudar(_recalcular);
     ever(geracao, (_) => _adiantarDaquiAPouco());
     carregar();
   }
@@ -116,14 +120,25 @@ class SelectedMonthController extends GetxController with LeDoBanco {
 
   // ── Ações ────────────────────────────────────────────────────────────────
 
-  void voltarUmMes() {
-    if (!podeVoltar) return;
-    irPara(DateTime(mesSelecionado.value.year, mesSelecionado.value.month - 1));
-  }
+  void voltarUmMes() => _pedir(-1);
 
-  void avancarUmMes() {
-    if (!podeAvancar) return;
-    irPara(DateTime(mesSelecionado.value.year, mesSelecionado.value.month + 1));
+  void avancarUmMes() => _pedir(1);
+
+  bool _aCaminho = false;
+
+  /// Vários toques antes do quadro sair são uma troca só: a do último.
+  void _pedir(int passo) {
+    if (passo < 0 ? !podeVoltar : !podeAvancar) return;
+    final de = mesPedido.value;
+    mesPedido.value = DateTime(de.year, de.month + passo);
+    if (_aCaminho) return;
+    _aCaminho = true;
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        _aCaminho = false;
+        irPara(mesPedido.value);
+      })
+      ..scheduleFrame();
   }
 
   /// Único caminho para trocar de mês. Normaliza para o primeiro dia e
@@ -132,6 +147,7 @@ class SelectedMonthController extends GetxController with LeDoBanco {
     var alvo = DateTime(mes.year, mes.month);
     if (alvo.isBefore(primeiroMes)) alvo = primeiroMes;
     if (alvo.isAfter(ultimoMes)) alvo = ultimoMes;
+    mesPedido.value = alvo;
     if (alvo == mesSelecionado.value) return;
     mesSelecionado.value = alvo;
     destacada.value = null;

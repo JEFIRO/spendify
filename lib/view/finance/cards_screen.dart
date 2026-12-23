@@ -18,6 +18,7 @@ import 'package:spendify/view/cards/cards_dialogs.dart';
 import 'package:spendify/view/cards/invoice_widgets.dart';
 import 'package:spendify/view/cards/pay_invoice_sheet.dart';
 import 'package:spendify/view/home/components/resumo_card.dart';
+import 'package:spendify/view/shared/na_frente.dart';
 
 class CardsScreen extends StatefulWidget {
   const CardsScreen({super.key});
@@ -49,7 +50,12 @@ class _CardsScreenState extends State<CardsScreen> {
   void _novo() => Get.to(() => const CardFormScreen());
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => NaFrente(
+        refazer: CardsController.instancia.refazer,
+        child: _tela(context),
+      );
+
+  Widget _tela(BuildContext context) {
     return Scaffold(
       appBar: _barra(),
       floatingActionButton: FloatingActionButton(

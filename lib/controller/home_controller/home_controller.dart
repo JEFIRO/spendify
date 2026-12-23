@@ -99,10 +99,7 @@ class HomeController extends GetxController with LeDoBanco {
   @override
   void onInit() {
     super.onInit();
-    _mudancas = ever(Mudancas.instancia.versao, (_) {
-      _mostrarTodos();
-      _mostrarSaldo();
-    });
+    _mudancas = Mudancas.instancia.aoMudar(_refazer);
     // Os avisos somam o orçamento, o saldo e os lançamentos: esperam os três.
     Future.wait([getProfile(), carregar(), atualizarSaldo()])
         .then((_) {
@@ -238,6 +235,11 @@ class HomeController extends GetxController with LeDoBanco {
   static double _soma(Iterable<Linha> linhas, String tipo) => linhas
       .where((l) => l['type'] == tipo)
       .fold(0, (soma, l) => soma + ((l['amount'] as num?)?.toDouble() ?? 0));
+
+  void _refazer() {
+    _mostrarTodos();
+    _mostrarSaldo();
+  }
 
   void _mostrarTodos() {
     final (lidos, em) = _todosLidos;

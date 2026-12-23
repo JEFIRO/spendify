@@ -405,7 +405,8 @@ void main() {
     expect(textoComEspaco('R\$ 100,00'), findsOneWidget);
 
     await tester.tap(find.byTooltip(_efetivar));
-    await tester.pump();
+    // A lista no quadro do toque; as telas de trás, uma por quadro.
+    await tester.pumpAndSettle();
     expect(mes.despesasDoMes.value, 100);
     expect(mes.saldoFinal.value, mes.saldoInicial.value - 100);
 

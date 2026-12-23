@@ -24,6 +24,7 @@ import 'package:spendify/view/cards/invoice_breakdown_sheet.dart';
 import 'package:spendify/view/cards/invoice_widgets.dart';
 import 'package:spendify/view/cards/pay_invoice_sheet.dart';
 import 'package:spendify/view/home/components/resumo_card.dart';
+import 'package:spendify/view/shared/na_frente.dart';
 import 'package:spendify/view/wallet/entry_detail_screen.dart';
 import 'package:spendify/view/wallet/new_entry_screen.dart';
 
@@ -32,7 +33,12 @@ class CartaoDetalhesScreen extends StatelessWidget {
   const CartaoDetalhesScreen({super.key, required this.cartaoId});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => NaFrente(
+        refazer: CardsController.instancia.refazer,
+        child: _tela(context),
+      );
+
+  Widget _tela(BuildContext context) {
     final ctrl = CardsController.instancia;
     final cs = Theme.of(context).colorScheme;
 

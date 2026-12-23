@@ -30,7 +30,8 @@ class AccountsController extends GetxController with LeDoBanco {
   @override
   void onInit() {
     super.onInit();
-    _mudancas = everAll([Mudancas.instancia.versao, _lidas], (_) => _refazer());
+    _mudancas = Mudancas.instancia.aoMudar(_refazer);
+    ever(_lidas, (_) => _refazer());
     carregar();
   }
 

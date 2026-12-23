@@ -73,8 +73,8 @@ class EntryListController extends GetxController with LeDoBanco {
     _ouvintes = [
       // Trocar o mês em qualquer tela recarrega esta lista.
       ever(_mes.mesSelecionado, (_) => carregar()),
-      // Uma ação do cliente, aqui ou noutra tela, aparece no mesmo quadro.
-      ever(Mudancas.instancia.versao, (_) => _refazer()),
+      // Uma ação do cliente, aqui ou noutra tela, aparece sem esperar a rede.
+      Mudancas.instancia.aoMudar(_refazer, telaAberta: true),
     ];
   }
 

@@ -186,6 +186,11 @@ void main() {
       ];
     });
 
+    void andar(SelectedMonthController c, int passo) {
+      final de = c.mesSelecionado.value;
+      c.irPara(DateTime(de.year, de.month + passo));
+    }
+
     List<String> naTela(SelectedMonthController c) =>
         [for (final t in c.transacoes) t.id];
 
@@ -196,10 +201,10 @@ void main() {
       portas[doMes(_mes(-1))] = Completer();
       portas[doMes(_mes(-3))] = Completer();
 
-      c.voltarUmMes(); // fica presa
-      c.voltarUmMes();
-      c.voltarUmMes(); // esta também
-      c.avancarUmMes();
+      andar(c, -1); // fica presa
+      andar(c, -1);
+      andar(c, -1); // esta também
+      andar(c, 1);
       await assentar();
       expect(c.mesSelecionado.value, _mes(-2));
       expect(naTela(c), ['mes-2']);
@@ -226,7 +231,7 @@ void main() {
       );
       final antes = banco.pedidos.length;
 
-      c.voltarUmMes();
+      andar(c, -1);
       expect(contas.geracao.value, greaterThan(0));
       await Future<void>.delayed(const Duration(milliseconds: 60));
       expect(naTela(c), ['mes-1']);
@@ -268,7 +273,7 @@ void main() {
       final c = Get.put(SelectedMonthController());
       await c.carregar();
       banco.rede = Rede.semRede;
-      c.voltarUmMes();
+      andar(c, -1);
       await assentar();
       expect(c.esperando, isTrue, reason: 'nem zero, nem o mês de antes');
 

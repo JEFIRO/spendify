@@ -18,6 +18,7 @@ import 'package:spendify/view/accounts/accounts_dialogs.dart';
 import 'package:spendify/view/accounts/accounts_tokens.dart';
 import 'package:spendify/view/monthly/month_picker_sheet.dart';
 import 'package:spendify/view/monthly/monthly_format.dart';
+import 'package:spendify/view/shared/na_frente.dart';
 
 class ContaDetalhesScreen extends StatefulWidget {
   final String contaId;
@@ -32,7 +33,12 @@ class _ContaDetalhesScreenState extends State<ContaDetalhesScreen> {
   bool _movimentacaoAberta = true;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => NaFrente(
+        refazer: ctrl.refazer,
+        child: _tela(context),
+      );
+
+  Widget _tela(BuildContext context) {
     return Obx(() {
       ctrl.geracao.value;
       final conta = ctrl.porId(widget.contaId);
@@ -57,7 +63,7 @@ class _ContaDetalhesScreenState extends State<ContaDetalhesScreen> {
       }
 
       final resumo = ctrl.resumoDe(conta);
-      final mes = ctrl.mes.mesSelecionado.value;
+      ctrl.mes.mesSelecionado.value;
 
       return Scaffold(
         backgroundColor: ContasTokens.fundo,
@@ -72,13 +78,15 @@ class _ContaDetalhesScreenState extends State<ContaDetalhesScreen> {
         ),
         body: Column(
           children: [
-            BarraDeMes(
-              nomeDoMes: MonthlyFmt.nomeDoMes(mes),
-              podeVoltar: ctrl.mes.podeVoltar,
-              podeAvancar: ctrl.mes.podeAvancar,
-              onVoltar: ctrl.mes.voltarUmMes,
-              onAvancar: ctrl.mes.avancarUmMes,
-              onAbrirSeletor: () => abrirSeletorDeMes(context, ctrl.mes),
+            Obx(
+              () => BarraDeMes(
+                nomeDoMes: MonthlyFmt.nomeDoMes(ctrl.mes.mesPedido.value),
+                podeVoltar: ctrl.mes.podeVoltar,
+                podeAvancar: ctrl.mes.podeAvancar,
+                onVoltar: ctrl.mes.voltarUmMes,
+                onAvancar: ctrl.mes.avancarUmMes,
+                onAbrirSeletor: () => abrirSeletorDeMes(context, ctrl.mes),
+              ),
             ),
             Expanded(
               child: ListView(

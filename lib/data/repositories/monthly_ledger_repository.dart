@@ -34,6 +34,10 @@ class MonthlyLedgerRepository implements MonthlySource, MesRecalculavel {
   /// Os últimos meses lidos: voltar a um deles não espera nem o disco.
   final _lidos = <DateTime, _Leitura>{};
 
+  /// O último cálculo de cada mês e o que entrou nele. Trocar de mês e voltar
+  /// não refaz a conta, só mostra.
+  final _montados = <DateTime, ((int, int, int), MesCarregado)>{};
+
   /// Dois anos para trás é o bastante para o piloto, e evita varrer o ledger
   /// inteiro só para desabilitar uma seta.
   @override
@@ -63,6 +67,7 @@ class MonthlyLedgerRepository implements MonthlySource, MesRecalculavel {
       datado(() => _saldoConsolidado(usuario.id)),
     ).wait;
 
+    _montados.remove(inicioDoMes);
     _lidos.remove(inicioDoMes);
     if (_lidos.length > 5) _lidos.remove(_lidos.keys.first);
     return _montar(_lidos[inicioDoMes] = (
@@ -92,7 +97,10 @@ class MonthlyLedgerRepository implements MonthlySource, MesRecalculavel {
       .firstOrNull;
 
   @override
-  void esquecer() => _lidos.clear();
+  void esquecer() {
+    _lidos.clear();
+    _montados.clear();
+  }
 
   List<Linha> _comMudancas(_Leitura l) => comMudancas(
         l.linhas,
@@ -104,6 +112,17 @@ class MonthlyLedgerRepository implements MonthlySource, MesRecalculavel {
 
   /// O mês a partir do que foi lido, com as mudanças que ainda não estavam lá.
   MesCarregado _montar(_Leitura l) {
+    final de = (l.linhasEm, l.saldoEm, Mudancas.instancia.versao);
+    if (_montados[l.mes] case (final antes, final pronto) when antes == de) {
+      return pronto;
+    }
+    if (_montados.length > 5) _montados.remove(_montados.keys.first);
+    final pronto = _calcular(l);
+    _montados[l.mes] = (de, pronto);
+    return pronto;
+  }
+
+  MesCarregado _calcular(_Leitura l) {
     final linhas = _comMudancas(l);
     final saldoDeHoje =
         l.saldo + deltaEmConta(Mudancas.instancia.depoisDe(l.saldoEm));

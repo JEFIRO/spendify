@@ -10,12 +10,15 @@ import 'package:spendify/model/finance_models.dart';
 import 'package:spendify/view/finance/finance_widgets.dart';
 import 'package:spendify/view/accounts/account_label.dart';
 import 'package:spendify/view/shared/esqueleto.dart';
+import 'package:spendify/view/shared/na_frente.dart';
 
 class RecurrencesScreen extends StatelessWidget {
   const RecurrencesScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => NaFrente(child: _tela(context));
+
+  Widget _tela(BuildContext context) {
     final ctrl = Get.put(CommitmentsController());
     final cores = FinCores(Theme.of(context).brightness == Brightness.dark);
 

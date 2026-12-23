@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:spendify/auditoria/audit_logger.dart';
+import 'package:spendify/services/folga.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -34,6 +35,21 @@ class NotificationService {
     _nextImmediateId = (_nextImmediateId % 9000) + 1;
     return id;
   }
+
+  /// Cada agendamento para o app de 130 a 200 ms num celular de entrada, e a
+  /// abertura faz mais de vinte. Vai um por vez, quando a pessoa para de tocar na
+  /// tela ou sai do app.
+  static Future<void> _fila = Future.value();
+
+  static Future<void> _naFolga(String quem, Future<void> Function() agendar) =>
+      _fila = _fila.then((_) async {
+        try {
+          await Folga.esperar();
+          await agendar();
+        } catch (e) {
+          debugPrint('$quem: $e');
+        }
+      });
 
   // ── Init ──────────────────────────────────────────────────────────────────
 
@@ -103,6 +119,11 @@ class NotificationService {
     }
   }
 
+  /// O que já foi agendado desde que o app abriu. Não vai para o disco: quem
+  /// fecha o app à força perde os avisos do Android, e a próxima abertura tem de
+  /// refazê-los.
+  static final _agendados = <int, (String, String, DateTime)>{};
+
   /// Agenda para uma data. No passado, não agenda nada.
   static Future<void> agendarPara({
     required int id,
@@ -112,7 +133,9 @@ class NotificationService {
   }) async {
     if (!_initialized) return;
     if (quando.isBefore(DateTime.now())) return;
-    try {
+    final aviso = (titulo, corpo, quando);
+    if (_agendados[id] == aviso) return;
+    await _naFolga('agendarPara($id)', () async {
       await _plugin.zonedSchedule(
         id,
         titulo,
@@ -123,14 +146,14 @@ class NotificationService {
         uiLocalNotificationDateInterpretation:
             UILocalNotificationDateInterpretation.absoluteTime,
       );
-    } catch (e) {
-      debugPrint('agendarPara($id): $e');
-    }
+      _agendados[id] = aviso;
+    });
   }
 
   /// Cancela um aviso agendado.
   static Future<void> cancelar(int id) async {
     if (!_initialized) return;
+    _agendados.remove(id);
     try {
       await _plugin.cancel(id);
     } catch (e) {
@@ -236,7 +259,7 @@ class NotificationService {
 
   static Future<void> rescheduleLogReminder({int afterDays = 3}) async {
     if (!_initialized) return;
-    try {
+    await _naFolga('rescheduleLogReminder error', () async {
       await _plugin.cancel(_logReminderId);
 
       final fireAt = DateTime.now().add(Duration(days: afterDays));
@@ -261,9 +284,7 @@ class NotificationService {
         uiLocalNotificationDateInterpretation:
             UILocalNotificationDateInterpretation.absoluteTime,
       );
-    } catch (e) {
-      debugPrint('rescheduleLogReminder error: $e');
-    }
+    });
   }
 
   // ── Weekly digest (scheduled every Monday 9 AM) ───────────────────────────
@@ -275,7 +296,7 @@ class NotificationService {
     required String sym,
   }) async {
     if (!_initialized) return;
-    try {
+    await _naFolga('scheduleWeeklyDigest error', () async {
       final now = DateTime.now();
       final daysUntilMonday = (8 - now.weekday) % 7;
       final nextMondayDate = now.add(Duration(days: daysUntilMonday == 0 ? 7 : daysUntilMonday));
@@ -307,9 +328,7 @@ class NotificationService {
         uiLocalNotificationDateInterpretation:
             UILocalNotificationDateInterpretation.absoluteTime,
       );
-    } catch (e) {
-      debugPrint('scheduleWeeklyDigest error: $e');
-    }
+    });
   }
 
   // ── Monthly recap (scheduled for 1st of next month 9 AM) ─────────────────
@@ -323,7 +342,7 @@ class NotificationService {
     required int currentYear,
   }) async {
     if (!_initialized) return;
-    try {
+    await _naFolga('scheduleMonthlyRecap error', () async {
       final firstOfNextMonth = DateTime(currentYear, currentMonth + 1, 1, 9, 0);
       final saved = totalIncome - totalSpent;
       final savedText = saved >= 0
@@ -352,9 +371,7 @@ class NotificationService {
         uiLocalNotificationDateInterpretation:
             UILocalNotificationDateInterpretation.absoluteTime,
       );
-    } catch (e) {
-      debugPrint('scheduleMonthlyRecap error: $e');
-    }
+    });
   }
 
   // ── Daily safe-to-spend (scheduled for tomorrow 9 AM) ────────────────────
@@ -364,7 +381,7 @@ class NotificationService {
     required String sym,
   }) async {
     if (!_initialized) return;
-    try {
+    await _naFolga('scheduleDailySafeToSpend error', () async {
       await _plugin.cancel(_dailySafeId);
       if (safeAmount <= 0) return;
 
@@ -390,9 +407,7 @@ class NotificationService {
         uiLocalNotificationDateInterpretation:
             UILocalNotificationDateInterpretation.absoluteTime,
       );
-    } catch (e) {
-      debugPrint('scheduleDailySafeToSpend error: $e');
-    }
+    });
   }
 
   // ── Celebratory milestone (immediate) ─────────────────────────────────────

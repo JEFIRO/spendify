@@ -14,6 +14,7 @@ import 'package:spendify/data/repositories/transaction_repository.dart';
 import 'package:spendify/main.dart';
 import 'package:spendify/model/finance/category.dart';
 import 'package:spendify/services/cache_de_leitura.dart';
+import 'package:spendify/services/folga.dart';
 
 abstract final class LeituraAdiantada {
   static String? get _usuario => supabaseC.auth.currentUser?.id;
@@ -39,6 +40,7 @@ abstract final class LeituraAdiantada {
     required bool Function(DateTime) cabe,
     required bool Function() aindaVale,
   }) async {
+    final lancamentos = TransactionRepository();
     for (final passo in const [-1, 1]) {
       final vizinho = DateTime(mes.year, mes.month + passo);
       if (!cabe(vizinho)) continue;
@@ -46,6 +48,9 @@ abstract final class LeituraAdiantada {
       await CacheDeLeitura.adiantar(() => (
             ler(vizinho),
             AccountsRepository().historicoAteOFimDe(vizinho),
+            // Despesas e Receitas trazem também o que venceu antes do mês.
+            lancamentos.vencidasAntesDe(mes: vizinho, tipo: 'expense'),
+            lancamentos.vencidasAntesDe(mes: vizinho, tipo: 'income'),
           ).wait);
     }
   }
@@ -93,6 +98,8 @@ abstract final class LeituraAdiantada {
       // Meu plano.
       () => (conselhos.minhasRecomendacoes(), conselhos.minhasReunioes()).wait,
     ]) {
+      // Quem está tocando na tela tem a vez.
+      await Folga.esperar(const Duration(milliseconds: 700));
       if (_usuario != usuario) return;
       await CacheDeLeitura.adiantar(ler);
     }

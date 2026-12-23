@@ -70,11 +70,11 @@ class AccountsMonthController extends GetxController with LeDoBanco {
     // O mês já lido aparece junto com o da tela inicial, no mesmo quadro. O que
     // se lança em qualquer tela chega pelas mudanças.
     ever<DateTime>(mes.mesSelecionado, (_) {
-      if (_refazer()) jaMostra();
+      if (refazer()) jaMostra();
       carregar();
     });
     ever<int>(mes.cargas, (_) => carregar());
-    ever<int>(Mudancas.instancia.versao, (_) => _refazer());
+    Mudancas.instancia.aoMudar(refazer);
     carregar();
   }
 
@@ -112,7 +112,7 @@ class AccountsMonthController extends GetxController with LeDoBanco {
 
   /// O cliente mudou um lançamento, ou voltou a um mês já lido: os saldos mudam
   /// no mesmo quadro, sem rede. Falso quando o mês não está em memória.
-  bool _refazer() {
+  bool refazer() {
     final linhas = AccountsRepository.recalcular(mesSelecionado);
     if (linhas == null) return false;
     _mostrar(mesSelecionado, linhas);

@@ -186,13 +186,15 @@ class _EntryListScreenState extends State<EntryListScreen> {
         final itens = <Object>[...c.visiveis, ...c.previstasVisiveis];
         return Column(
           children: [
-            _SeletorDeMes(
-              mes: c.mes.mesSelecionado.value,
-              destaque: widget.tipo.destaque,
-              podeVoltar: c.mes.podeVoltar,
-              podeAvancar: c.mes.podeAvancar,
-              aoVoltar: c.mes.voltarUmMes,
-              aoAvancar: c.mes.avancarUmMes,
+            Obx(
+              () => _SeletorDeMes(
+                mes: c.mes.mesPedido.value,
+                destaque: widget.tipo.destaque,
+                podeVoltar: c.mes.podeVoltar,
+                podeAvancar: c.mes.podeAvancar,
+                aoVoltar: c.mes.voltarUmMes,
+                aoAvancar: c.mes.avancarUmMes,
+              ),
             ),
             if (c.mostrarBanner)
               _BannerDeVencidas(

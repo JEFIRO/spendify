@@ -17,6 +17,7 @@ import 'package:spendify/view/accounts/account_label.dart';
 import 'package:spendify/model/finance/card_import.dart';
 import 'package:spendify/model/wallet/mudanca.dart';
 import 'package:spendify/services/sms_parser_service.dart';
+import 'package:spendify/view/shared/na_frente.dart';
 
 /// Ouve uma frase e devolve o que foi dito. Nulo quando a pessoa desistiu ou
 /// quando a frase conta uma compra que não aconteceu.
@@ -323,7 +324,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => NaFrente(child: _tela(context));
+
+  Widget _tela(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bg = isDark ? AppColor.darkBg : Colors.white;
     final textPrimary = isDark ? AppColor.textPrimary : const Color(0xFF09090B);

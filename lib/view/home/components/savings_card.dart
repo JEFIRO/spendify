@@ -23,6 +23,7 @@ import 'package:spendify/model/monthly/resumo_cards.dart';
 import 'package:spendify/view/home/components/resumo_card.dart';
 import 'package:spendify/view/home/components/savings_gauge.dart';
 import 'package:spendify/view/home/components/transactions_sheet.dart';
+import 'package:spendify/view/shared/obx_na_vez.dart';
 
 class CardDeEconomiaMensal extends StatelessWidget {
   final bool valoresVisiveis;
@@ -36,7 +37,7 @@ class CardDeEconomiaMensal extends StatelessWidget {
     final prefs = ResumoCardsController.instancia;
     final mes = Get.find<SelectedMonthController>();
 
-    return Obx(() {
+    return ObxNaVez(() {
       if (!prefs.visivel(CardDoResumo.economia)) return const SizedBox.shrink();
 
       final cs = Theme.of(context).colorScheme;

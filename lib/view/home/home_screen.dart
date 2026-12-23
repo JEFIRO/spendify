@@ -38,6 +38,7 @@ import 'package:spendify/view/home/components/category_expenses_card.dart';
 import 'package:spendify/view/home/components/latest_expenses_card.dart';
 import 'package:spendify/view/home/components/resumo_card.dart';
 import 'package:spendify/view/home/components/savings_card.dart';
+import 'package:spendify/view/shared/obx_na_vez.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -243,7 +244,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
 
                       // De volta ao mês selecionado: os lançamentos
-                      Obx(() {
+                      ObxNaVez(() {
                         if (mes.esperando) {
                           return const SliverToBoxAdapter(
                               child: ListaCarregando());
@@ -526,7 +527,7 @@ class _MonthSummary extends StatelessWidget {
     final divColor = isDark ? AppColor.darkBorder : const Color(0xFFF4F4F5);
     final card = isDark ? _cardEscuro : const Color(0xFFF7F7F8);
 
-    return Obx(() {
+    return ObxNaVez(() {
       // Sem as contas, o card "Contas" mostraria outra soma até elas chegarem.
       if (mes.esperando || AccountsMonthController.instancia.esperando) {
         return _MonthSummaryShimmer(isDark: isDark);

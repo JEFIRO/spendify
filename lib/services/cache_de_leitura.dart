@@ -142,6 +142,15 @@ class CacheDeLeitura extends http.BaseClient {
     'rpc/undo_invoice_payment': {'transactions'},
     // Só anota quem fez o quê; nenhuma tela lê.
     'rpc/audit': <String>{},
+    // Só leem.
+    'rpc/export_my_data': <String>{},
+    'rpc/resumo_dos_meus_diagnosticos': <String>{},
+    // O diagnóstico do piloto tem as próprias tabelas. Sem isto, cada lote de
+    // eventos enviado jogaria fora tudo que está guardado.
+    'rpc/registrar_eventos': <String>{},
+    'rpc/enviar_relato': {'bug_reports'},
+    'rpc/apagar_meus_diagnosticos': {'audit_events', 'bug_reports'},
+    'rpc/responder_termo_do_piloto': {'consents', 'audit_events'},
   };
 
   static Set<String> _lidasPor(String alvo, Uri url) {
@@ -424,6 +433,7 @@ class CacheDeLeitura extends http.BaseClient {
       }
       _noAr.removeWhere((_, b) => _tocam(tabelas, b.tabelas));
       if (noDisco) {
+        _aGravar.removeWhere((_, g) => _tocam(tabelas, g.tabelas));
         _emDisco((pasta) async {
           await for (final f in pasta.list()) {
             if (_tocam(tabelas, _tabelasDoArquivo(f))) await f.delete();
@@ -470,7 +480,24 @@ class CacheDeLeitura extends http.BaseClient {
         antiga.mesmaQue(nova);
     _naMemoria(chave, nova);
     if (nova.validade != _Validade.boa || jaEmDisco) return;
-    _emDisco((pasta) async {
+    _aGravar[chave] = nova;
+    _gravarUma();
+  }
+
+  /// O que ainda vai para o disco. Uma a uma, e quem lê ou apaga passa na
+  /// frente: na abertura chegam dezenas de respostas de uma vez, e a primeira
+  /// tela que o cliente abria esperava por todas.
+  final _aGravar = <String, _Guardada>{};
+  Future<void>? _gravacao;
+
+  void _gravarUma() {
+    if (_gravacao != null || _aGravar.isEmpty) return;
+    final MapEntry(key: chave, value: nova) = _aGravar.entries.first;
+    bool aindaVale() => identical(_aGravar[chave], nova);
+
+    _gravacao = _emDisco((pasta) async {
+      // Pode ter vencido enquanto esperava a vez.
+      if (!aindaVale()) return;
       final f = _arquivo(pasta, chave, nova.tabelas);
       // Por outro nome e depois troca: o app fechado no meio não deixa um
       // arquivo pela metade.
@@ -485,10 +512,18 @@ class CacheDeLeitura extends http.BaseClient {
         ..add(nova.corpo);
       await novo.writeAsBytes(tudo.takeBytes());
       await novo.rename(f.path);
+    }).whenComplete(() {
+      if (aindaVale()) _aGravar.remove(chave);
+      _gravacao = null;
+      _gravarUma();
     });
   }
 
   Future<_Guardada?> _doDisco(String chave, Set<String> tabelas) async {
+    if (_aGravar[chave] case final g?) {
+      _naMemoria(chave, g);
+      return g;
+    }
     // Vencer apaga o arquivo, e as operações correm em ordem: o que ainda está
     // aqui traz tudo que foi gravado até agora.
     final em = Mudancas.instancia.agora();
@@ -520,7 +555,12 @@ class CacheDeLeitura extends http.BaseClient {
   Future<void> _disco = Future.value();
 
   @visibleForTesting
-  Future<void> get discoEmDia => _disco;
+  Future<void> get discoEmDia async {
+    while (_gravacao != null) {
+      await _gravacao;
+    }
+    await _disco;
+  }
 
   Future<void> _emDisco(Future<void> Function(Directory pasta) fazer) {
     final usuario = _usuario;
@@ -553,6 +593,7 @@ class CacheDeLeitura extends http.BaseClient {
     _memoria.clear();
     _bytes = 0;
     _noAr.clear();
+    _aGravar.clear();
     return _disco = _disco.then((_) async {
       try {
         final pasta = Directory('${(await _raiz()).path}/leituras');

@@ -26,6 +26,7 @@ import 'package:spendify/model/monthly/resumo_cards.dart';
 import 'package:spendify/model/wallet/entry_form.dart' show TransactionType;
 import 'package:spendify/view/home/components/resumo_card.dart';
 import 'package:spendify/view/home/components/transactions_sheet.dart';
+import 'package:spendify/view/shared/obx_na_vez.dart';
 import 'package:spendify/view/wallet/entry_detail_screen.dart';
 import 'package:spendify/view/wallet/entry_list_screen.dart';
 import 'package:spendify/view/wallet/new_entry_screen.dart';
@@ -44,7 +45,7 @@ class CardDeUltimasDespesas extends StatelessWidget {
     final prefs = ResumoCardsController.instancia;
     final mes = Get.find<SelectedMonthController>();
 
-    return Obx(() {
+    return ObxNaVez(() {
       if (!prefs.visivel(CardDoResumo.ultimasDespesas)) {
         return const SizedBox.shrink();
       }

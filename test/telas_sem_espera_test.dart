@@ -25,9 +25,11 @@ import 'package:spendify/view/accounts/accounts_screen.dart';
 import 'package:spendify/view/finance/debts_screen.dart';
 import 'package:spendify/view/finance/finance_widgets.dart';
 import 'package:spendify/view/home/components/accounts_card.dart';
+import 'package:spendify/view/monthly/monthly_format.dart';
 import 'package:spendify/view/monthly/monthly_summary_header.dart';
 import 'package:spendify/view/shared/acao_imediata.dart';
 import 'package:spendify/view/shared/esqueleto.dart';
+import 'package:spendify/view/shared/obx_na_vez.dart';
 
 import 'apoio/banco_de_mentira.dart';
 import 'apoio/letra_de_verdade.dart';
@@ -97,6 +99,54 @@ void main() {
       unawaited(mes.carregar());
       await tester.pump(const Duration(seconds: 1));
       expect(find.textContaining('321,45'), findsWidgets);
+      await fechar(tester);
+    });
+
+    testWidgets(
+        'os cards do Início se refazem um por quadro, de cima para baixo',
+        (tester) async {
+      final mes = 'dez'.obs;
+      await tester.pumpWidget(Directionality(
+        textDirection: TextDirection.ltr,
+        child: Column(children: [
+          for (final card in ['Resumo', 'Contas', 'Cartões'])
+            ObxNaVez(() => Text('$card ${mes.value}')),
+        ]),
+      ));
+      List<String> naTela() =>
+          [for (final t in tester.widgetList<Text>(find.byType(Text))) t.data!];
+
+      mes.value = 'nov';
+      await tester.pump(); // o quadro de quem foi tocado
+      expect(naTela(), ['Resumo dez', 'Contas dez', 'Cartões dez']);
+      await tester.pump();
+      expect(naTela(), ['Resumo nov', 'Contas dez', 'Cartões dez']);
+      // Outra troca no meio do caminho: quem espera já sai com a mais nova.
+      mes.value = 'out';
+      await tester.pumpAndSettle();
+      expect(naTela(), ['Resumo out', 'Contas out', 'Cartões out']);
+    });
+
+    testWidgets(
+        'a seta muda o nome do mês no toque, e três toques são uma troca',
+        (tester) async {
+      final mes = Get.put(SelectedMonthController());
+      await abrir(tester, Scaffold(body: MonthlyTopBar(ctrl: mes)));
+      await tester.pumpAndSettle();
+      final de = mes.mesSelecionado.value;
+      final trocas = <DateTime>[];
+      ever(mes.mesSelecionado, trocas.add);
+
+      final seta = tester.getCenter(find.byIcon(Icons.chevron_left));
+      for (var i = 0; i < 3; i++) {
+        await tester.tapAt(seta);
+      }
+      final alvo = DateTime(de.year, de.month - 3);
+      expect(trocas, isEmpty);
+      await tester.pump();
+      expect(find.textContaining(MonthlyFmt.nomeDoMes(alvo)), findsOneWidget);
+      await tester.pump();
+      expect(trocas, [alvo]);
       await fechar(tester);
     });
 
