@@ -83,5 +83,10 @@
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
         </intent>
+        <!-- Sem isto, do Android 11 em diante, o app não enxerga o serviço de
+             voz do celular e o "Falar" vira um campo de texto. -->
+        <intent>
+            <action android:name="android.speech.RecognitionService"/>
+        </intent>
     </queries>
 </manifest>

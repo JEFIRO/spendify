@@ -12,7 +12,9 @@ import 'package:spendify/controller/savings_controller/savings_controller.dart';
 import 'package:spendify/controller/walkthrough_controller.dart';
 import 'package:spendify/view/home/home_screen.dart';
 import 'package:spendify/view/splits/splits_screen.dart';
+import 'package:spendify/model/wallet/dictation.dart';
 import 'package:spendify/model/wallet/entry_form.dart';
+import 'package:spendify/view/wallet/add_transaction_screen.dart';
 import 'package:spendify/view/wallet/new_entry_screen.dart';
 import 'package:spendify/config/feature_flags.dart';
 import 'package:spendify/view/finance/accounts_screen.dart';
@@ -81,6 +83,16 @@ class _BottomNavState extends State<BottomNav> {
     Get.to(() => const NewEntryScreen(tipo: TransactionType.income));
   }
 
+  /// Ouve a frase e abre o formulário com o que entendeu dela. Quem salva é a
+  /// pessoa, depois de conferir.
+  Future<void> _addByVoice() async {
+    _closeDial();
+    final frase = await ouvirLancamento();
+    if (frase == null) return;
+    final ditado = Ditado(frase);
+    Get.to(() => NewEntryScreen(tipo: ditado.tipo, ditado: ditado));
+  }
+
   void _addTransfer() {
     _closeDial();
     // A tela de contas é onde a transferência mora: ela já lista as contas
@@ -139,7 +151,7 @@ class _BottomNavState extends State<BottomNav> {
               ),
               if (_dialVisible)
                 Positioned.fill(
-                  child: _AddSpeedDial(
+                  child: LequeDeLancar(
                     isDark: isDark,
                     open: _dialOpen,
                     onClose: _closeDial,
@@ -147,6 +159,7 @@ class _BottomNavState extends State<BottomNav> {
                     onIncome: _addIncome,
                     onSplitBill: _addSplitBill,
                     onTransfer: _addTransfer,
+                    onVoice: _addByVoice,
                   ),
                 ),
             ],
@@ -204,7 +217,7 @@ class _BotaoDeLancar extends StatelessWidget {
 
 // ── Add speed dial overlay ────────────────────────────────────────────────────
 
-class _AddSpeedDial extends StatelessWidget {
+class LequeDeLancar extends StatelessWidget {
   final bool isDark;
   final bool open;
   final VoidCallback onClose;
@@ -212,8 +225,10 @@ class _AddSpeedDial extends StatelessWidget {
   final VoidCallback onSplitBill;
   final VoidCallback onIncome;
   final VoidCallback onTransfer;
+  final VoidCallback onVoice;
 
-  const _AddSpeedDial({
+  const LequeDeLancar({
+    super.key,
     required this.isDark,
     required this.open,
     required this.onClose,
@@ -221,11 +236,16 @@ class _AddSpeedDial extends StatelessWidget {
     required this.onSplitBill,
     required this.onIncome,
     required this.onTransfer,
+    required this.onVoice,
   });
+
+  /// Distância entre uma ação e a seguinte.
+  static const _passo = 68.0;
 
   @override
   Widget build(BuildContext context) {
     final bottomPad = MediaQuery.of(context).padding.bottom;
+    final acoes = _acoes();
     final scrim = Colors.black.withValues(alpha: isDark ? 0.60 : 0.40);
 
     // O leque sai de onde o botão está: canto inferior direito.
@@ -253,12 +273,14 @@ class _AddSpeedDial extends StatelessWidget {
           right: 20,
           bottom: baseBottom,
           child: SizedBox(
-            height: 300,
+            // Alto o bastante para a última ação: fora daqui ela aparece, mas
+            // não responde ao toque.
+            height: _passo * (acoes.length + 1),
             child: Stack(
               alignment: Alignment.bottomRight,
               clipBehavior: Clip.none,
               children: [
-                ..._montarSlots(open),
+                ..._montarSlots(acoes),
               ],
             ),
           ),
@@ -267,11 +289,8 @@ class _AddSpeedDial extends StatelessWidget {
     );
   }
 
-  /// Distribui as ações num arco, de acordo com quantas existem. O arco é
-  /// recalculado porque "Dividir conta" pode estar desligada pela flag: com
-  /// posição fixa, desligá-la deixaria um buraco no meio.
-  List<Widget> _montarSlots(bool open) {
-    final acoes = <_DialAction>[
+  List<_DialAction> _acoes() {
+    return <_DialAction>[
       _DialAction(
         icon: PhosphorIconsLight.receipt,
         label: 'Despesa',
@@ -297,18 +316,25 @@ class _AddSpeedDial extends StatelessWidget {
         color: AppColor.primary,
         onTap: onTransfer,
       ),
+      if (FeatureFlags.voiceEntry)
+        _DialAction(
+          icon: PhosphorIconsLight.microphone,
+          label: 'Falar',
+          color: AppColor.primary,
+          onTap: onVoice,
+        ),
     ];
+  }
 
-    // Em coluna acima do botão, não mais em arco: no canto da tela o arco
-    // encavalava os rótulos uns nos outros.
-    const passo = 68.0;
-    final n = acoes.length;
-    return List<Widget>.generate(n, (i) {
+  /// Em coluna acima do botão, de acordo com quantas ações existem: com posição
+  /// fixa, desligar uma pela flag deixaria um buraco no meio.
+  List<Widget> _montarSlots(List<_DialAction> acoes) {
+    return List<Widget>.generate(acoes.length, (i) {
       return _RadialSlot(
         open: open,
         delayMs: 40 * i,
         dx: 0,
-        dy: -passo * (i + 1),
+        dy: -_passo * (i + 1),
         child: acoes[i],
       );
     });

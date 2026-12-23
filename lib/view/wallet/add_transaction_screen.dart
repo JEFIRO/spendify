@@ -14,6 +14,56 @@ import 'package:spendify/view/accounts/account_label.dart';
 import 'package:spendify/model/finance/card_import.dart';
 import 'package:spendify/services/sms_parser_service.dart';
 
+/// Ouve uma frase e devolve o que foi dito. Nulo quando a pessoa desistiu ou
+/// quando a frase conta uma compra que não aconteceu.
+///
+/// Sem permissão de microfone, ou sem serviço de voz no aparelho, a folha
+/// deixa escrever a frase.
+Future<String?> ouvirLancamento() async {
+  final speech = SpeechToText();
+  final voiceText = ''.obs;
+  final isListening = false.obs;
+  var disponivel = false;
+  try {
+    disponivel = await speech.initialize();
+  } catch (_) {
+    disponivel = false;
+  }
+
+  final isDark = Get.isDarkMode;
+  final terminou = await Get.bottomSheet<bool>(
+    disponivel
+        ? _VoiceSheet(
+            speech: speech,
+            voiceText: voiceText,
+            isListening: isListening,
+            isDark: isDark)
+        : _TextInputSheet(voiceText: voiceText, isDark: isDark),
+    backgroundColor: isDark ? AppColor.darkElevated : Colors.white,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+    ),
+    isScrollControlled: true,
+  );
+  if (speech.isListening) await speech.stop();
+
+  final text = voiceText.value.trim();
+  if (text.isEmpty) {
+    if (terminou == true) {
+      Get.snackbar('Não ouvi nada', 'Tente de novo ou lance à mão pelo "+".',
+          snackPosition: SnackPosition.TOP, margin: const EdgeInsets.all(12));
+    }
+    return null;
+  }
+  if (SmsParserService.compraNaoAconteceu(text)) {
+    Get.snackbar('Nada foi preenchido',
+        'Compra recusada ou não concluída não vira lançamento.',
+        snackPosition: SnackPosition.TOP, margin: const EdgeInsets.all(12));
+    return null;
+  }
+  return text;
+}
+
 class AddTransactionScreen extends StatefulWidget {
   final String initialType;
   final Map<String, dynamic>? transaction; // non-null = edit mode
@@ -38,70 +88,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   bool _noteAutofocus =
       false; // true only when user explicitly taps "Add a note"
 
-  // Voice input
-  final _speech = SpeechToText();
-  bool _speechAvailable = false;
-  final _voiceText = ''.obs;
-  final _isListening = false.obs;
-
-  Future<void> _initSpeech() async {
-    if (!FeatureFlags.voiceEntry) {
-      _speechAvailable = false;
-      return;
-    }
-    try {
-      _speechAvailable = await _speech.initialize();
-    } catch (_) {
-      _speechAvailable = false;
-    }
-  }
-
   Future<void> _startVoiceInput() async {
-    if (!_speechAvailable) {
-      try {
-        _speechAvailable = await _speech.initialize();
-      } catch (_) {
-        _speechAvailable = false;
-      }
-    }
-
-    _voiceText.value = '';
-    _isListening.value = false;
-
-    final isDark = Get.isDarkMode;
-    final sheetBg = isDark ? AppColor.darkElevated : Colors.white;
-
-    await Get.bottomSheet(
-      _speechAvailable
-          ? _VoiceSheet(
-              speech: _speech,
-              voiceText: _voiceText,
-              isListening: _isListening,
-              isDark: isDark)
-          : _TextInputSheet(voiceText: _voiceText, isDark: isDark),
-      backgroundColor: sheetBg,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      isScrollControlled: true,
-    );
-
-    _isListening.value = false;
-    if (_speech.isListening) {
-      await _speech.stop();
-    }
-
-    final text = _voiceText.value.trim();
-    if (text.isEmpty) {
-      return;
-    }
-
-    if (SmsParserService.compraNaoAconteceu(text)) {
-      Get.snackbar('Nada foi preenchido',
-          'Compra recusada ou não concluída não vira lançamento.',
-          snackPosition: SnackPosition.TOP, margin: const EdgeInsets.all(12));
-      return;
-    }
+    final text = await ouvirLancamento();
+    if (text == null || !mounted) return;
 
     final result = VoiceParserService.parse(semFinalDoCartao(text));
     final cartao = result.type == 'expense'
@@ -199,7 +188,6 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     }
     _noteFocus.addListener(() => setState(() {}));
     controller.carregarFormasDePagamento();
-    _initSpeech();
   }
 
   @override
@@ -207,7 +195,6 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     _amountFocus.dispose();
     _noteFocus.dispose();
     _scrollCtrl.dispose();
-    if (_speech.isListening) _speech.cancel();
     super.dispose();
   }
 
@@ -1303,7 +1290,7 @@ class _VoiceSheetState extends State<_VoiceSheet>
     await widget.speech.stop();
     widget.isListening.value = false;
     if (mounted) {
-      Get.back();
+      Get.back(result: true);
     }
   }
 
@@ -1566,7 +1553,7 @@ class _TextInputSheetState extends State<_TextInputSheet> {
                           color: textPrimary,
                           fontSize: 17,
                           fontWeight: FontWeight.w700)),
-                  Text('Fale do seu jeito',
+                  Text('Escreva do seu jeito',
                       style: TextStyle(color: textMuted, fontSize: 13)),
                 ],
               ),

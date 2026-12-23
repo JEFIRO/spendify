@@ -21,6 +21,7 @@ import 'package:spendify/model/finance/category.dart';
 import 'package:uuid/uuid.dart';
 
 import 'package:spendify/config/formatters.dart';
+import 'package:spendify/model/wallet/dictation.dart';
 import 'package:spendify/model/wallet/entry_form.dart';
 import 'package:spendify/model/wallet/split.dart';
 import 'package:spendify/view/shared/category_menu.dart';
@@ -59,11 +60,16 @@ class NewEntryScreen extends StatefulWidget {
   /// Abre com este cartão já escolhido no lugar da conta.
   final String? cartaoId;
 
+  /// O que a pessoa ditou. A tela abre com o que o app entendeu da frase, para
+  /// ela conferir e salvar.
+  final Ditado? ditado;
+
   const NewEntryScreen({
     super.key,
     this.tipo = TransactionType.income,
     this.editando,
     this.cartaoId,
+    this.ditado,
   });
 
   @override
@@ -76,6 +82,9 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
 
   final _repo = TransactionRepository();
   final _descricaoFocus = FocusNode();
+
+  /// Some ao limpar os campos: dali em diante o lançamento é digitado.
+  late Ditado? _ditado = widget.ditado;
 
   AccountsController? _contasCtrl;
   SelectedMonthController? _mesCtrl;
@@ -106,10 +115,35 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
     } else if (widget.cartaoId != null) {
       f.escolherCartaoId(widget.cartaoId!);
     } else {
+      final ditado = _ditado;
+      if (ditado != null) _preencherDoDitado(ditado);
       _preSelecionarConta();
     }
     _carregarTags();
   }
+
+  void _preencherDoDitado(Ditado d) {
+    if (d.valor != null) f.definirValor(d.valor!);
+    f.descricao.text = d.descricao ?? '';
+    f.categoriaInicial = d.categoria;
+    final cartao =
+        widget.tipo.ehReceita ? null : d.cartao(_cartoes.cartoes);
+    if (cartao != null) f.escolherCartaoId(cartao.id!);
+  }
+
+  /// O app leu "recebi" onde era gasto, ou o contrário: a mesma frase, na
+  /// outra tela.
+  void _trocarTipo() => Get.off(
+        () => NewEntryScreen(
+          tipo: widget.tipo.ehReceita
+              ? TransactionType.expense
+              : TransactionType.income,
+          ditado: _ditado,
+        ),
+        // As duas telas têm o mesmo nome de rota, e sem isto o GetX ignora.
+        preventDuplicates: false,
+        transition: Transition.noTransition,
+      );
 
   /// As tags do cliente, não uma lista inventada. Se a consulta falhar, a
   /// tela segue: o seletor ainda deixa criar as tags na hora.
@@ -296,7 +330,7 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
             cardInvoiceId: parcelada ? faturas[i].id : null,
             paymentMethod: cartao == null ? null : 'credit',
             confirmationStatus: confirmada ? 'confirmed' : 'pending',
-            source: 'manual',
+            source: _ditado == null ? 'manual' : 'audio',
             installmentNumber: rep.ehParcelada ? i + 1 : null,
             installmentsTotal: rep.ehParcelada ? total : null,
             subcategory: subcategoria,
@@ -491,6 +525,10 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (_ditado != null) ...[
+                  _linhaDoDitado(_ditado!, destaque),
+                  const _Divisor(),
+                ],
                 _linhaDescricao(),
                 const _Divisor(),
                 _linhaValor(destaque),
@@ -616,6 +654,7 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
           onSelected: (v) {
             if (v == 'limpar') {
               f.limpar();
+              setState(() => _ditado = null);
             } else {
               _duplicarUltima();
             }
@@ -657,6 +696,43 @@ class _NewEntryScreenState extends State<NewEntryScreen> {
   }
 
   // ───────────────────────────────────────────────────────── linhas
+
+  /// A frase que a pessoa disse, para ela ter com o que comparar os campos.
+  Widget _linhaDoDitado(Ditado d, Color destaque) {
+    return _Linha(
+      icone: PhosphorIconsLight.microphone,
+      rotuloSemantico: 'O que você disse',
+      conteudo: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '“${d.frase}”',
+            style: const TextStyle(
+                color: Colors.white, fontSize: 16, height: 1.35),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            d.valor == null
+                ? 'Não entendi o valor. Preencha antes de salvar.'
+                : 'Confira os campos antes de salvar.',
+            style: const TextStyle(
+                color: _rotuloCinza, fontSize: 14, height: 1.35),
+          ),
+          TextButton(
+            onPressed: _trocarTipo,
+            style: TextButton.styleFrom(
+              foregroundColor: destaque,
+              padding: EdgeInsets.zero,
+              alignment: Alignment.centerLeft,
+              minimumSize: const Size(0, 44),
+            ),
+            child: Text(
+                widget.tipo.ehReceita ? 'Era uma despesa' : 'Era uma receita'),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _linhaDescricao() {
     return _Linha(

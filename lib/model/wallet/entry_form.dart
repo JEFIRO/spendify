@@ -268,6 +268,10 @@ class EntryFormController extends GetxController {
   /// formulário nasce, e é contra ela que "tem alterações?" compara.
   Categoria? get _primeira => categorias.isEmpty ? null : categorias.first;
 
+  /// Com que categoria o formulário nasce, quando quem abriu a tela já sabe
+  /// algo sobre ela, como o ditado. Sem achado, vale a primeira.
+  Categoria? Function(List<Categoria>)? categoriaInicial;
+
   final _categorias = CategoriesRepository();
 
   /// Busca as categorias do cliente. Na primeira vez de cada tipo, o
@@ -277,22 +281,27 @@ class EntryFormController extends GetxController {
     try {
       final lista = await _categorias.doTipo(
           tipo.ehReceita ? TipoDeCategoria.receita : TipoDeCategoria.despesa);
-      categorias.assignAll(lista);
-      // Numa edição a categoria já veio da linha, e trocá-la aqui apagaria
-      // a escolha do cliente por causa do tempo de resposta do servidor.
-      if (categoria.value == null) {
-        categoria.value = _primeira;
-        subcategoria.value = _primeiraSub(_primeira);
-      } else if (categoria.value!.id == null) {
-        // Veio de `carregarDe` só com o nome: agora que a lista chegou, dá
-        // para reencontrá-la de verdade, com id, cor, ícone e filhas.
-        categoria.value = _acharCategoria(categoria.value!.nome);
-      }
+      receberCategorias(lista);
     } catch (_) {
       // Sem rede a tela continua utilizável: o cliente digita e salva, e a
       // categoria é a que já estava. Travar o formulário seria pior.
     } finally {
       carregandoCategorias.value = false;
+    }
+  }
+
+  /// A lista chegou: guarda e decide qual fica escolhida.
+  void receberCategorias(List<Categoria> lista) {
+    categorias.assignAll(lista);
+    // Numa edição a categoria já veio da linha, e trocá-la aqui apagaria
+    // a escolha do cliente por causa do tempo de resposta do servidor.
+    if (categoria.value == null) {
+      categoria.value = categoriaInicial?.call(lista) ?? _primeira;
+      subcategoria.value = _primeiraSub(categoria.value);
+    } else if (categoria.value!.id == null) {
+      // Veio de `carregarDe` só com o nome: agora que a lista chegou, dá
+      // para reencontrá-la de verdade, com id, cor, ícone e filhas.
+      categoria.value = _acharCategoria(categoria.value!.nome);
     }
   }
 
