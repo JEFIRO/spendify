@@ -126,9 +126,10 @@ class ConnectivityService extends GetxService {
           offset: const Offset(0, 4),
         ),
       ],
-      // Fica enquanto durar a queda, mas o cliente consegue tirar da
-      // frente: ele cobre o topo da tela, onde fica o botão da gaveta.
-      duration: const Duration(days: 1),
+      // Sai sozinho, mesmo com a queda durando: ele cobre o topo da tela, onde
+      // ficam Salvar, voltar e a gaveta. Se algo não gravar por falta de rede,
+      // quem avisa e oferece tentar de novo é a própria ação.
+      duration: const Duration(seconds: 4),
       isDismissible: true,
       dismissDirection: DismissDirection.horizontal,
       icon: const SizedBox.shrink(),
