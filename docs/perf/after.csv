@@ -1,0 +1,441 @@
+﻿id;tela_ou_fluxo;etapa;resposta_ms;conteudo_ms;completo_ms;requisicoes;em_serie;rede_ms;kb;builds;builds_do_app;quadros;quadros_16;quadros_100;pior_quadro_ms;fps;memoria_mb;principais_rebuilds;chamadas;telas_de_origem;observacao
+1;Abrir o app com sessão (vinheta e sincronização inicial);abrir;4;2385;3726;22;5;8011;737;;;193;6;3;364;53;171;;GET users ×2, GET user_profiles ×2, GET recurrences, GET transactions ×7, GET user_balances, GET accounts, GET account_balances, GET cards, GET card_invoice_totals, GET categories, GET subcategories, GET spending_goals, GET savings_goals, GET group_members;/splash, /BottomNav;ao mesmo tempo, 4 leituras adiantadas (69 kB)
+1;Abrir o app com sessão (vinheta e sincronização inicial);abrir de novo;77;2435;3250;22;5;8402;737;;;165;7;3;404;45;169;;GET users ×2, GET user_profiles ×2, GET recurrences, GET transactions ×7, GET user_balances, GET accounts, GET account_balances, GET cards, GET card_invoice_totals, GET categories, GET subcategories, GET spending_goals, GET savings_goals, GET group_members;/splash, /BottomNav;
+1;Abrir o app com sessão (vinheta e sincronização inicial);abrir (3G);68;3265;4810;22;4;28138;737;;;254;44;1;116;48;167;;GET users ×2, GET user_profiles ×2, GET recurrences, GET transactions ×7, GET user_balances, GET accounts, GET account_balances, GET cards, GET card_invoice_totals, GET categories, GET subcategories, GET spending_goals, GET savings_goals, GET group_members;/splash, /BottomNav;
+2;Primeira abertura: vinheta e boas-vindas;abrir;4;2053;2053;0;0;0;0;;;154;3;0;46;57;150;;;;
+3;Entrar;abrir a frio;87;87;87;0;0;0;0;;;38;2;0;61;47;158;;;;
+3;Entrar;entrar;23;2096;2681;20;4;8398;734;;;129;30;2;106;40;169;;POST auth/token, GET users ×2, GET user_profiles ×2, GET spending_goals, GET savings_goals, GET group_members, GET transactions ×5, GET user_balances, GET categories, GET subcategories, GET accounts, GET account_balances, GET cards, GET card_invoice_totals;/login, /BottomNav;
+4;Criar conta;abrir a frio;58;58;58;0;0;0;0;;;37;3;0;44;49;175;;;;
+4;Criar conta;voltar;29;29;29;0;0;0;0;;;6;1;0;18;48;180;;;;ao mesmo tempo, 1 leituras adiantadas (20 kB)
+4;Criar conta;abrir a quente;34;34;34;0;0;0;0;;;15;2;0;23;17;174;;;;ao mesmo tempo, 2 leituras adiantadas (0 kB)
+4;Criar conta;abrir contando rebuilds;206;206;206;0;0;0;0;867;6;10;2;0;37;13;180;_Field 3, Obx 2, RegisterScreen 1;;;
+5;Esqueci a senha;abrir a frio;39;39;39;0;0;0;0;;;37;1;0;30;53;180;;;;
+5;Esqueci a senha;voltar;27;27;27;0;0;0;0;;;44;0;0;16;59;180;;;;
+5;Esqueci a senha;abrir a quente;28;28;28;0;0;0;0;;;46;0;0;17;59;180;;;;
+5;Esqueci a senha;abrir contando rebuilds;38;38;38;0;0;0;0;980;3;41;2;0;26;56;180;_EmailField 1, _FormView 1, ForgotPasswordScreen 1;;;
+5;Esqueci a senha;enviar link;26;386;386;1;1;305;0;;;59;1;0;28;58;181;;POST auth/recover;/ForgotPasswordScreen;
+6;Primeiros passos (onboarding);abrir;71;2083;2083;4;2;1407;0;;;149;4;0;86;56;152;;GET users ×2, GET user_profiles ×2;/splash;
+6;Primeiros passos (onboarding);escolher ocupação;28;28;28;0;0;0;0;;;45;0;0;11;60;149;;;;
+6;Primeiros passos (onboarding);avançar para o limite;29;78;380;0;0;0;0;;;51;3;0;29;53;157;;;;
+6;Primeiros passos (onboarding);escolher o limite;;22;22;0;0;0;0;;;46;0;0;9;60;156;;;;nada mudou na tela
+6;Primeiros passos (onboarding);avançar para as categorias;23;87;361;0;0;0;0;;;55;2;0;46;57;157;;;;
+6;Primeiros passos (onboarding);marcar categoria;;28;28;0;0;0;0;;;48;0;0;12;60;158;;;;nada mudou na tela
+6;Primeiros passos (onboarding);rolagem 5 s;;;;0;0;0;0;;;329;0;0;14;60;159;;;;
+6;Primeiros passos (onboarding);concluir;17;360;360;1;1;308;0;;;51;3;0;54;55;160;;POST user_profiles;/onboarding;
+7;Diagnóstico;abrir;73;2073;2073;4;2;1392;0;;;148;3;0;100;54;155;;GET users ×2, GET user_profiles ×2;/splash;
+7;Diagnóstico;escolher renda variável;43;43;43;0;0;0;0;;;43;0;0;16;59;157;;;;
+7;Diagnóstico;escolher renda fixa;25;25;25;0;0;0;0;;;44;0;0;10;59;150;;;;
+7;Diagnóstico;avançar para contas;41;109;303;0;0;0;0;;;52;2;0;45;57;152;;;;
+7;Diagnóstico;abrir folha de conta;75;75;75;0;0;0;0;;;44;1;0;62;55;154;;;;
+7;Diagnóstico;adicionar conta;32;32;32;0;0;0;0;;;45;0;0;13;59;155;;;;
+7;Diagnóstico;avançar para cartões;59;59;285;0;0;0;0;;;54;0;0;16;59;155;;;;
+7;Diagnóstico;abrir folha de cartão;44;44;44;0;0;0;0;;;39;1;0;19;57;156;;;;
+7;Diagnóstico;fechar folha de cartão;23;23;23;0;0;0;0;;;45;0;0;7;60;155;;;;
+7;Diagnóstico;abrir folha de dívida;42;42;42;0;0;0;0;;;41;0;0;10;60;156;;;;
+7;Diagnóstico;fechar folha de dívida;21;21;21;0;0;0;0;;;45;0;0;9;60;156;;;;
+7;Diagnóstico;abrir folha de recorrência;43;43;43;0;0;0;0;;;43;1;0;28;57;156;;;;
+7;Diagnóstico;fechar folha de recorrência;24;24;24;0;0;0;0;;;46;0;0;11;60;156;;;;
+7;Diagnóstico;concluir;20;1068;1257;26;8;9344;38;;;175;26;0;87;51;163;;POST accounts, POST user_profiles, GET spending_goals, GET savings_goals, GET group_members, GET users, GET user_profiles, GET transactions ×4, GET user_balances, GET categories ×4, GET subcategories ×4, GET accounts, GET account_balances, GET cards, GET card_invoice_totals, POST categories, POST subcategories;/diagnosis, /BottomNav;
+8;Política de privacidade;abrir a frio;50;50;50;0;0;0;0;;;37;3;0;79;51;181;;;;
+8;Política de privacidade;voltar;30;30;30;0;0;0;0;;;45;1;0;18;59;182;;;;
+8;Política de privacidade;abrir a quente;39;39;39;0;0;0;0;;;45;2;0;21;57;182;;;;
+8;Política de privacidade;abrir contando rebuilds;45;45;45;0;0;0;0;1089;1;41;2;0;33;56;182;PoliticaPrivacidadeScreen 1;;;
+8;Política de privacidade;rolagem 5 s;;;;0;0;0;0;;;327;9;0;28;60;177;;;;
+9;Menu lateral;abrir a frio;92;92;450;3;1;917;23;;;52;5;0;40;57;195;;GET transactions, GET account_balances, GET cards;/BottomNav;
+9;Menu lateral;voltar;318;318;318;0;0;0;0;;;58;0;0;12;59;195;;;;
+9;Menu lateral;abrir a quente;66;66;66;0;0;0;0;;;40;0;0;11;60;195;;;;
+9;Menu lateral;abrir contando rebuilds;93;93;93;0;0;0;0;1742;25;42;1;0;76;53;199;_ItemDaGaveta 15, _RotuloDoGrupo 4, Obx 2, _CabecalhoDaGaveta 1, AppDrawer 1, _SeloDePendentes 1;;;
+9;Menu lateral;rolagem 5 s;;;;0;0;0;0;;;325;0;0;17;59;188;;;;
+10;Leque do botão +;abrir;31;31;31;0;0;0;0;;;35;12;0;31;51;188;;;;
+10;Leque do botão +;fechar;251;251;251;0;0;0;0;;;47;5;0;38;53;189;;;;
+11;Início (Visão geral, contas, cartões, economia, últimas despesas, categorias);mês anterior;205;813;1265;0;0;0;0;;;20;6;0;87;11;175;;;;ao mesmo tempo, 4 leituras adiantadas (75 kB)
+11;Início (Visão geral, contas, cartões, economia, últimas despesas, categorias);voltar ao mês;154;511;921;0;0;0;0;;;43;7;0;71;23;178;;;;
+11;Início (Visão geral, contas, cartões, economia, últimas despesas, categorias);trocar de mês contando rebuilds;21;424;653;0;0;0;0;4424;202;52;7;0;65;40;177;ValorContado 31, QuantiaAnimada 28, MenuDoCard 14, LogoDaInstituicao 9, AvatarDaInstituicao 9, DiscoDeCategoria 8;;;
+11;Início (Visão geral, contas, cartões, economia, últimas despesas, categorias);mês anterior sem cache;19;601;775;5;1;1541;73;;;52;17;0;43;39;179;;GET accounts, GET transactions ×2, GET account_balances, GET user_balances;/BottomNav;ao mesmo tempo, 8 leituras adiantadas (75 kB)
+11;Início (Visão geral, contas, cartões, economia, últimas despesas, categorias);voltar ao mês sem cache;19;241;551;5;1;1613;63;;;45;13;0;65;36;176;;GET accounts, GET transactions ×2, GET account_balances, GET user_balances;/BottomNav;ao mesmo tempo, 8 leituras adiantadas (90 kB)
+11;Início (Visão geral, contas, cartões, economia, últimas despesas, categorias);5 toques rápidos para trás;24;1393;1506;6;2;1915;257;;;75;33;0;62;35;177;;GET transactions ×6;/BottomNav;ao mesmo tempo, 8 leituras adiantadas (199 kB)
+11;Início (Visão geral, contas, cartões, economia, últimas despesas, categorias);5 toques rápidos para a frente;22;828;961;0;0;0;0;;;66;23;0;71;34;181;;;;
+11;Início (Visão geral, contas, cartões, economia, últimas despesas, categorias);rolagem 5 s;;;;0;0;0;0;;;296;12;0;26;54;179;;;;
+11;Início (Visão geral, contas, cartões, economia, últimas despesas, categorias);rolagem com trace;;;;0;0;0;0;;;284;1;0;22;51;180;;;;
+11;Início (Visão geral, contas, cartões, economia, últimas despesas, categorias);mês anterior (3G);34;834;1008;0;0;0;0;;;63;23;0;65;39;168;;;;ao mesmo tempo, 7 leituras adiantadas (0 kB)
+11;Início (Visão geral, contas, cartões, economia, últimas despesas, categorias);voltar ao mês (3G);20;830;1324;0;0;0;0;;;24;5;0;56;15;179;;;;ao mesmo tempo, 10 leituras adiantadas (29 kB)
+11;Início (Visão geral, contas, cartões, economia, últimas despesas, categorias);voltar ao Início (sem rede);113;113;113;8;1;1100;0;;;55;3;0;40;48;189;;GET account_balances, GET card_invoice_totals, GET transactions ×5, GET user_balances;/BottomNav;
+11;Início (Visão geral, contas, cartões, economia, últimas despesas, categorias);voltar ao Início (a rede voltou);142;142;142;8;1;3908;703;;;47;1;1;103;37;187;;GET transactions ×5, GET user_balances, GET account_balances, GET card_invoice_totals;/BottomNav;
+12;Seletor de mês;abrir a frio;57;57;57;0;0;0;0;;;43;1;0;39;55;188;;;;
+12;Seletor de mês;voltar;29;29;29;0;0;0;0;;;40;0;0;13;56;188;;;;
+12;Seletor de mês;abrir a quente;48;48;48;0;0;0;0;;;41;1;0;30;56;188;;;;
+12;Seletor de mês;abrir contando rebuilds;64;64;64;0;0;0;0;1431;15;43;1;0;47;55;192;_BotaoDeMes 12, _SetaDeAno 2, _FolhaDeMes 1;;;
+12;Seletor de mês;escolher outubro;49;622;827;5;1;1538;80;;;51;18;0;83;37;190;;GET accounts, GET transactions ×2, GET account_balances, GET user_balances;/BottomNav;ao mesmo tempo, 8 leituras adiantadas (83 kB)
+13;Folha de transações;abrir a frio;53;53;53;0;0;0;0;;;43;5;0;30;56;190;;;;
+13;Folha de transações;voltar;32;32;32;0;0;0;0;;;39;0;0;12;56;190;;;;
+13;Folha de transações;abrir a quente;42;42;42;0;0;0;0;;;43;0;0;11;59;191;;;;
+13;Folha de transações;abrir contando rebuilds;50;50;50;0;0;0;0;1173;9;43;1;0;32;56;194;DiscoDeCategoria 4, _Linha 4, _FolhaDeTransacoes 1;;;
+13;Folha de transações;rolagem 5 s;;;;;;;;;;;;;;;;;;;cabe na tela
+14;Tendência da categoria;abrir a frio;26;26;388;1;1;313;29;;;51;14;0;20;55;186;;GET transactions;/BottomNav;
+14;Tendência da categoria;voltar;28;28;28;0;0;0;0;;;44;0;0;15;57;186;;;;
+14;Tendência da categoria;abrir a quente;25;25;58;0;0;0;0;;;47;0;0;13;57;186;;;;
+14;Tendência da categoria;abrir contando rebuilds;37;37;80;0;0;0;0;1063;6;42;1;0;17;59;191;DiscoDeCategoria 2, _FolhaDeTendencia 2, EsqueletoDoCard 1, _Linha 1;;;
+15;Tags da categoria;abrir a frio;25;25;25;0;0;0;0;;;41;0;0;11;59;187;;;;
+15;Tags da categoria;voltar;30;30;30;0;0;0;0;;;43;0;0;9;59;186;;;;
+15;Tags da categoria;abrir a quente;22;22;22;0;0;0;0;;;45;0;0;9;59;186;;;;
+15;Tags da categoria;abrir contando rebuilds;29;29;29;0;0;0;0;988;2;42;0;0;13;57;189;DiscoDeCategoria 1, VazioDoCard 1;;;
+16;Editar categoria;abrir;47;47;47;0;0;0;0;;;35;0;0;13;52;193;;;;
+16;Editar categoria;fechar;35;35;35;0;0;0;0;;;43;0;0;14;56;193;;;;
+17;Resumo mensal (rota /monthly);abrir a frio;88;88;88;0;0;0;0;;;42;4;0;69;53;193;;;;
+17;Resumo mensal (rota /monthly);voltar;61;61;61;10;1;3975;668;;;57;1;0;20;52;195;;GET cards, GET card_invoice_totals, GET transactions ×3, GET categories, GET subcategories, GET group_members, GET users, GET user_profiles;/BottomNav;
+17;Resumo mensal (rota /monthly);abrir a quente;80;80;80;0;0;0;0;;;37;4;0;60;53;198;;;;
+17;Resumo mensal (rota /monthly);abrir contando rebuilds;131;131;131;0;0;0;0;1810;52;34;3;1;120;47;195;Selo 11, LinhaDeTransacao 11, Obx 6, GrupoDoDia 6, ValorContado 3, _BotaoDeIcone 2;;;
+17;Resumo mensal (rota /monthly);mês anterior;27;563;563;5;1;1516;73;;;45;7;1;125;39;207;;GET accounts, GET transactions ×2, GET account_balances, GET user_balances;/monthly;ao mesmo tempo, 4 leituras adiantadas (75 kB)
+17;Resumo mensal (rota /monthly);voltar ao mês;24;198;373;0;0;0;0;;;35;7;0;96;36;205;;;;ao mesmo tempo, 6 leituras adiantadas (1 kB)
+17;Resumo mensal (rota /monthly);trocar de mês contando rebuilds;32;212;392;0;0;0;0;5083;254;28;8;1;115;28;201;ValorContado 34, QuantiaAnimada 28, LinhaDeTransacao 22, MenuDoCard 14, Obx 12, Selo 11;;;
+17;Resumo mensal (rota /monthly);rolagem 5 s;;;;0;0;0;0;;;316;4;0;39;57;193;;;;
+18;Receitas;abrir a frio;68;1075;1248;3;1;1247;62;;;18;6;0;59;11;176;;GET transactions ×2, GET recurrences;receitas;
+18;Receitas;voltar;26;26;26;0;0;0;0;;;10;1;0;40;14;176;;;;
+18;Receitas;abrir a quente;49;163;343;0;0;0;0;;;50;3;0;56;53;176;;;;
+18;Receitas;abrir contando rebuilds;101;239;385;0;0;0;0;4341;79;46;2;0;95;50;186;_ItemDaGaveta 30, _ChipDeFiltro 10, Obx 8, _RotuloDoGrupo 8, _DiscoDeStatus 5, _ItemDeLancamento 5;;;
+18;Receitas;mês anterior;24;557;763;5;1;1580;72;;;52;13;0;78;40;184;;GET accounts, GET transactions ×3, GET user_balances;receitas;ao mesmo tempo, 6 leituras adiantadas (75 kB)
+18;Receitas;voltar ao mês;54;194;391;0;0;0;0;;;40;5;0;76;45;186;;;;ao mesmo tempo, 5 leituras adiantadas (1 kB)
+18;Receitas;trocar de mês contando rebuilds;22;173;343;0;0;0;0;4983;230;28;7;1;100;31;183;ValorContado 32, QuantiaAnimada 28, MenuDoCard 14, Obx 10, _ChipDeFiltro 10, LogoDaInstituicao 9;;;
+18;Receitas;rolagem 5 s;;;;;;;;;;;;;;;;;;;cabe na tela
+19;Despesas;abrir a frio;72;590;733;3;1;939;65;;;53;11;0;94;42;183;;GET transactions ×2, GET recurrences;despesas;
+19;Despesas;voltar;39;39;39;0;0;0;0;;;57;3;0;34;54;184;;;;
+19;Despesas;abrir a quente;47;177;340;0;0;0;0;;;44;4;0;82;48;182;;;;
+19;Despesas;abrir contando rebuilds;119;326;411;0;0;0;0;5285;100;38;3;1;156;43;183;_ItemDaGaveta 30, _ChipDeFiltro 20, _DiscoDeStatus 10, _ItemDeLancamento 10, Obx 8, _RotuloDoGrupo 8;;;
+19;Despesas;mês anterior;27;532;586;6;1;1896;74;;;50;11;1;104;38;194;;GET accounts, GET transactions ×3, GET account_balances, GET user_balances;despesas;ao mesmo tempo, 4 leituras adiantadas (75 kB)
+19;Despesas;voltar ao mês;29;209;270;0;0;0;0;;;26;5;1;111;31;190;;;;ao mesmo tempo, 5 leituras adiantadas (0 kB)
+19;Despesas;trocar de mês contando rebuilds;30;323;382;0;0;0;0;6138;251;28;8;1;183;28;191;ValorContado 32, QuantiaAnimada 28, _ChipDeFiltro 20, MenuDoCard 14, Obx 10, _DiscoDeStatus 10;;;
+19;Despesas;buscar;89;89;89;0;0;0;0;;;40;0;0;9;57;192;;;;
+19;Despesas;fechar a busca;96;96;357;0;0;0;0;;;46;0;0;13;51;192;;;;
+19;Despesas;filtrar por categoria;105;105;281;0;0;0;0;;;47;1;0;73;53;197;;;;
+19;Despesas;limpar o filtro;133;133;257;0;0;0;0;;;40;0;0;10;60;196;;;;
+19;Despesas;rolagem 5 s;;;;0;0;0;0;;;287;6;0;35;51;193;;;;
+19;Despesas;rolagem com trace;;;;0;0;0;0;;;272;2;0;30;49;187;;;;
+19;Despesas;abrir opções da lista;30;30;30;0;0;0;0;;;42;0;0;12;60;199;;;;
+19;Despesas;fechar opções da lista;28;28;28;0;0;0;0;;;45;0;0;15;60;199;;;;
+19;Despesas;abrir (3G);65;285;407;0;0;0;0;;;48;5;1;114;47;182;;;;
+19;Despesas;abrir, última vez com rede;61;424;598;0;0;0;0;;;15;3;1;125;17;176;;;;
+19;Despesas;mês anterior (sem rede);27;304;375;5;1;169;0;;;24;6;1;204;36;187;;GET transactions ×3, GET account_balances, GET user_balances;despesas;ao mesmo tempo, 8 leituras adiantadas (0 kB)
+19;Despesas;voltar ao mês (sem rede);23;314;381;5;1;357;0;;;31;4;1;194;30;188;;GET transactions ×3, GET account_balances, GET user_balances;despesas;ao mesmo tempo, 4 leituras adiantadas (0 kB)
+19;Despesas;abrir (a rede voltou);57;224;366;1;1;309;3;;;45;4;1;112;45;183;;GET transactions;despesas;
+20;Fluxo: efetivar no próprio mês;efetivar;72;72;72;1;1;311;1;;;34;8;0;63;37;198;;POST rpc/settle_transaction;despesas;
+20;Fluxo: efetivar no próprio mês;efetivar contando rebuilds;167;167;167;1;1;306;1;9521;351;18;8;1;104;25;200;_ChipDeFiltro 52, ValorContado 39, QuantiaAnimada 34, _DiscoDeStatus 26, _ItemDeLancamento 26, MenuDoCard 15;POST rpc/settle_transaction;despesas;
+20;Fluxo: efetivar no próprio mês;toque duplo rápido;81;81;261;1;1;299;1;;;34;7;0;66;38;195;;POST rpc/settle_transaction;despesas;
+20;Fluxo: efetivar no próprio mês;efetivar (3G);71;71;71;1;1;723;1;;;55;11;0;54;44;180;;POST rpc/settle_transaction;despesas;
+20;Fluxo: efetivar no próprio mês;efetivar (sem rede);103;103;103;3;2;16;0;;;37;6;0;67;47;178;;POST rpc/settle_transaction, GET transactions ×2;despesas;
+20;Fluxo: efetivar no próprio mês;efetivar (a rede voltou);66;263;263;1;1;320;1;;;26;8;0;60;31;189;;POST rpc/settle_transaction;despesas;
+21;Fluxo: voltar para pendente;voltar para pendente;216;235;235;1;1;313;1;;;33;8;0;66;38;195;;POST rpc/unsettle_transaction;despesas;
+21;Fluxo: voltar para pendente;confirmar no diálogo;;;;;;;;;;;;;;;;;;;o app não pede mais este passo
+22;Fluxo: efetivar vencida de outro mês (diálogo);abrir o diálogo;34;34;34;0;0;0;0;;;40;25;0;42;53;197;;;;
+22;Fluxo: efetivar vencida de outro mês (diálogo);contabilizar no vencimento;61;61;288;1;1;320;1;;;27;7;0;56;31;201;;POST rpc/settle_transaction;despesas;
+23;Fluxo: efetivar conta fixa de outro mês (diálogo);abrir o diálogo;27;27;27;0;0;0;0;;;37;26;0;21;55;197;;;;
+23;Fluxo: efetivar conta fixa de outro mês (diálogo);contabilizar no mês atual;121;121;121;1;1;302;2;;;26;7;0;55;30;202;;POST rpc/settle_transaction;despesas;
+24;Fluxo: desfazer a efetivação;desfazer (mesmo mês);213;288;288;1;1;302;1;;;31;6;0;79;34;194;;POST rpc/unsettle_transaction;despesas;
+24;Fluxo: desfazer a efetivação;desfazer (vencimento);71;71;297;1;1;314;1;;;27;5;0;56;33;204;;POST rpc/unsettle_transaction;despesas;
+24;Fluxo: desfazer a efetivação;desfazer (fixa);88;88;374;1;1;317;1;;;28;5;0;95;31;203;;POST rpc/unsettle_transaction;despesas;
+24;Fluxo: desfazer a efetivação;desfazer (3G);212;271;271;1;1;714;1;;;61;8;0;61;44;180;;POST rpc/unsettle_transaction;despesas;
+25;Detalhes do lançamento;abrir a frio;68;68;68;1;1;302;1;;;54;1;0;52;55;203;;GET transactions;/EntryDetailScreen;
+25;Detalhes do lançamento;voltar;23;23;23;0;0;0;0;;;45;1;0;18;57;206;;;;
+25;Detalhes do lançamento;abrir a quente;80;80;80;0;0;0;0;;;40;1;0;18;58;202;;;;
+25;Detalhes do lançamento;abrir contando rebuilds;90;90;90;0;0;0;0;2513;50;38;3;0;43;53;193;_Linha 12, _Cartao 10, _SimNao 10, _Secao 6, _Chip 4, EntryDetailScreen 2;;;
+25;Detalhes do lançamento;rolagem 5 s;;;;0;0;0;0;;;329;2;0;22;60;194;;;;
+25;Detalhes do lançamento;efetivar pelo detalhe;56;56;327;1;1;302;1;;;30;7;0;56;32;198;;POST rpc/settle_transaction;/EntryDetailScreen;
+25;Detalhes do lançamento;voltar a pendente pelo detalhe;29;29;369;1;1;293;1;;;36;8;0;64;37;201;;POST rpc/unsettle_transaction;/EntryDetailScreen;
+25;Detalhes do lançamento;confirmar no diálogo;;;;;;;;;;;;;;;;;;;o app não pede mais este passo
+26;Menu do lançamento e alterar valor;abrir menu;54;54;54;0;0;0;0;;;43;1;0;21;59;201;;;;
+26;Menu do lançamento e alterar valor;fechar menu;25;25;25;0;0;0;0;;;44;0;0;12;57;196;;;;
+26;Menu do lançamento e alterar valor;abrir alterar valor;45;45;45;0;0;0;0;;;44;1;0;22;60;199;;;;
+26;Menu do lançamento e alterar valor;salvar o valor;81;81;282;1;1;299;0;;;28;5;1;101;31;195;;PATCH transactions;despesas;
+27;Fluxo: duplicar;abrir;34;34;34;0;0;0;0;;;43;0;0;15;60;194;;;;
+27;Fluxo: duplicar;duplicar para hoje;96;96;291;1;1;297;0;;;26;6;0;68;32;194;;POST transactions;despesas;
+28;Fluxo: pagamento parcial;abrir;48;48;48;0;0;0;0;;;44;1;0;20;57;199;;;;
+28;Fluxo: pagamento parcial;confirmar;100;100;100;2;2;615;0;;;45;5;0;77;39;194;;POST transactions, PATCH transactions;despesas;
+29;Fluxo: transformar em reembolso;abrir;69;69;286;1;1;349;0;;;30;6;0;79;31;195;;PATCH transactions;despesas;
+29;Fluxo: transformar em reembolso;confirmar no diálogo;;;;;;;;;;;;;;;;;;;o app não pede mais este passo
+30;Fluxo: excluir lançamento;abrir;62;62;62;0;0;0;0;;;39;4;0;34;57;194;;;;
+30;Fluxo: excluir lançamento;confirmar;71;71;439;1;1;372;0;;;28;6;0;98;29;196;;DELETE transactions;despesas;
+31;Nova despesa;abrir a frio;85;85;85;4;1;1605;30;;;17;2;0;57;14;181;;GET account_balances, GET transactions, GET categories, GET subcategories;/NewEntryScreen;
+31;Nova despesa;voltar;30;30;30;0;0;0;0;;;14;1;0;23;18;175;;;;
+31;Nova despesa;abrir a quente;72;72;72;0;0;0;0;;;37;2;0;55;46;187;;;;
+31;Nova despesa;abrir contando rebuilds;112;112;112;0;0;0;0;3511;109;37;2;0;67;51;189;Obx 33, _Linha 22, _Divisor 12, _DialAction 5, _RadialSlot 5, _LinhaRotulada 4;;;
+31;Nova despesa;dividir em categorias;39;39;320;0;0;0;0;;;55;0;0;8;60;184;;;;
+31;Nova despesa;juntar de novo;29;29;310;0;0;0;0;;;52;0;0;14;59;183;;;;
+31;Nova despesa;rolagem 5 s;;;;0;0;0;0;;;333;2;0;20;60;184;;;;
+31;Nova despesa;salvar despesa;64;64;64;8;1;2801;440;;;46;5;0;55;43;181;;GET transactions ×3, GET user_balances, GET accounts, GET cards, GET card_invoice_totals, POST transactions;/BottomNav;
+32;Nova receita;abrir a frio;79;79;79;11;3;3465;470;;;114;3;0;60;50;189;;GET account_balances, GET transactions ×4, GET categories, GET subcategories, GET accounts, GET cards, GET card_invoice_totals, GET user_balances;/NewEntryScreen;
+32;Nova receita;voltar;32;32;104;5;1;1602;268;;;49;3;0;25;50;194;;GET group_members, GET transactions ×2, GET users, GET user_profiles;/BottomNav;
+32;Nova receita;abrir a quente;67;67;67;0;0;0;0;;;39;3;0;45;53;194;;;;
+32;Nova receita;abrir contando rebuilds;140;140;140;0;0;0;0;3501;109;36;1;0;68;51;196;Obx 33, _Linha 22, _Divisor 12, _DialAction 5, _RadialSlot 5, _LinhaRotulada 4;;;
+32;Nova receita;salvar receita;54;54;791;1;1;318;0;;;54;9;0;74;41;193;;POST transactions;/BottomNav;
+33;Folhas do formulário (repetição, calculadora, categoria, conta, tags, data);abrir repetição;41;41;41;0;0;0;0;;;39;1;0;22;57;183;;;;
+33;Folhas do formulário (repetição, calculadora, categoria, conta, tags, data);fechar repetição;22;22;22;0;0;0;0;;;44;0;0;10;60;183;;;;
+33;Folhas do formulário (repetição, calculadora, categoria, conta, tags, data);abrir calculadora;47;47;47;0;0;0;0;;;41;0;0;16;60;188;;;;
+33;Folhas do formulário (repetição, calculadora, categoria, conta, tags, data);fechar calculadora;23;23;23;0;0;0;0;;;45;0;0;8;59;183;;;;
+33;Folhas do formulário (repetição, calculadora, categoria, conta, tags, data);abrir categorias;49;49;49;0;0;0;0;;;38;15;0;27;60;185;;;;
+33;Folhas do formulário (repetição, calculadora, categoria, conta, tags, data);fechar categorias;41;41;41;0;0;0;0;;;44;9;0;20;59;185;;;;
+33;Folhas do formulário (repetição, calculadora, categoria, conta, tags, data);abrir subcategorias;27;27;27;0;0;0;0;;;41;0;0;10;60;185;;;;
+33;Folhas do formulário (repetição, calculadora, categoria, conta, tags, data);fechar subcategorias;14;14;14;0;0;0;0;;;45;0;0;8;60;183;;;;
+33;Folhas do formulário (repetição, calculadora, categoria, conta, tags, data);abrir conta ou cartão;58;58;58;0;0;0;0;;;42;5;0;41;55;186;;;;
+33;Folhas do formulário (repetição, calculadora, categoria, conta, tags, data);fechar conta ou cartão;26;26;26;0;0;0;0;;;48;0;0;13;59;184;;;;
+33;Folhas do formulário (repetição, calculadora, categoria, conta, tags, data);abrir tags;35;35;35;0;0;0;0;;;44;1;0;20;57;185;;;;
+33;Folhas do formulário (repetição, calculadora, categoria, conta, tags, data);fechar tags;20;20;20;0;0;0;0;;;48;0;0;8;60;186;;;;
+33;Folhas do formulário (repetição, calculadora, categoria, conta, tags, data);abrir data de vencimento;104;104;104;0;0;0;0;;;41;3;0;86;51;186;;;;
+33;Folhas do formulário (repetição, calculadora, categoria, conta, tags, data);fechar data de vencimento;23;23;23;0;0;0;0;;;42;0;0;14;57;186;;;;
+34;Editar lançamento;abrir;76;76;76;1;1;308;7;;;52;8;0;55;50;203;;GET transactions;/NewEntryScreen;
+34;Editar lançamento;salvar;70;70;358;1;1;327;0;;;43;8;0;92;36;205;;PATCH transactions;despesas;
+35;Lançamento rápido e entrada por áudio;abrir a frio;74;74;74;2;1;618;3;;;50;3;0;53;52;195;;GET account_balances, GET cards;/AddTransactionScreen;
+35;Lançamento rápido e entrada por áudio;voltar;24;24;24;0;0;0;0;;;42;1;0;20;59;194;;;;
+35;Lançamento rápido e entrada por áudio;abrir a quente;43;43;43;2;1;611;3;;;57;2;0;32;57;193;;GET account_balances, GET cards;/AddTransactionScreen;
+35;Lançamento rápido e entrada por áudio;abrir contando rebuilds;66;66;66;2;1;598;3;1578;14;54;2;0;55;55;193;Obx 9, _Pill 2, _TypePills 1, _Numpad 1, AddTransactionScreen 1;GET account_balances, GET cards;/AddTransactionScreen;
+35;Lançamento rápido e entrada por áudio;ditar;30;355;355;0;0;0;0;;;54;0;0;13;59;194;;;;
+35;Lançamento rápido e entrada por áudio;interpretar a fala;84;84;84;0;0;0;0;;;33;30;0;39;49;194;;;;
+36;Editar transação (tela antiga);abrir a frio;72;72;72;1;1;301;1;;;35;35;1;119;38;196;;GET transactions;/EditTransactionScreen;
+36;Editar transação (tela antiga);voltar;41;41;41;0;0;0;0;;;46;1;0;19;57;196;;;;
+36;Editar transação (tela antiga);abrir a quente;59;59;59;1;1;296;1;;;55;5;0;39;57;196;;GET transactions;/EditTransactionScreen;
+36;Editar transação (tela antiga);abrir contando rebuilds;70;70;70;1;1;305;1;1477;17;56;3;0;54;56;195;Obx 14, _TypePill 2, EditTransactionScreen 1;GET transactions;/EditTransactionScreen;
+37;Todos os lançamentos;abrir a frio;149;149;149;0;0;0;0;;;26;12;0;47;48;190;;;;
+37;Todos os lançamentos;voltar;43;43;43;0;0;0;0;;;40;3;0;27;56;190;;;;
+37;Todos os lançamentos;abrir a quente;127;127;127;0;0;0;0;;;34;1;1;111;48;193;;;;
+37;Todos os lançamentos;abrir contando rebuilds;155;155;155;0;0;0;0;1782;15;33;0;0;11;58;191;TransactionListItem 10, Obx 4, AllTransactionsScreen 1;;;
+37;Todos os lançamentos;buscar;92;92;92;0;0;0;0;;;40;0;0;7;60;190;;;;
+37;Todos os lançamentos;limpar a busca;103;103;103;0;0;0;0;;;42;1;0;35;57;191;;;;
+37;Todos os lançamentos;rolagem 5 s;;;;0;0;0;0;;;313;6;0;33;57;193;;;;
+38;Detalhes da transação;abrir a frio;37;37;37;0;0;0;0;;;45;1;0;40;59;194;;;;
+38;Detalhes da transação;voltar;30;30;30;0;0;0;0;;;41;0;0;15;59;195;;;;
+38;Detalhes da transação;abrir a quente;30;30;30;0;0;0;0;;;43;0;0;16;60;195;;;;
+38;Detalhes da transação;abrir contando rebuilds;43;43;43;0;0;0;0;1299;4;45;0;0;16;60;194;_Row 3, TransactionDetailsScreen 1;;;
+39;Importar SMS;abrir a frio;25;25;25;2;1;622;3;;;55;1;0;26;58;194;;GET account_balances, GET cards;/SmsImportScreen;
+39;Importar SMS;voltar;37;37;37;0;0;0;0;;;45;0;0;16;59;196;;;;
+39;Importar SMS;abrir a quente;22;22;22;0;0;0;0;;;42;1;0;19;59;195;;;;
+39;Importar SMS;abrir contando rebuilds;31;31;31;0;0;0;0;969;10;44;1;0;19;57;196;Obx 8, SmsImportScreen 2;;;
+39;Importar SMS;rolagem 5 s;;;;;;;;;;;;;;;;;;;cabe na tela
+40;Folha antiga de lançamento (CommonBottomSheet);abrir a frio;59;59;59;0;0;0;0;;;41;2;0;48;55;194;;;;
+40;Folha antiga de lançamento (CommonBottomSheet);voltar;34;34;34;0;0;0;0;;;45;0;0;11;57;194;;;;
+40;Folha antiga de lançamento (CommonBottomSheet);abrir a quente;47;47;47;0;0;0;0;;;41;1;0;35;56;198;;;;
+40;Folha antiga de lançamento (CommonBottomSheet);abrir contando rebuilds;84;84;84;0;0;0;0;1568;17;43;1;0;63;54;195;Obx 14, _TypePill 2, CommonBottomSheet 1;;;
+41;Contas;abrir a frio;111;111;111;0;0;0;0;;;14;3;0;78;15;176;;;;
+41;Contas;voltar;32;32;32;0;0;0;0;;;60;4;0;41;56;176;;;;
+41;Contas;abrir a quente;103;103;103;0;0;0;0;;;52;7;0;24;57;181;;;;
+41;Contas;abrir contando rebuilds;172;172;172;0;0;0;0;4400;77;46;4;0;27;56;185;_ItemDaGaveta 30, _RotuloDoGrupo 8, LogoDaInstituicao 6, AvatarDaInstituicao 6, AvatarDaConta 6, _CardDeConta 6;;;
+41;Contas;mês anterior;25;93;451;4;1;1251;72;;;32;10;0;70;32;181;;GET accounts, GET transactions ×2, GET user_balances;contas;ao mesmo tempo, 4 leituras adiantadas (0 kB)
+41;Contas;voltar ao mês;27;143;269;0;0;0;0;;;34;4;0;62;43;186;;;;ao mesmo tempo, 6 leituras adiantadas (1 kB)
+41;Contas;trocar de mês contando rebuilds;31;241;291;0;0;0;0;5111;237;22;7;1;124;25;192;ValorContado 31, QuantiaAnimada 28, LogoDaInstituicao 15, AvatarDaInstituicao 15, MenuDoCard 14, AvatarDaConta 12;;;
+41;Contas;rolagem 5 s;;;;0;0;0;0;;;327;2;0;18;60;185;;;;
+41;Contas;buscar;48;48;48;0;0;0;0;;;41;1;0;23;57;194;;;;
+41;Contas;abrir (sem rede);119;119;119;0;0;0;0;;;51;7;0;72;51;190;;;;
+42;Detalhes da conta;abrir a frio;81;81;81;0;0;0;0;;;42;8;0;37;56;193;;;;
+42;Detalhes da conta;voltar;29;29;29;0;0;0;0;;;49;4;0;22;56;193;;;;
+42;Detalhes da conta;abrir a quente;61;61;61;0;0;0;0;;;47;8;0;24;57;197;;;;
+42;Detalhes da conta;abrir contando rebuilds;104;104;104;0;0;0;0;2008;23;46;5;0;26;56;192;_LinhaDeMovimento 4, LinhaDeValor 3, _Seta 2, Obx 2, BarraDeMes 1, ContaDetalhesScreen 1;;;
+42;Detalhes da conta;mês anterior;27;533;533;5;1;1542;73;;;41;8;0;72;34;193;;GET accounts, GET transactions ×2, GET account_balances, GET user_balances;/ContaDetalhesScreen;ao mesmo tempo, 4 leituras adiantadas (0 kB)
+42;Detalhes da conta;voltar ao mês;23;141;270;0;0;0;0;;;33;6;0;81;41;197;;;;ao mesmo tempo, 6 leituras adiantadas (1 kB)
+42;Detalhes da conta;trocar de mês contando rebuilds;39;222;352;0;0;0;0;6258;262;29;9;1;149;30;203;ValorContado 31, QuantiaAnimada 28, LogoDaInstituicao 16, AvatarDaInstituicao 16, MenuDoCard 14, Obx 13;;;
+42;Detalhes da conta;rolagem 5 s;;;;0;0;0;0;;;331;2;0;20;60;200;;;;
+43;Formulário da conta;abrir para editar;107;107;107;0;0;0;0;;;40;4;0;90;50;199;;;;
+43;Formulário da conta;rolagem 5 s;;;;0;0;0;0;;;329;2;0;24;60;197;;;;
+43;Formulário da conta;salvar;21;682;682;13;3;4495;410;;;92;5;0;70;47;199;;PATCH accounts ×2, GET user_balances ×2, GET accounts ×2, GET account_balances ×2, GET cards ×2, GET card_invoice_totals, GET transactions ×2;/ContaFormScreen, /ContaDetalhesScreen;
+43;Formulário da conta;abrir a frio;98;98;98;0;0;0;0;;;41;5;0;79;51;202;;;;
+43;Formulário da conta;voltar;26;26;26;0;0;0;0;;;44;8;0;20;57;204;;;;
+43;Formulário da conta;abrir a quente;103;103;103;0;0;0;0;;;37;16;0;24;58;201;;;;
+43;Formulário da conta;abrir contando rebuilds;147;147;147;0;0;0;0;2046;11;32;6;0;22;55;197;LinhaDeChave 6, CampoDeMoeda 2, Obx 1, ContaFormScreen 1, CategoryPickerField 1;;;
+44;Escolher imagem da conta;abrir a frio;63;63;63;0;0;0;0;;;29;3;0;46;54;197;;;;
+44;Escolher imagem da conta;voltar;22;22;22;0;0;0;0;;;44;1;0;19;57;197;;;;
+44;Escolher imagem da conta;abrir a quente;50;50;50;0;0;0;0;;;43;1;0;19;59;197;;;;
+44;Escolher imagem da conta;abrir contando rebuilds;93;93;93;0;0;0;0;1799;27;41;2;0;75;52;198;LogoDaInstituicao 13, _LogoDoBanco 13, ImagePickerScreen 1;;;
+44;Escolher imagem da conta;rolagem 5 s;;;;0;0;0;0;;;327;1;0;18;60;192;;;;
+45;Detalhamento das contas;abrir detalhamento;59;59;59;0;0;0;0;;;41;4;0;41;55;192;;;;
+45;Detalhamento das contas;fechar detalhamento;24;24;24;0;0;0;0;;;46;0;0;12;60;192;;;;
+46;Evolução do saldo da conta;abrir gráfico;32;32;32;0;0;0;0;;;41;0;0;12;60;200;;;;
+46;Evolução do saldo da conta;fechar gráfico;21;21;21;0;0;0;0;;;45;0;0;10;60;202;;;;
+47;Movimentações da conta;abrir movimentações;85;85;85;0;0;0;0;;;42;5;0;25;59;192;;;;
+47;Movimentações da conta;fechar movimentações;25;25;25;0;0;0;0;;;43;0;0;12;60;193;;;;
+48;Ações da conta e transferir;abrir ações da conta;27;27;27;0;0;0;0;;;46;0;0;9;60;202;;;;
+48;Ações da conta e transferir;fechar ações da conta;24;24;24;0;0;0;0;;;48;0;0;8;60;200;;;;
+48;Ações da conta e transferir;abrir transferir;42;42;42;0;0;0;0;;;44;2;0;27;57;201;;;;
+49;Diálogos da conta (ajustar saldo, arquivar, excluir, ordem);abrir menu da conta;33;33;33;0;0;0;0;;;43;0;0;15;60;193;;;;
+49;Diálogos da conta (ajustar saldo, arquivar, excluir, ordem);fechar menu da conta;21;21;21;0;0;0;0;;;47;0;0;16;60;193;;;;
+49;Diálogos da conta (ajustar saldo, arquivar, excluir, ordem);abrir configurar ordem;45;45;45;0;0;0;0;;;40;5;0;25;58;193;;;;
+49;Diálogos da conta (ajustar saldo, arquivar, excluir, ordem);arrastar para reordenar;62;14;14;0;0;0;0;;;67;2;0;17;60;192;;;;nada mudou na tela
+49;Diálogos da conta (ajustar saldo, arquivar, excluir, ordem);salvar a ordem;69;69;69;12;2;4036;383;;;85;1;0;70;54;195;;PATCH accounts ×6, GET user_balances, GET accounts, GET account_balances, GET cards, GET card_invoice_totals, GET transactions;contas;
+49;Diálogos da conta (ajustar saldo, arquivar, excluir, ordem);abrir ajustar saldo;39;39;39;0;0;0;0;;;46;3;0;21;57;195;;;;
+50;Transferência entre contas;abrir a frio;33;500;500;1;1;313;1;;;40;17;0;65;40;201;;GET account_balances;/AccountsScreen;
+50;Transferência entre contas;voltar;25;25;25;0;0;0;0;;;45;0;0;12;60;195;;;;
+50;Transferência entre contas;abrir a quente;30;30;166;0;0;0;0;;;32;15;0;67;49;196;;;;
+50;Transferência entre contas;abrir contando rebuilds;48;48;175;0;0;0;0;2862;50;37;4;0;85;51;201;Obx 6, LogoDaInstituicao 6, AvatarDaInstituicao 6, SeloDaConta 6, _LinhaDeConta 6, _DialAction 5;;;
+51;Cartões e faturas;abrir a frio;115;115;115;0;0;0;0;;;9;2;0;81;15;175;;;;
+51;Cartões e faturas;voltar;30;30;30;0;0;0;0;;;37;3;0;64;53;175;;;;
+51;Cartões e faturas;abrir a quente;76;76;76;0;0;0;0;;;39;8;0;38;54;181;;;;
+51;Cartões e faturas;abrir contando rebuilds;142;142;142;0;0;0;0;3680;100;31;6;0;25;51;183;_ItemDaGaveta 30, _RotuloDoGrupo 8, Obx 5, ValorContado 5, QuantiaAnimada 5, MenuDoCard 4;;;
+51;Cartões e faturas;rolagem 5 s;;;;0;0;0;0;;;332;2;0;19;60;177;;;;
+51;Cartões e faturas;buscar;56;56;56;0;0;0;0;;;43;0;0;11;60;186;;;;
+52;Detalhes do cartão;abrir a frio;79;79;79;0;0;0;0;;;40;8;0;61;49;189;;;;
+52;Detalhes do cartão;voltar;29;29;29;0;0;0;0;;;43;12;0;25;55;189;;;;
+52;Detalhes do cartão;abrir a quente;66;66;66;0;0;0;0;;;39;9;0;27;56;192;;;;
+52;Detalhes do cartão;abrir contando rebuilds;3;109;109;0;0;0;0;1595;36;38;8;0;75;48;190;LinhaDeValor 6, DiscoDeCategoria 3, LinhaDoLancamento 3, Obx 2, _Seta 2, SeloTingido 2;;;
+52;Detalhes do cartão;rolagem 5 s;;;;0;0;0;0;;;329;2;0;29;60;191;;;;
+53;Formulário do cartão;abrir para editar;105;105;105;0;0;0;0;;;40;3;0;43;57;191;;;;
+53;Formulário do cartão;rolagem 5 s;;;;;;;;;;;;;;;;;;;cabe na tela
+53;Formulário do cartão;salvar;46;761;761;10;3;3324;404;;;87;5;1;137;41;196;;PATCH cards ×2, GET cards ×4, GET card_invoice_totals, GET transactions ×2, GET account_balances;/CardFormScreen, /CartaoDetalhesScreen;
+53;Formulário do cartão;abrir a frio;115;115;115;0;0;0;0;;;35;7;0;95;49;194;;;;
+53;Formulário do cartão;voltar;23;23;23;0;0;0;0;;;43;2;0;33;56;194;;;;
+53;Formulário do cartão;abrir a quente;72;72;72;0;0;0;0;;;35;2;0;21;57;197;;;;
+53;Formulário do cartão;abrir contando rebuilds;109;109;109;0;0;0;0;1837;9;39;5;0;26;54;195;LinhaDeChave 4, Obx 1, CardFormScreen 1, _Logo 1, CardVisual 1, CampoDeMoeda 1;;;
+54;Fluxo: pagar fatura;abrir;39;39;39;0;0;0;0;;;43;1;0;25;57;191;;;;
+54;Fluxo: pagar fatura;confirmar pagamento;136;136;136;1;1;341;0;;;46;2;1;110;48;197;;POST rpc/pay_card_invoice;/CartaoDetalhesScreen;
+54;Fluxo: pagar fatura;desfazer;121;121;274;1;1;311;0;;;44;1;0;29;55;192;;POST rpc/undo_invoice_payment;/CartaoDetalhesScreen;
+55;Detalhamento da fatura;abrir detalhamento;50;50;50;0;0;0;0;;;42;1;0;35;57;191;;;;
+55;Detalhamento da fatura;fechar detalhamento;22;22;22;0;0;0;0;;;46;0;0;10;60;191;;;;
+56;Diálogos do cartão (ordem, arquivados, arquivar, excluir, dia, conta);abrir configurar ordem;46;46;46;0;0;0;0;;;40;4;0;22;58;187;;;;
+56;Diálogos do cartão (ordem, arquivados, arquivar, excluir, dia, conta);arrastar para reordenar;62;13;13;0;0;0;0;;;73;0;0;15;60;188;;;;nada mudou na tela
+56;Diálogos do cartão (ordem, arquivados, arquivar, excluir, dia, conta);salvar a ordem;91;91;91;7;2;2161;380;;;75;1;0;69;53;189;;PATCH cards ×3, GET cards ×2, GET card_invoice_totals, GET transactions;cartoes;
+56;Diálogos do cartão (ordem, arquivados, arquivar, excluir, dia, conta);abrir arquivados;31;31;31;0;0;0;0;;;44;2;0;20;59;190;;;;
+56;Diálogos do cartão (ordem, arquivados, arquivar, excluir, dia, conta);abrir dia de fechamento;104;104;104;0;0;0;0;;;39;2;0;88;50;196;;;;
+57;A confirmar;abrir a frio;124;124;124;0;0;0;0;;;10;2;1;105;15;179;;;;
+57;A confirmar;voltar;24;24;24;0;0;0;0;;;38;3;0;48;53;174;;;;
+57;A confirmar;abrir a quente;83;83;83;0;0;0;0;;;38;3;0;28;55;181;;;;
+57;A confirmar;abrir contando rebuilds;149;149;149;0;0;0;0;4911;76;28;2;0;65;51;183;_ItemDaGaveta 30, _LinhaPendente 14, Obx 10, _RotuloDoGrupo 8, _Numero 4, ListaAnimada<TransactionModel?> 2;;;
+57;A confirmar;rolagem 5 s;;;;0;0;0;0;;;322;2;0;21;58;177;;;;
+57;A confirmar;confirmar uma;54;54;311;1;1;319;0;;;36;7;0;55;39;185;;PATCH transactions;aConfirmar;
+57;A confirmar;abrir ajustar;63;63;63;0;0;0;0;;;37;2;0;28;53;184;;;;
+57;A confirmar;abrir descartar;27;27;27;0;0;0;0;;;41;0;0;17;60;183;;;;
+57;A confirmar;descartar;57;57;125;1;1;327;0;;;33;7;0;76;36;184;;DELETE transactions;aConfirmar;
+57;A confirmar;confirmar todas;56;56;56;1;1;318;0;;;37;5;0;56;39;183;;PATCH transactions;aConfirmar;
+57;A confirmar;confirmar no diálogo;;;;;;;;;;;;;;;;;;;o app não pede mais este passo
+58;Contas fixas;abrir a frio;43;513;513;3;1;887;6;;;44;9;0;64;42;190;;GET debts, GET recurrences, GET account_balances;contasFixas;
+58;Contas fixas;voltar;27;27;27;0;0;0;0;;;59;3;0;36;56;184;;;;
+58;Contas fixas;abrir a quente;63;63;63;0;0;0;0;;;54;6;0;25;58;190;;;;
+58;Contas fixas;abrir contando rebuilds;116;116;116;0;0;0;0;3630;60;50;2;0;23;55;191;_ItemDaGaveta 30, _LinhaFixa 10, _RotuloDoGrupo 8, Obx 3, _Secao 2, RecurrencesScreen 1;;;
+58;Contas fixas;rolagem 5 s;;;;0;0;0;0;;;325;0;0;16;60;185;;;;
+58;Contas fixas;abrir nova conta fixa;63;63;63;0;0;0;0;;;42;1;0;47;56;186;;;;
+58;Contas fixas;fechar nova conta fixa;24;24;24;0;0;0;0;;;47;0;0;10;60;185;;;;
+58;Contas fixas;abrir opções;28;28;28;0;0;0;0;;;42;0;0;12;59;185;;;;
+58;Contas fixas;lançar neste mês;35;35;35;1;1;308;0;;;39;4;0;57;41;184;;POST transactions;contasFixas;
+59;Dívidas;abrir a frio;86;86;86;0;0;0;0;;;60;4;0;31;57;186;;;;
+59;Dívidas;voltar;36;36;36;0;0;0;0;;;64;1;0;19;57;186;;;;
+59;Dívidas;abrir a quente;46;46;46;0;0;0;0;;;58;3;0;23;56;186;;;;
+59;Dívidas;abrir contando rebuilds;97;97;97;0;0;0;0;3300;49;50;2;0;27;54;188;_ItemDaGaveta 30, _RotuloDoGrupo 6, Obx 3, _LinhaDeDivida 3, DebtsScreen 1, _BotaoDaGaveta 1;;;
+59;Dívidas;rolagem 5 s;;;;;;;;;;;;;;;;;;;cabe na tela
+59;Dívidas;abrir nova dívida;54;54;54;0;0;0;0;;;40;1;0;40;54;187;;;;
+59;Dívidas;fechar nova dívida;23;23;23;0;0;0;0;;;45;0;0;12;60;186;;;;
+59;Dívidas;abrir pagar parcela;46;46;46;0;0;0;0;;;44;0;0;16;60;187;;;;
+60;Fluxo: importar planilha;abrir a frio;44;399;399;5;2;1520;3;;;66;10;0;45;52;189;;GET account_balances, GET cards, GET csv_imports, GET sms_imported_hashes, POST rpc/my_plan;importarPlanilha;
+60;Fluxo: importar planilha;voltar;24;24;24;0;0;0;0;;;41;1;0;19;60;188;;;;
+60;Fluxo: importar planilha;abrir a quente;45;45;45;0;0;0;0;;;38;1;0;18;57;187;;;;
+60;Fluxo: importar planilha;abrir contando rebuilds;82;82;82;0;0;0;0;2849;47;38;2;0;19;55;189;_ItemDaGaveta 30, _RotuloDoGrupo 6, Obx 4, CsvImportScreen 1, _BotaoDaGaveta 1, DestinoHospedado 1;;;
+60;Fluxo: importar planilha;escolher arquivo;169;169;169;0;0;0;0;;;36;1;0;94;49;187;;;;
+60;Fluxo: importar planilha;rolagem 5 s;;;;0;0;0;0;;;329;2;0;22;59;189;;;;
+60;Fluxo: importar planilha;enviar para conferir;52;744;744;15;3;5488;1062;;;93;4;0;84;45;194;;POST transactions, POST sms_imported_hashes, POST csv_imports, GET transactions ×6, GET user_balances, GET account_balances, GET card_invoice_totals, GET cards, GET debts, GET recurrences;importarPlanilha;
+61;Fechamento do mês;abrir a frio;51;512;512;3;1;907;165;;;48;16;0;39;48;182;;GET month_closures ×2, GET transactions;fechamento;
+61;Fechamento do mês;voltar;35;35;35;0;0;0;0;;;44;3;0;27;56;182;;;;
+61;Fechamento do mês;abrir a quente;54;54;54;0;0;0;0;;;40;3;0;20;57;185;;;;
+61;Fechamento do mês;abrir contando rebuilds;109;109;109;0;0;0;0;3302;60;38;2;0;19;55;183;_ItemDaGaveta 30, Obx 7, _LinhaHistorico 7, _RotuloDoGrupo 6, ClosureScreen 1, _BotaoDaGaveta 1;;;
+61;Fechamento do mês;mês anterior;41;41;387;1;1;293;0;;;54;10;0;22;55;184;;GET month_closures;fechamento;
+61;Fechamento do mês;voltar ao mês;36;68;68;0;0;0;0;;;43;0;0;12;59;183;;;;
+61;Fechamento do mês;trocar de mês contando rebuilds;54;54;101;0;0;0;0;1851;38;43;2;0;27;55;188;Obx 16, _LinhaHistorico 14, _Navegador 2, _Estado 2, _Pendentes 2, _BotaoEncerrar 2;;;
+61;Fechamento do mês;rolagem 5 s;;;;;;;;;;;;;;;;;;;cabe na tela
+62;Relatório do mês e exportar PDF;abrir a frio;56;56;474;2;1;617;0;;;44;9;0;63;44;197;;POST rpc/month_report, POST rpc/my_plan;relatorioDoMes;
+62;Relatório do mês e exportar PDF;voltar;29;29;29;1;1;311;1;;;52;1;0;24;58;199;;GET account_balances;/BottomNav;
+62;Relatório do mês e exportar PDF;abrir a quente;44;44;44;0;0;0;0;;;38;1;0;20;57;192;;;;
+62;Relatório do mês e exportar PDF;abrir contando rebuilds;81;81;81;0;0;0;0;2936;50;38;2;0;20;54;197;_ItemDaGaveta 30, _RotuloDoGrupo 6, Obx 5, _BotaoExportar 1, ReportScreen 1, _BotaoDaGaveta 1;;;
+62;Relatório do mês e exportar PDF;mês anterior;31;447;447;1;1;346;2;;;47;19;0;71;51;193;;POST rpc/month_report;relatorioDoMes;
+62;Relatório do mês e exportar PDF;voltar ao mês;43;43;43;0;0;0;0;;;46;1;0;25;57;193;;;;
+62;Relatório do mês e exportar PDF;trocar de mês contando rebuilds;51;51;51;0;0;0;0;862;35;42;1;0;35;57;193;_Linha 16, _Bloco 5, Obx 4, _Celula 4, _Navegador 1, _Resumo 1;;;
+62;Relatório do mês e exportar PDF;exportar PDF;22;22;510;2;1;603;66;;;61;0;0;10;54;194;;POST rpc/my_plan, GET transactions;relatorioDoMes;nada mudou na tela
+62;Relatório do mês e exportar PDF;rolagem 5 s;;;;0;0;0;0;;;326;0;0;16;59;189;;;;
+63;Meu plano;abrir a frio;41;708;708;2;1;612;3;;;35;7;3;197;31;188;;GET recommendations, GET meetings;meuPlano;
+63;Meu plano;voltar;31;31;31;0;0;0;0;;;43;3;0;47;54;190;;;;
+63;Meu plano;abrir a quente;55;55;55;0;0;0;0;;;39;3;0;29;56;189;;;;
+63;Meu plano;abrir contando rebuilds;99;99;99;0;0;0;0;3503;60;38;3;0;32;55;190;_ItemDaGaveta 30, _Decidida 8, _RotuloDoGrupo 6, Obx 4, _Pendente 4, _ProximaReuniao 2;;;
+63;Meu plano;rolagem 5 s;;;;0;0;0;0;;;327;0;0;15;60;186;;;;
+63;Meu plano;"abrir ""Topo""";34;334;334;2;2;602;3;;;78;0;0;12;60;184;;PATCH recommendations, GET recommendations;meuPlano;
+64;Relatórios;abrir a frio;117;117;117;0;0;0;0;;;9;2;0;77;15;177;;;;
+64;Relatórios;voltar;28;28;28;0;0;0;0;;;38;2;0;60;53;176;;;;
+64;Relatórios;abrir a quente;92;92;92;0;0;0;0;;;39;4;0;28;56;181;;;;
+64;Relatórios;abrir contando rebuilds;142;142;142;0;0;0;0;3935;58;31;2;0;21;55;184;_ItemDaGaveta 30, _RotuloDoGrupo 8, _CategoryRow 5, _InlineStat 3, Obx 3, _TopSection 1;;;
+64;Relatórios;mês anterior;62;62;62;0;0;0;0;;;41;0;0;10;60;177;;;;
+64;Relatórios;voltar ao mês;43;43;43;0;0;0;0;;;43;0;0;7;60;182;;;;
+64;Relatórios;trocar de mês contando rebuilds;76;76;76;0;0;0;0;2535;13;40;0;0;11;54;177;_CategoryRow 5, _InlineStat 3, _TopSection 1, _CategoryBreakdown 1, _TransactionsSection 1, Obx 1;;;
+64;Relatórios;rolagem 5 s;;;;0;0;0;0;;;314;0;0;14;57;177;;;;
+64;Relatórios;rolagem com trace;;;;0;0;0;0;;;311;0;0;8;57;179;;;;
+65;Metas: orçamento por categoria;abrir a frio;113;113;113;0;0;0;0;;;30;4;0;57;50;186;;;;
+65;Metas: orçamento por categoria;voltar;31;31;31;0;0;0;0;;;40;9;0;23;57;187;;;;
+65;Metas: orçamento por categoria;abrir a quente;105;105;105;0;0;0;0;;;40;1;0;20;57;186;;;;
+65;Metas: orçamento por categoria;abrir contando rebuilds;159;159;159;0;0;0;0;3133;60;32;2;0;20;55;190;_ItemDaGaveta 30, _RotuloDoGrupo 8, _SummaryCol 6, _BudgetRow 4, Obx 3, GoalsScreen 1;;;
+65;Metas: orçamento por categoria;rolagem 5 s;;;;;;;;;;;;;;;;;;;cabe na tela
+65;Metas: orçamento por categoria;abrir definir limite;64;64;64;0;0;0;0;;;37;3;0;50;48;193;;;;
+65;Metas: orçamento por categoria;fechar definir limite;23;23;23;0;0;0;0;;;46;0;0;12;59;193;;;;
+66;Metas: poupança;abrir;109;109;362;0;0;0;0;;;49;3;0;77;51;202;;;;
+66;Metas: poupança;rolagem 5 s;;;;;;;;;;;;;;;;;;;cabe na tela
+66;Metas: poupança;abrir nova meta;87;87;87;1;1;300;1;;;52;2;0;46;56;198;;GET account_balances;metas;
+66;Metas: poupança;fechar nova meta;25;25;25;0;0;0;0;;;44;0;0;8;60;199;;;;
+66;Metas: poupança;abrir guardar dinheiro;34;98;98;0;0;0;0;;;25;6;0;27;37;201;;;;
+66;Metas: poupança;fechar guardar dinheiro;29;29;29;0;0;0;0;;;34;2;0;18;47;200;;;;
+67;Perfil;abrir a frio;69;69;69;2;1;744;0;;;22;3;0;72;19;172;;GET user_balances, HEAD transactions;perfil;
+67;Perfil;voltar;35;35;35;0;0;0;0;;;44;4;0;32;57;173;;;;
+67;Perfil;abrir a quente;49;49;49;0;0;0;0;;;40;1;0;19;57;177;;;;
+67;Perfil;abrir contando rebuilds;96;96;96;0;0;0;0;3153;56;39;2;0;19;57;175;_ItemDaGaveta 30, _RotuloDoGrupo 8, _SettingRow 6, Obx 4, _StatBox 2, ProfileScreen 1;;;
+67;Perfil;rolagem 5 s;;;;;;;;;;;;;;;;;;;cabe na tela
+68;Editar preferências;abrir a frio;30;441;441;1;1;304;0;;;45;11;0;67;45;180;;GET user_profiles;/EditProfileScreen;
+68;Editar preferências;voltar;16;16;16;0;0;0;0;;;44;0;0;17;57;180;;;;
+68;Editar preferências;abrir a quente;27;98;98;0;0;0;0;;;38;1;0;37;57;180;;;;
+68;Editar preferências;abrir contando rebuilds;36;124;124;0;0;0;0;1685;21;37;1;0;61;54;181;Obx 11, _SectionHeader 3, Esqueleto 1, EditProfileScreen 1, EsqueletoDoCard 1, _OccupationSection 1;;;
+68;Editar preferências;rolagem 5 s;;;;0;0;0;0;;;331;4;0;22;60;182;;;;
+68;Editar preferências;salvar;27;27;27;3;2;905;0;;;81;1;0;20;59;186;;POST user_profiles, GET user_profiles, GET users;perfil;
+69;Avisos;abrir a frio;31;408;408;2;1;607;1;;;48;8;0;47;49;183;;GET notification_preferences, GET consents;/NotificationPrefsScreen;
+69;Avisos;voltar;19;19;19;0;0;0;0;;;46;1;0;18;60;185;;;;
+69;Avisos;abrir a quente;28;84;84;0;0;0;0;;;39;1;0;22;58;184;;;;
+69;Avisos;abrir contando rebuilds;39;105;105;0;0;0;0;1216;19;44;1;0;38;57;184;Obx 9, _Alerta 7, Esqueleto 1, NotificationPrefsScreen 1, EsqueletoDoCard 1;;;
+69;Avisos;ligar ou desligar um aviso;41;308;308;2;2;608;0;;;83;0;0;9;60;182;;PATCH notification_preferences, GET notification_preferences;/NotificationPrefsScreen;
+69;Avisos;rolagem 5 s;;;;;;;;;;;;;;;;;;;cabe na tela
+70;Privacidade e dados;abrir a frio;27;411;411;2;1;596;1;;;53;8;0;46;50;189;;GET notification_preferences, GET consents;/PrivacyScreen;
+70;Privacidade e dados;voltar;22;22;22;0;0;0;0;;;44;1;0;20;60;190;;;;
+70;Privacidade e dados;abrir a quente;26;84;84;0;0;0;0;;;45;1;0;25;56;183;;;;
+70;Privacidade e dados;abrir contando rebuilds;37;108;108;0;0;0;0;1287;18;42;1;0;43;56;184;Obx 5, _Secao 4, _Consentimento 3, _Linha 2, Esqueleto 1, PrivacyScreen 1;;;
+70;Privacidade e dados;exportar meus dados;29;2;1573;2;2;901;1701;;;119;2;0;20;53;195;;POST rpc/export_my_data, POST rpc/audit;/PrivacyScreen;nada mudou na tela
+70;Privacidade e dados;abrir excluir conta;35;35;35;0;0;0;0;;;32;2;0;22;46;200;;;;
+70;Privacidade e dados;fechar excluir conta;30;30;143;0;0;0;0;;;35;0;0;16;49;196;;;;
+71;Ajuda e suporte;abrir a frio;62;62;62;0;0;0;0;;;41;2;0;45;55;188;;;;
+71;Ajuda e suporte;voltar;19;19;19;0;0;0;0;;;46;0;0;15;60;189;;;;
+71;Ajuda e suporte;abrir a quente;48;48;48;0;0;0;0;;;41;0;0;15;60;188;;;;
+71;Ajuda e suporte;abrir contando rebuilds;68;68;68;0;0;0;0;1239;2;39;0;0;15;58;191;SupportScreen 1, _CategoryPicker 1;;;
+71;Ajuda e suporte;enviar;28;315;315;1;1;308;0;;;69;1;0;24;56;189;;POST support_messages;/support;
+72;Dividir conta: grupos;abrir a frio;54;54;54;0;0;0;0;;;54;5;0;66;51;192;;;;
+72;Dividir conta: grupos;voltar;34;34;34;0;0;0;0;;;42;1;0;19;59;192;;;;
+72;Dividir conta: grupos;abrir a quente;33;33;33;0;0;0;0;;;38;5;0;41;52;193;;;;
+72;Dividir conta: grupos;abrir contando rebuilds;54;54;54;0;0;0;0;1604;21;40;5;0;43;51;193;_DialAction 5, _RadialSlot 5, _ActionButton 2, _BotaoDeLancar 2, BottomNav 2, _GroupCard 2;;;
+72;Dividir conta: grupos;abrir novo grupo;49;49;49;0;0;0;0;;;28;2;0;39;42;184;;;;
+72;Dividir conta: grupos;fechar novo grupo;28;28;28;0;0;0;0;;;39;0;0;14;51;184;;;;
+73;Dividir conta: grupo;abrir a frio;34;510;510;2;1;631;30;;;50;14;0;64;46;187;;GET group_members, GET splits;/GroupDetailScreen;
+73;Dividir conta: grupo;voltar;17;17;17;0;0;0;0;;;47;0;0;15;59;188;;;;
+73;Dividir conta: grupo;abrir a quente;30;86;86;0;0;0;0;;;40;3;0;30;56;188;;;;
+73;Dividir conta: grupo;abrir contando rebuilds;42;117;117;0;0;0;0;1611;23;42;3;0;46;52;187;Obx 9, _SplitTile 5, _MiniAvatar 3, _BalancePill 2, EsqueletoDoCard 1, Esqueleto 1;;;
+73;Dividir conta: grupo;rolagem 5 s;;;;0;0;0;0;;;327;1;0;21;59;190;;;;
+74;Dividir conta: nova despesa;abrir a frio;72;72;72;0;0;0;0;;;37;4;0;23;54;195;;;;
+74;Dividir conta: nova despesa;voltar;22;22;22;0;0;0;0;;;46;0;0;13;59;194;;;;
+74;Dividir conta: nova despesa;abrir a quente;52;52;52;0;0;0;0;;;41;1;0;36;56;195;;;;
+74;Dividir conta: nova despesa;abrir contando rebuilds;82;82;82;0;0;0;0;1703;11;42;1;0;64;52;198;_SectionLabel 5, Obx 3, _SplitMethodTab 2, AddSplitScreen 1;;;
+74;Dividir conta: nova despesa;salvar;21;719;719;19;4;6334;790;;;76;3;0;52;45;201;;POST splits, POST split_shares, POST transactions, GET group_members, GET splits ×2, GET transactions ×6, GET user_balances, GET accounts, GET account_balances, GET cards ×2, GET card_invoice_totals, HEAD transactions;/AddSplitScreen, /GroupDetailScreen;
+75;Profissional: meus clientes;abrir;74;2719;2719;3;2;1195;5;;;167;15;0;76;51;151;;GET users, GET user_profiles, GET client_overview;/splash, /ProfessionalHome;
+75;Profissional: meus clientes;rolagem 5 s;;;;0;0;0;0;;;328;2;0;18;60;153;;;;
+76;Profissional: cliente;abrir a frio;37;860;860;4;1;2166;5;;;54;18;1;110;39;156;;GET client_overview, GET transactions, GET monthly_summary, GET professional_notes;/ClientDetailScreen;
+76;Profissional: cliente;voltar;27;27;27;0;0;0;0;;;44;1;0;19;60;158;;;;
+76;Profissional: cliente;abrir a quente;29;92;92;0;0;0;0;;;43;6;0;31;57;156;;;;
+76;Profissional: cliente;abrir contando rebuilds;35;111;111;0;0;0;0;1408;34;37;6;0;51;53;157;_Categoria 8, _LinhaMes 8, _Celula 6, Obx 4, _Titulo 2, Esqueleto 1;;;
+76;Profissional: cliente;rolagem 5 s;;;;0;0;0;0;;;331;1;0;17;60;159;;;;
+77;Profissional: relatório do cliente;abrir a frio;33;33;453;2;1;622;0;;;48;10;0;61;46;158;;POST rpc/month_report, POST rpc/my_plan;/ReportScreen;
+77;Profissional: relatório do cliente;voltar;27;27;27;0;0;0;0;;;46;15;0;28;60;159;;;;
+77;Profissional: relatório do cliente;abrir a quente;22;22;68;0;0;0;0;;;44;1;0;17;59;158;;;;
+77;Profissional: relatório do cliente;abrir contando rebuilds;43;43;82;0;0;0;0;1115;13;41;1;0;27;56;159;Obx 6, _Navegador 2, _BotaoExportar 1, ReportScreen 1, EsqueletoDoCard 1, Esqueleto 1;;;
+77;Profissional: relatório do cliente;mês anterior;25;25;378;1;1;302;0;;;49;5;0;44;53;160;;POST rpc/month_report;/ReportScreen;
+77;Profissional: relatório do cliente;voltar ao mês;21;21;21;0;0;0;0;;;46;0;0;8;60;159;;;;
+77;Profissional: relatório do cliente;trocar de mês contando rebuilds;24;24;24;0;0;0;0;799;6;48;0;0;12;60;158;Obx 4, _Navegador 1, _Fechada 1;;;
+77;Profissional: relatório do cliente;rolagem 5 s;;;;;;;;;;;;;;;;;;;cabe na tela
+78;Profissional: plano de ações;abrir a frio;28;442;442;2;1;610;3;;;46;8;0;51;47;160;;GET recommendations, GET meetings;/AdviceScreen;
+78;Profissional: plano de ações;voltar;35;35;35;0;0;0;0;;;46;2;0;27;59;161;;;;
+78;Profissional: plano de ações;abrir a quente;27;83;83;0;0;0;0;;;45;4;0;22;57;159;;;;
+78;Profissional: plano de ações;abrir contando rebuilds;32;101;101;0;0;0;0;1248;12;40;13;0;36;57;161;_CartaoRec 6, Obx 2, Esqueleto 1, AdviceScreen 1, EsqueletoDoCard 1, _CartaoReuniao 1;;;
+78;Profissional: plano de ações;abrir recomendar;43;43;43;0;0;0;0;;;37;1;0;22;54;165;;;;
+78;Profissional: plano de ações;fechar recomendar;22;22;22;0;0;0;0;;;45;0;0;12;60;165;;;;
+79;Nova categoria, ícone e cor;abrir a frio;46;46;46;0;0;0;0;;;27;5;0;30;35;195;;;;
+79;Nova categoria, ícone e cor;voltar;31;31;31;0;0;0;0;;;40;1;0;17;50;188;;;;
+79;Nova categoria, ícone e cor;abrir a quente;39;39;39;0;0;0;0;;;31;3;0;19;41;189;;;;
+79;Nova categoria, ícone e cor;abrir contando rebuilds;50;50;50;0;0;0;0;4390;47;22;8;0;29;35;182;_Linha 32, _Sheet 15;;;

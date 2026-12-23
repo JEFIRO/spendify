@@ -6,7 +6,7 @@
 //   node tool/perf/medir.mjs passos '<json>'                   passos avulsos
 //   node tool/perf/medir.mjs csv <rotulo>                      jsonl → csv
 //
-// Precisa do gateway no ar (gateway.mjs) e do APK do roteiro instalado. O
+// Precisa do gateway no ar (gateway.mjs) e do roteiro instalado no aparelho. O
 // passo a passo está em docs/PERFORMANCE.md.
 
 import { execFileSync } from 'node:child_process';

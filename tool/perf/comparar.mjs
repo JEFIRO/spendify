@@ -3,6 +3,9 @@
 //   node tool/perf/comparar.mjs ranking [n]    as n piores telas por impacto
 //   node tool/perf/comparar.mjs tabela         antes/depois de cada tela
 //   node tool/perf/comparar.mjs rede           antes/depois em 3G e sem rede
+//   node tool/perf/comparar.mjs correcoes      antes/depois por correção
+//   node tool/perf/comparar.mjs metas          quantos passos cumprem cada meta
+//   node tool/perf/comparar.mjs sobrou         o que ainda passa da meta
 //   node tool/perf/comparar.mjs piores         o que piorou, passo a passo
 //   node tool/perf/comparar.mjs documento      refaz as tabelas de docs/PERFORMANCE.md
 
@@ -36,6 +39,17 @@ const antes = lerCsv('docs/perf/baseline.csv');
 const depois = lerCsv('docs/perf/after.csv');
 const chave = (l) => `${l.id}|${l.etapa}`;
 const doDepois = new Map(depois.map((l) => [chave(l), l]));
+
+/** Onde a pergunta saiu, o toque que a abria passou a ser a ação inteira: é com
+ *  ele que o antigo "confirmar" se compara. */
+const SEM_DIALOGO = {
+  21: 'voltar para pendente', 25: 'voltar a pendente pelo detalhe', 29: 'abrir', 57: 'confirmar todas',
+};
+const semPergunta = (id) => SEM_DIALOGO[id] !== undefined && depois.length > 0
+  && (doDepois.get(`${id}|confirmar no diálogo`)?.conteudo_ms ?? null) === null;
+const viraAcao = (l) => SEM_DIALOGO[l.id] === l.etapa && semPergunta(l.id);
+const par = (l) => (l.etapa === 'confirmar no diálogo' && semPergunta(l.id)
+  ? doDepois.get(`${l.id}|${SEM_DIALOGO[l.id]}`) : doDepois.get(chave(l)));
 
 /** Quantas vezes por mês um cliente ativo passa por aqui. Estimativa: não há
  *  dado de uso; o que importa é a ordem de grandeza. */
@@ -112,7 +126,7 @@ const ABRE = /^abrir( a frio| de novo)?$/;
 const MES = /^(mês anterior|escolher outubro)$/;
 
 function tabela() {
-  const celula = (l, campo = ate) => (l ? de(campo(l), doDepois.has(chave(l)) ? campo(doDepois.get(chave(l))) : null) : '');
+  const celula = (l, campo = ate) => (l ? de(campo(l), par(l) ? campo(par(l)) : null) : '');
   diz(linhaMd(['Nº', 'Tela ou fluxo', 'Abrir a frio (ms)', 'Abrir a quente (ms)',
     'Trocar de mês (ms)', 'Pior ação: 1ª reação (ms)', 'Pior ação: pronto (ms)',
     'Requisições no pior passo', 'Rolagem (fps)', 'Quadros > 100 ms']));
@@ -133,7 +147,7 @@ function tabela() {
     diz(linhaMd([i.id, i.nome, celula(frio), celula(quente), celula(mes),
       celula(acao, (l) => l.resposta_ms), acao ? `${celula(acao)} (${acao.etapa})` : '',
       celula(pior, (l) => l.requisicoes), celula(rola, (l) => l.fps),
-      de(soma(meus), soma(meus.map((l) => doDepois.get(chave(l)))))]));
+      de(soma(meus), soma(meus.filter((l) => !viraAcao(l)).map(par)))]));
   }
 }
 
@@ -141,16 +155,81 @@ function rede() {
   diz(linhaMd(['Tela ou fluxo', 'Passo', '1ª reação (ms)', 'Pronto (ms)', 'Requisições']));
   diz(linhaMd(['---', '---', '--:', '--:', '--:']));
   for (const l of antes.filter(redeRuim)) {
-    const d = doDepois.get(chave(l));
+    const d = par(l);
     diz(linhaMd([`${l.id}. ${nome.get(l.id)}`, l.etapa, de(l.resposta_ms, d?.resposta_ms),
       de(ate(l), ate(d)), de(l.requisicoes, d?.requisicoes)]));
+  }
+}
+
+/** Cada correção, a causa que ela ataca (seção 4) e onde se vê o efeito. */
+const CORRECOES = [
+  ['4.3', 'A tela muda no toque; a gravação corre por trás, em fila',
+    [[20, 'efetivar'], [31, 'salvar despesa'], [32, 'salvar receita'], [34, 'salvar'],
+      [54, 'confirmar pagamento'], [28, 'confirmar'], [26, 'salvar o valor']]],
+  ['4.3', 'Sem a pergunta antes de voltar para pendente ou confirmar todas',
+    [[21, 'confirmar no diálogo'], [57, 'confirmar no diálogo']]],
+  ['4.2', 'Leitura guardada em memória e disco, conferida por trás',
+    [[19, 'abrir a quente'], [11, 'voltar ao mês']]],
+  ['4.1', 'Leituras independentes saem juntas, com menos colunas',
+    [[1, 'abrir de novo'], [3, 'entrar'], [19, 'abrir a frio']]],
+  ['4.1', 'O mês ao lado e as telas mais usadas são lidos antes do toque',
+    [[11, 'mês anterior'], [18, 'mês anterior'], [58, 'abrir a frio'], [63, 'abrir a quente']]],
+  ['4.4', 'A tela inicial não se refaz quando outra passa por cima',
+    [[4, 'voltar'], [12, 'abrir a frio'], [9, 'abrir a quente'], [17, 'abrir a quente']]],
+  ['4.5', 'Contas do mês, limites e formatadores calculados uma vez',
+    [[41, 'mês anterior'], [51, 'abrir a frio'], [64, 'abrir a frio']]],
+];
+
+function correcoes() {
+  diz(linhaMd(['Mudança', 'Causa', 'Tela ou fluxo', 'Passo', 'Pronto (ms)', 'Requisições']));
+  diz(linhaMd(['---', ':-:', '---', '---', '--:', '--:']));
+  for (const [causa, mudanca, passos] of CORRECOES) {
+    const linhas = passos.map(([id, etapa]) => antes.find((l) => l.id === id && l.etapa === etapa))
+      .filter((l) => l && par(l));
+    linhas.forEach((l, i) => diz(linhaMd([i ? '' : mudanca, i ? '' : causa,
+      `${l.id}. ${nome.get(l.id)}`, l.etapa, de(ate(l), ate(par(l))),
+      de(l.requisicoes, par(l).requisicoes)])));
+  }
+}
+
+/** As metas do pedido, contadas passo a passo. */
+function metas() {
+  const conta = (ls, serve, ok) => {
+    const n = ls.filter(serve);
+    return `${n.filter(ok).length} de ${n.length}`;
+  };
+  const limpo = (ls) => ls.filter((l) => !contaRebuilds(l) && !redeRuim(l));
+  const linhas = [
+    ['Reação ao toque em até 100 ms', (l) => l.resposta_ms !== null, (l) => l.resposta_ms <= 100],
+    ['Tela aberta de novo em até 300 ms', (l) => l.etapa === 'abrir a quente', (l) => ate(l) <= 300],
+    ['Tela aberta a frio em até 1 s', (l) => ABRE.test(l.etapa) && ate(l) !== null, (l) => ate(l) <= 1000],
+    ['Voltar a um mês já visto em até 300 ms', (l) => /^voltar ao mês$/.test(l.etapa), (l) => ate(l) <= 300],
+    ['Rolagem a 50 fps ou mais', (l) => /rolagem/.test(l.etapa) && l.fps !== null, (l) => l.fps >= 50],
+    ['Passos sem quadro acima de 100 ms', (l) => l.quadros_100 !== null, (l) => l.quadros_100 === 0],
+  ];
+  diz(linhaMd(['Meta', 'Antes', 'Depois']));
+  diz(linhaMd(['---', '--:', '--:']));
+  for (const [nomeDaMeta, serve, ok] of linhas) {
+    diz(linhaMd([nomeDaMeta, conta(limpo(antes), serve, ok), conta(limpo(depois), serve, ok)]));
+  }
+}
+
+/** O que ainda passa da meta, do mais demorado ao menos. */
+function sobrou() {
+  for (const l of depois.filter((x) => !contaRebuilds(x) && !redeRuim(x))) {
+    const p = [];
+    if (l.resposta_ms > 100) p.push(`reação ${l.resposta_ms}`);
+    if (ate(l) > 1000 || (ate(l) > 300 && /quente|^voltar ao mês$/.test(l.etapa))) p.push(`pronto ${ate(l)}`);
+    if (l.quadros_100 > 0) p.push(`${l.quadros_100} quadro(s) > 100 ms, pior ${l.pior_quadro_ms}`);
+    if (p.length) diz(`${l.id} ${l.etapa}: ${p.join('; ')}`);
   }
 }
 
 function piores() {
   let n = 0;
   for (const a of antes) {
-    const d = doDepois.get(chave(a));
+    if (viraAcao(a)) continue;
+    const d = par(a);
     if (!d) { diz(`sem par: ${a.id} ${a.etapa}`); continue; }
     if (contaRebuilds(a)) continue;
     for (const c of ['resposta_ms', 'completo_ms', 'requisicoes', 'quadros_100']) {
@@ -169,7 +248,7 @@ function piores() {
 }
 
 const [, , comando = 'tabela', n = '10'] = process.argv;
-const comandos = { inventario: lista, ranking: () => ranking(Number(n)), tabela, rede, piores };
+const comandos = { inventario: lista, ranking: () => ranking(Number(n)), tabela, rede, correcoes, metas, sobrou, piores };
 if (comando === 'documento') {
   // Cada tabela mora entre <!-- tabela: nome --> e <!-- fim -->.
   const doc = 'docs/PERFORMANCE.md';

@@ -2,7 +2,7 @@
 //
 // Sobe o app de verdade contra o gateway local (tool/perf/gateway.mjs) e fica
 // pedindo passos a ele. Os passos moram no PC, em tool/perf/roteiro.mjs: mudar
-// um alvo ou incluir uma tela não pede outro APK, e o antes e o depois rodam
+// um alvo ou incluir uma tela não pede instalar de novo, e o antes e o depois rodam
 // exatamente a mesma lista. Quem comanda é tool/perf/medir.mjs.
 
 import 'dart:async';
