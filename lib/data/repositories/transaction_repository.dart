@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:spendify/data/repositories/finance_repository.dart';
 import 'package:spendify/data/repositories/livro_do_mes.dart';
@@ -162,12 +164,24 @@ class TransactionRepository {
   /// Movimentações esperando confirmação do cliente — vindas de recorrência,
   /// importação ou áudio. O PRD exige confirmação antes de valer.
   Future<List<TransactionModel>> pending() async {
-    final rows = await supabaseC
-        .from('transactions')
-        .select(LivroDoMes.colunas)
-        .eq('user_id', _uid)
-        .eq('confirmation_status', 'pending')
-        .order('date');
+    // Uma planilha grande passa das 1000 linhas que o banco devolve de uma vez.
+    Future<List<Linha>> ler(String colunas) =>
+        paginado((de, ate) => supabaseC
+            .from('transactions')
+            .select(colunas)
+            .eq('user_id', _uid)
+            .eq('confirmation_status', 'pending')
+            .order('date')
+            .order('id')
+            .range(de, ate));
+    List<Linha> rows;
+    try {
+      rows = await ler('${LivroDoMes.colunas}, import_id');
+    } on PostgrestException catch (e) {
+      // Banco que ainda não recebeu a 0045: a lista vale, só não há lotes.
+      if (e.code != '42703') rethrow;
+      rows = await ler(LivroDoMes.colunas);
+    }
     return rows
         .map<TransactionModel>((r) => TransactionModel.fromJson(r))
         .toList();
@@ -232,7 +246,9 @@ class TransactionRepository {
       if (antes == null || depois == null) continue;
       final campos = {
         for (final c in {...antes.keys, ...depois.keys})
-          if (jsonEncode(antes[c]) != jsonEncode(depois[c])) c: depois[c],
+          if (antes[c] != depois[c] &&
+              jsonEncode(antes[c]) != jsonEncode(depois[c]))
+            c: depois[c],
       };
       if (campos.isEmpty) continue;
       (iguais[jsonEncode(campos)] ??= (campos, [])).$2.add(i);
@@ -241,10 +257,13 @@ class TransactionRepository {
         Mudancas.instancia.idNoServidor(linhas[i].ids.first);
     await Future.wait([
       for (final (campos, quais) in iguais.values)
-        supabaseC
-            .from('transactions')
-            .update({...campos, 'updated_at': _now()})
-            .inFilter('id', [for (final i in quais) id(i)]),
+        quais.length > _cabemNoEndereco &&
+                campos.keys.every(_mudamEmMassa.contains)
+            ? _emMassa([for (final i in quais) id(i)], campos)
+            : supabaseC
+                .from('transactions')
+                .update({...campos, 'updated_at': _now()})
+                .inFilter('id', [for (final i in quais) id(i)]),
     ]);
     for (final (campos, quais) in iguais.values) {
       final mudouDeFatura = !campos.containsKey('card_invoice_id') &&
@@ -262,11 +281,25 @@ class TransactionRepository {
       for (var i = 0; i < linhas.length; i++)
         if (ficaram[i] == null) id(i),
     ];
-    if (saem.isNotEmpty) {
+    if (saem.length > _cabemNoEndereco) {
+      await _emMassa(saem, null);
+    } else if (saem.isNotEmpty) {
       await supabaseC.from('transactions').delete().inFilter('id', saem);
     }
     return ficaram;
   }
+
+  /// Os ids vão no endereço do pedido, que tem tamanho máximo.
+  static const _cabemNoEndereco = 100;
+  static const _mudamEmMassa = {
+    'confirmation_status', 'category', 'subcategory', 'settled_date', //
+  };
+
+  /// Muda todas ou nenhuma. [campos] nulo exclui.
+  Future<void> _emMassa(List<String> ids, Linha? campos) => audited(
+      'editar_lancamento',
+      () => supabaseC.rpc('mudar_lancamentos',
+          params: {'p_ids': ids, 'p_campos': campos}));
 
   Future<void> _inserir(List<Linha> linhas) async {
     try {
@@ -291,7 +324,76 @@ class TransactionRepository {
     return TransactionModel.fromJson(row);
   });
 
-  /// Grava de uma vez o que veio de SMS ou planilha.
+  /// Grava uma planilha inteira ou nada dela, como o lote [id]. Repetir com o
+  /// mesmo id devolve o resultado da primeira vez.
+  ///
+  /// Cada linha leva as marcas que a identificam; a que o banco já tem fica de
+  /// fora, a não ser que venha com `forcar`. [deFora] são as repetidas que nem
+  /// saíram do aparelho.
+  Future<({int importadas, int repetidas})> importarPlanilha({
+    required String id,
+    required String arquivo,
+    required String modelo,
+    required List<({TransactionModel t, Linha marcas})> linhas,
+    int deFora = 0,
+  }) =>
+      audited('importar_lancamentos', () async {
+        final prontas = await _comFaturas([for (final l in linhas) l.t]);
+        final pedido = (
+          id: id,
+          arquivo: arquivo,
+          modelo: modelo,
+          linhas: prontas,
+          marcas: [for (final l in linhas) l.marcas],
+          deFora: deFora,
+        );
+        // Acima disto montar o texto para a tela. Abaixo, a viagem até a outra
+        // isolate custaria mais que a conta.
+        final Uint8List corpo;
+        if (linhas.length > 500) {
+          // Copiar as linhas para lá também custa: a tela respira antes.
+          await Future<void>.delayed(Duration.zero);
+          corpo = await compute(_corpoDaPlanilha, pedido);
+        } else {
+          corpo = _corpoDaPlanilha(pedido);
+        }
+        final r = await _rpcPronta('importar_planilha', corpo) as Map;
+        return (
+          importadas: r['importadas'] as int,
+          repetidas: r['repetidas'] as int,
+        );
+      });
+
+  /// Como `supabaseC.rpc`, com o corpo já escrito: o cliente do Supabase só
+  /// aceita o mapa, e o transforma em texto na thread da tela.
+  static Future<dynamic> _rpcPronta(String funcao, Uint8List corpo) async {
+    final rest = supabaseC.rest;
+    final pedido = http.Request('POST', Uri.parse('${rest.url}/rpc/$funcao'))
+      ..headers.addAll({
+        ...rest.headers,
+        ...supabaseC.headers,
+        'Content-Type': 'application/json',
+      })
+      ..bodyBytes = corpo;
+    final r = await http.Response.fromStream(
+        await rest.httpClient!.send(pedido));
+    final texto = utf8.decode(r.bodyBytes, allowMalformed: true);
+    if (r.statusCode < 300) return jsonDecode(texto);
+    Object? erro;
+    try {
+      erro = jsonDecode(texto);
+    } on FormatException {
+      // Erro de fora do banco (o servidor no ar, por exemplo) não vem em JSON.
+    }
+    throw PostgrestException.fromJson(
+      erro is Map<String, dynamic> ? erro : const {},
+      message: texto,
+      code: r.statusCode,
+      details: r.reasonPhrase,
+    );
+  }
+
+  /// Grava de uma vez o que veio de SMS.
   Future<void> importar(List<TransactionModel> linhas) => audited('importar_lancamentos', () async {
     if (linhas.isEmpty) return;
     await supabaseC.from('transactions').insert([
@@ -628,3 +730,26 @@ class TransactionRepository {
     return DateTime(month.year, month.month, day > ultimo ? ultimo : day);
   }
 }
+
+/// O corpo de `importar_planilha`. Corre noutra isolate: só dados entram e saem.
+Uint8List _corpoDaPlanilha(
+        ({
+          String id,
+          String arquivo,
+          String modelo,
+          List<TransactionModel> linhas,
+          List<Linha> marcas,
+          int deFora,
+        }) p) =>
+    JsonUtf8Encoder().convert({
+      'p_id': p.id,
+      'p_arquivo': p.arquivo,
+      'p_modelo': p.modelo,
+      'p_linhas': [
+        for (final (i, t) in p.linhas.indexed)
+          {...t.toInsert(), ...p.marcas[i]}
+            ..remove('user_id')
+            ..remove('source'),
+      ],
+      'p_fora': p.deFora,
+    }) as Uint8List;

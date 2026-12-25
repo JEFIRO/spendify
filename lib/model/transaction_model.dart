@@ -74,6 +74,10 @@ class TransactionModel {
   /// desfazer repõe.
   final Map<String, dynamic>? settledFrom;
 
+  /// A importação de planilha que trouxe a linha. Só vem preenchido em "A
+  /// confirmar": as outras telas não perguntam.
+  final String? importId;
+
   /// Quando a linha nasceu no banco. Só leitura: a tela de detalhes mostra
   /// como "Data lançamento".
   final DateTime? createdAt;
@@ -112,6 +116,7 @@ class TransactionModel {
     this.countInBudget = true,
     this.countInSavings = true,
     this.settledFrom,
+    this.importId,
     this.createdAt,
   });
 
@@ -175,6 +180,7 @@ class TransactionModel {
       countInBudget: json['count_in_budget'] as bool? ?? true,
       countInSavings: json['count_in_savings'] as bool? ?? true,
       settledFrom: (json['settled_from'] as Map?)?.cast<String, dynamic>(),
+      importId: json['import_id'] as String?,
       createdAt: json['created_at'] == null
           ? null
           : DateTime.parse(json['created_at'] as String).toLocal(),
@@ -215,6 +221,7 @@ class TransactionModel {
     put('due_date', _texto(dueDate));
     put('settled_date', _texto(settledDate));
     put('split_group', splitGroup);
+    put('import_id', importId);
     // Os booleanos só viajam quando fogem do padrão: o banco já tem default.
     if (isRefund) m['is_refund'] = true;
     if (autoSettle) m['auto_settle'] = true;
@@ -302,6 +309,7 @@ class TransactionModel {
         countInBudget: countInBudget,
         countInSavings: countInSavings,
         settledFrom: settledFrom,
+        importId: importId,
         createdAt: createdAt,
       );
 }

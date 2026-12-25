@@ -249,6 +249,10 @@ class SmsParserService {
     'pagbank': 'Outros', 'pagseguro': 'Outros', 'banco inter': 'Outros',
   };
 
+  /// A planilha usa as mesmas regras para sugerir a categoria.
+  static Map<String, String> get categoriasPorEstabelecimento =>
+      _merchantCategories;
+
   // ── Remetentes ──────────────────────────────────────────────────────────
   static const _senderBankNames = {
     'nubank': 'Nubank', 'nu': 'Nubank',

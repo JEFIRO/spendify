@@ -41,7 +41,7 @@ Todo evento leva: `id`, `ts_utc`, `tz_offset`, `user_pseudo_id`, `session_id`,
 | `requisicao` | Uma chamada ao Supabase termina | `alvo`, `metodo`, `status`, `bytes`, `tentativa` |
 | `erro` | Erro não tratado, ou falha de uma ação | `erro_tipo`, `mensagem`, `pilha`, `trilha`, `repeticoes` |
 | `travamento` | Um quadro passa de 700 ms | `construcao_ms`, `desenho_ms` |
-| `importacao` | Lê CSV, SMS ou áudio | `fonte`, `motivo` e as contagens abaixo |
+| `importacao` | Lê CSV, SMS ou áudio; grava ou cancela um CSV | `fonte`, `modelo` (`usuario`, `pronto` ou `generico`, nunca o banco), `motivo` e as contagens abaixo |
 | `exportacao` | Gera um PDF | `tamanho_kb` |
 | `permissao` | Uma permissão muda | `permissao`, `estado` |
 | `sincronizacao` | O envio volta a funcionar depois de falhar | `falhas`, `fila` |

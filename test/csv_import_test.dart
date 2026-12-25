@@ -6,7 +6,12 @@
 // formato que um banco daqui exporta tem um caso.
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:spendify/model/csv/cabecalho_csv.dart';
+import 'package:spendify/model/csv/formato_csv.dart';
+import 'package:spendify/model/csv/leitura_csv.dart';
 import 'package:spendify/services/csv_import_service.dart';
+
+import 'apoio/planilhas.dart';
 
 void main() {
   group('valor', () {
@@ -95,45 +100,40 @@ void main() {
   });
 
   group('separador', () {
-    test('ponto e vírgula, o mais comum aqui', () {
+    test('o que faz a tabela aparecer, não o sinal mais comum', () {
+      expect(acharSeparador('Data;Valor;Descrição\n'), ';');
+      expect(acharSeparador('Date,Amount,Memo\n'), ',');
+      expect(acharSeparador('Data\tValor\tDescrição\n'), '\t');
+      expect(acharSeparador('Data|Valor|Descrição\n'), '|');
+      // Mais vírgulas do que ponto e vírgula.
       expect(
-        CsvImportService.detectarSeparador('Data;Valor;Descrição\n'),
-        ';',
-      );
-    });
-
-    test('vírgula', () {
-      expect(CsvImportService.detectarSeparador('Date,Amount,Memo\n'), ',');
-    });
-
-    test('tabulação', () {
-      expect(
-        CsvImportService.detectarSeparador('Data\tValor\tDescrição\n'),
-        '\t',
-      );
+          acharSeparador('Data;Histórico;Valor;Saldo\n'
+              '05/10/2026;Pão, leite, café, açúcar;-1,00;2,00\n'),
+          ';');
     });
   });
 
   group('cabeçalho', () {
     test('reconhece nomes em português', () {
-      final m = CsvImportService.sugerirColunas(
-          ['Data', 'Histórico', 'Valor', 'Saldo']);
-      expect(m.data, 0);
-      expect(m.descricao, 1);
-      expect(m.valor, 2);
-      expect(m.completo, isTrue);
+      expect(colunasDosTitulos(['Data', 'Histórico', 'Valor', 'Saldo']), {
+        0: CampoCsv.data,
+        1: CampoCsv.descricao,
+        2: CampoCsv.valor,
+        3: CampoCsv.ignorar,
+      });
     });
 
     test('reconhece nomes em inglês', () {
-      final m = CsvImportService.sugerirColunas(['Date', 'Description', 'Amount']);
-      expect(m.data, 0);
-      expect(m.descricao, 1);
-      expect(m.valor, 2);
+      expect(colunasDosTitulos(['Date', 'Description', 'Amount']), {
+        0: CampoCsv.data,
+        1: CampoCsv.descricao,
+        2: CampoCsv.valor,
+      });
     });
 
     test('cabeçalho que não dá para adivinhar fica incompleto', () {
-      final m = CsvImportService.sugerirColunas(['A', 'B', 'C']);
-      expect(m.completo, isFalse);
+      expect(FormatoCsv(colunas: colunasDosTitulos(['A', 'B', 'C'])).completo,
+          isFalse);
     });
   });
 
@@ -147,52 +147,30 @@ Data;Histórico;Valor
 ''';
 
     test('lê e interpreta, separando o que não serve', () {
-      final linhas = CsvImportService.ler(extrato);
-      final mapa = CsvImportService.sugerirColunas(linhas.first);
-      final interpretadas = CsvImportService.interpretar(linhas, mapa);
-
-      expect(interpretadas.length, 4);
-
-      final boas = interpretadas.where((l) => l.valida).toList();
-      expect(boas.length, 2);
-      expect(boas[0].valor, -152.40);
-      expect(boas[0].descricao, 'Mercado Dia');
-      expect(boas[1].valor, 3500.00);
-
-      final ruins = interpretadas.where((l) => !l.valida).toList();
-      expect(ruins.length, 2);
-      expect(ruins[0].problema, 'Sem descrição');
-      expect(ruins[1].problema, 'Data não entendida');
+      final r = lerTexto(extrato);
+      expect(r.linhas.map((l) => (l.valor, l.descricao)), [
+        (-152.40, 'Mercado Dia'),
+        (3500.00, 'Salário'),
+        // Tem data e valor: é dinheiro que se mexeu, mesmo sem dizer em quê.
+        (-80.00, 'Sem descrição'),
+      ]);
+      expect(r.ignoradas.single.motivo, MotivoCsv.data);
+      expect(r.ignoradas.single.numero, 5);
     });
 
     test('a mesma linha dá o mesmo hash, em qualquer ordem', () {
-      final a = CsvImportService.interpretar(
-        CsvImportService.ler(extrato),
-        CsvImportService.sugerirColunas(CsvImportService.ler(extrato).first),
-      ).firstWhere((l) => l.valida);
-
+      final a = lerTexto(extrato).linhas.first;
       // Mesma movimentação, planilha com uma coluna a mais e outra ordem.
-      const outra = '''
+      final b = lerTexto('''
 Agência;Data;Histórico;Valor
 0001;05/10/2026;Mercado Dia;-152,40
-''';
-      final linhas = CsvImportService.ler(outra);
-      final b = CsvImportService
-          .interpretar(linhas, CsvImportService.sugerirColunas(linhas.first))
-          .firstWhere((l) => l.valida);
-
+''').linhas.first;
       expect(b.hash, a.hash,
           reason: 'reexportar a planilha não pode criar duplicata');
     });
 
     test('linhas diferentes dão hashes diferentes', () {
-      final linhas = CsvImportService.ler(extrato);
-      final todas = CsvImportService
-          .interpretar(linhas, CsvImportService.sugerirColunas(linhas.first))
-          .where((l) => l.valida)
-          .map((l) => l.hash)
-          .toSet();
-      expect(todas.length, 2);
+      expect({for (final l in lerTexto(extrato).linhas) l.hash}, hasLength(3));
     });
   });
 }

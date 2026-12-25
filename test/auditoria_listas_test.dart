@@ -122,8 +122,16 @@ void main() {
     final bloco = sql.substring(
         sql.indexOf('insert into diagnostico.campos'),
         sql.indexOf('alter table diagnostico.campos'));
+    // A 0045 acrescentou o campo das importações por modelo.
+    final sql45 = File(
+            'supabase/migrations/0045_lotes_de_importacao_e_modelos.sql')
+        .readAsStringSync();
     final campos = {
       for (final m in RegExp(r"\('(\w+)','\w+'\)").allMatches(bloco)) m[1]!,
+      for (final i in RegExp(r'insert into diagnostico\.campos[^;]*;')
+          .allMatches(sql45))
+        for (final m in RegExp(r"\('(\w+)',\s*'\w+'\)").allMatches(i[0]!))
+          m[1]!,
     };
     expect(campos, Redactor.camposPermitidos.keys.toSet());
 

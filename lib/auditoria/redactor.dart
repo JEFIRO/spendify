@@ -98,6 +98,9 @@ class Redactor {
     'repeticoes': _inteiro(),
     // Importações: só contagens
     'fonte': _umDe({'csv', 'sms', 'audio'}),
+    // De onde veio o formato, nunca qual banco: o nome dele diz onde a pessoa tem
+    // conta.
+    'modelo': _umDe({'usuario', 'pronto', 'generico'}),
     'linhas': _inteiro(),
     'linhas_com_erro': _inteiro(),
     'erros_data': _inteiro(),

@@ -1,111 +1,25 @@
-import 'package:csv/csv.dart';
-import 'package:crypto/crypto.dart';
-import 'dart:convert';
-import 'package:spendify/services/sms_parser_service.dart';
+import 'package:spendify/model/csv/formato_csv.dart';
 
-/// Uma linha lida da planilha, já interpretada.
-class CsvLinha {
-  final DateTime? data;
-  final double? valor;
-  final String descricao;
-  final String bruto;
-
-  /// Por que esta linha não serve, em português, para mostrar ao cliente.
-  final String? problema;
-
-  const CsvLinha({
-    this.data,
-    this.valor,
-    this.descricao = '',
-    this.bruto = '',
-    this.problema,
-  });
-
-  bool get valida => problema == null && data != null && valor != null;
-
-  /// Identidade da linha, para não importar a mesma coisa duas vezes.
-  ///
-  /// Não usa o número da linha nem o nome do arquivo: a mesma planilha
-  /// reexportada com uma coluna a mais, ou com as linhas em outra ordem,
-  /// continua sendo a mesma movimentação.
-  String get hash {
-    final d = data == null
-        ? ''
-        : '${data!.year}${data!.month.toString().padLeft(2, '0')}'
-            '${data!.day.toString().padLeft(2, '0')}';
-    final chave = '$d|${valor?.toStringAsFixed(2)}|'
-        '${descricao.toLowerCase().trim()}';
-    return sha256.convert(utf8.encode(chave)).toString();
-  }
-}
-
-/// Como as colunas da planilha viram os campos da movimentação.
-class CsvMapa {
-  final int? data;
-  final int? valor;
-  final int? descricao;
-
-  const CsvMapa({this.data, this.valor, this.descricao});
-
-  bool get completo => data != null && valor != null && descricao != null;
-
-  CsvMapa copyWith({int? data, int? valor, int? descricao}) => CsvMapa(
-        data: data ?? this.data,
-        valor: valor ?? this.valor,
-        descricao: descricao ?? this.descricao,
-      );
-}
-
-/// Leitura de extratos em planilha.
+/// Leitura de uma célula de extrato: valor e data.
 ///
 /// Tudo aqui é função pura. Banco brasileiro exporta de um jeito cada um, e
 /// o que quebra não é a importação — é a interpretação: data virada,
 /// vírgula lida como ponto, valor negativo entendido como receita. Separado
 /// da tela e do banco, dá para testar cada formato antes de o cliente ver.
 class CsvImportService {
-  static const dataNaoEntendida = 'Data não entendida';
-  static const valorNaoEntendido = 'Valor não entendido';
-
-  /// O separador mais provável.
-  ///
-  /// Extrato brasileiro costuma vir com ponto e vírgula, porque a vírgula
-  /// já é o separador decimal. Decide pela primeira linha, que é o
-  /// cabeçalho e não tem valores para confundir a contagem.
-  static String detectarSeparador(String conteudo) {
-    final primeira = conteudo.split(RegExp(r'\r?\n')).firstWhere(
-          (l) => l.trim().isNotEmpty,
-          orElse: () => '',
-        );
-    final pontoVirgula = ';'.allMatches(primeira).length;
-    final virgula = ','.allMatches(primeira).length;
-    final tab = '\t'.allMatches(primeira).length;
-
-    if (tab > pontoVirgula && tab > virgula) return '\t';
-    if (pontoVirgula >= virgula && pontoVirgula > 0) return ';';
-    return ',';
-  }
-
-  static List<List<String>> ler(String conteudo) {
-    final sep = detectarSeparador(conteudo);
-    final linhas = CsvDecoder(
-      fieldDelimiter: sep,
-      // Números ficam como texto: o parse de valor é nosso, porque o
-      // formato brasileiro confunde quem lê ponto como decimal.
-      dynamicTyping: false,
-    ).convert(conteudo.replaceAll('\r\n', '\n'));
-    return linhas
-        .map((l) => l.map((c) => (c ?? '').toString().trim()).toList())
-        .where((l) => l.any((c) => c.isNotEmpty))
-        .toList();
-  }
+  static final _enfeite = RegExp(r'[R$\s\u00a0]');
+  static final _debitoOuCredito = RegExp(r'([DC])$', caseSensitive: false);
+  static final _soNumero = RegExp(r'^\d[\d.,]*$');
 
   /// Valor no formato brasileiro, e também no americano.
   ///
   /// "1.234,56" e "1234.56" significam a mesma coisa; quem decide é a
-  /// posição do último separador. Parênteses e sinal viram valor negativo,
-  /// porque extrato usa os dois para dizer saída.
-  static double? parseValor(String bruto) {
-    var s = bruto.trim();
+  /// posição do último separador. Parênteses, sinal (antes ou depois) e o "D" do
+  /// extrato viram valor negativo.
+  ///
+  /// [formato] só muda o caso ambíguo, o de três dígitos no fim.
+  static double? parseValor(String bruto, [FormatoDeNumero? formato]) {
+    var s = bruto.trim().replaceAll('\u2212', '-');
     if (s.isEmpty) return null;
 
     var negativo = false;
@@ -113,14 +27,24 @@ class CsvImportService {
       negativo = true;
       s = s.substring(1, s.length - 1);
     }
-    s = s.replaceAll(RegExp(r'[R$\s\u00a0]'), '');
+    s = s.replaceAll(_enfeite, '');
+    final letra = _debitoOuCredito.firstMatch(s);
+    if (letra != null) {
+      negativo = letra[1]!.toUpperCase() == 'D';
+      s = s.substring(0, s.length - 1);
+    }
+    if (s.endsWith('-')) {
+      negativo = true;
+      s = s.substring(0, s.length - 1);
+    }
     if (s.startsWith('-')) {
       negativo = true;
       s = s.substring(1);
     } else if (s.startsWith('+')) {
       s = s.substring(1);
     }
-    if (s.isEmpty) return null;
+    // "1e5" e "NaN" são números para o Dart, não para um extrato.
+    if (!_soNumero.hasMatch(s)) return null;
 
     final ultimaVirgula = s.lastIndexOf(',');
     final ultimoPonto = s.lastIndexOf('.');
@@ -137,7 +61,12 @@ class CsvImportService {
       // mil e quinhentos reais em um e cinquenta, que é o tipo de erro que
       // só aparece quando o cliente confere o saldo.
       final depois = s.length - ultimo - 1;
-      final milhar = depois == 3;
+      final decimalDoFormato = switch (formato) {
+        FormatoDeNumero.brasileiro => ',',
+        FormatoDeNumero.americano => '.',
+        null => null,
+      };
+      final milhar = depois == 3 && s[ultimo] != decimalDoFormato;
 
       if (milhar) {
         s = s.replaceAll('.', '').replaceAll(',', '');
@@ -155,128 +84,62 @@ class CsvImportService {
     return negativo ? -v : v;
   }
 
-  /// Data em dia/mês/ano, ano-mês-dia, com barra, traço ou ponto.
+  static final _hora = RegExp(r'[T ]\d{1,2}:.*$');
+  static final _divisor = RegExp(r'[/\-. ]+');
+  static final _oitoDigitos = RegExp(r'^\d{8}$');
+  static const _meses = [
+    'jan', 'fev', 'mar', 'abr', 'mai', 'jun', //
+    'jul', 'ago', 'set', 'out', 'nov', 'dez',
+  ];
+
+  /// As três partes de uma data, na ordem em que aparecem; [anoNaFrente] diz se a
+  /// primeira é o ano.
+  static ({int a, int b, int c, bool anoNaFrente})? partesDaData(String bruto) {
+    var s = bruto.trim().replaceFirst(_hora, '');
+    if (s.isEmpty) return null;
+    if (_oitoDigitos.hasMatch(s)) {
+      s = '${s.substring(0, 4)}-${s.substring(4, 6)}-${s.substring(6)}';
+    }
+    final partes = s.split(_divisor);
+    if (partes.length != 3) return null;
+
+    int? numero(String p) {
+      final n = int.tryParse(p);
+      if (n != null) return n < 0 ? null : n;
+      if (p.length < 3) return null;
+      final mes = _meses.indexOf(p.substring(0, 3).toLowerCase());
+      return mes < 0 ? null : mes + 1;
+    }
+
+    final a = numero(partes[0]), b = numero(partes[1]), c = numero(partes[2]);
+    if (a == null || b == null || c == null) return null;
+    return (a: a, b: b, c: c, anoNaFrente: partes[0].length == 4);
+  }
+
+  /// Data em dia/mês/ano, ano-mês-dia, com barra, traço ou ponto, e com o mês
+  /// por extenso.
   ///
   /// Na dúvida entre dia e mês, **assume dia primeiro**: é o que o banco
   /// brasileiro exporta. Trocar isso silenciosamente jogaria a movimentação
   /// para outro mês, e o cliente só descobriria no fechamento.
-  static DateTime? parseData(String bruto) {
-    final s = bruto.trim();
-    if (s.isEmpty) return null;
+  static DateTime? parseData(String bruto, [FormatoDeData? formato]) {
+    final p = partesDaData(bruto);
+    if (p == null) return null;
 
-    final partes = s.split(RegExp(r'[/\-.]'));
-    if (partes.length != 3) return null;
-
-    final a = int.tryParse(partes[0]);
-    final b = int.tryParse(partes[1]);
-    final c = int.tryParse(partes[2]);
-    if (a == null || b == null || c == null) return null;
-
-    int dia, mes, ano;
-    if (partes[0].length == 4) {
-      // 2026-10-05
-      ano = a;
-      mes = b;
-      dia = c;
-    } else {
-      dia = a;
-      mes = b;
-      ano = c < 100 ? 2000 + c : c;
-    }
+    final (int dia, int mes, int ano) = p.anoNaFrente
+        ? (p.c, p.b, p.a)
+        : switch (formato) {
+            FormatoDeData.mesDiaAno => (p.b, p.a, p.c),
+            FormatoDeData.anoMesDia => (p.c, p.b, p.a),
+            _ => (p.a, p.b, p.c),
+          };
 
     if (mes < 1 || mes > 12) return null;
     if (dia < 1 || dia > 31) return null;
 
-    final d = DateTime(ano, mes, dia);
+    final d = DateTime(ano < 100 ? 2000 + ano : ano, mes, dia);
     // Rejeita 31 de fevereiro em vez de deixar virar 3 de março.
     if (d.day != dia || d.month != mes) return null;
     return d;
-  }
-
-  /// Palpite de qual coluna é qual, pelo cabeçalho.
-  static CsvMapa sugerirColunas(List<String> cabecalho) {
-    int? data, valor, descricao;
-
-    for (var i = 0; i < cabecalho.length; i++) {
-      final c = cabecalho[i].toLowerCase();
-      if (data == null && (c.contains('data') || c.contains('date') ||
-          c.contains('dia'))) {
-        data = i;
-      } else if (valor == null &&
-          (c.contains('valor') ||
-              c.contains('amount') ||
-              c.contains('quantia') ||
-              c.contains('montante'))) {
-        valor = i;
-      } else if (descricao == null &&
-          (c.contains('descri') ||
-              c.contains('histórico') ||
-              c.contains('historico') ||
-              c.contains('lançamento') ||
-              c.contains('lancamento') ||
-              c.contains('description') ||
-              c.contains('memo') ||
-              c.contains('estabelecimento'))) {
-        descricao = i;
-      }
-    }
-
-    return CsvMapa(data: data, valor: valor, descricao: descricao);
-  }
-
-  /// Interpreta as linhas conforme o mapa. A primeira linha é o cabeçalho.
-  static List<CsvLinha> interpretar(
-    List<List<String>> linhas,
-    CsvMapa mapa, {
-    bool temCabecalho = true,
-  }) {
-    if (!mapa.completo) return const [];
-
-    final corpo = temCabecalho && linhas.isNotEmpty ? linhas.sublist(1) : linhas;
-
-    return corpo.map((l) {
-      String campo(int? i) =>
-          (i == null || i >= l.length) ? '' : l[i];
-
-      final bruto = l.join(' | ');
-      final data = parseData(campo(mapa.data));
-      final valor = parseValor(campo(mapa.valor));
-      final descricao = campo(mapa.descricao);
-
-      if (data == null) {
-        return CsvLinha(
-            bruto: bruto, descricao: descricao, problema: dataNaoEntendida);
-      }
-      if (valor == null || valor == 0) {
-        return CsvLinha(
-            data: data,
-            bruto: bruto,
-            descricao: descricao,
-            problema: valorNaoEntendido);
-      }
-      if (descricao.isEmpty) {
-        return CsvLinha(
-            data: data,
-            valor: valor,
-            bruto: bruto,
-            problema: 'Sem descrição');
-      }
-
-      if (SmsParserService.compraNaoAconteceu(bruto)) {
-        return CsvLinha(
-            data: data,
-            valor: valor,
-            descricao: descricao,
-            bruto: bruto,
-            problema: 'Compra recusada ou não concluída');
-      }
-
-      return CsvLinha(
-        data: data,
-        valor: valor,
-        descricao: descricao,
-        bruto: bruto,
-      );
-    }).toList();
   }
 }

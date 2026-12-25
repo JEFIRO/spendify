@@ -14,6 +14,7 @@ import 'package:spendify/view/finance/cards_screen.dart';
 import 'package:spendify/view/finance/closure_screen.dart';
 import 'package:spendify/view/finance/csv_import_screen.dart';
 import 'package:spendify/view/finance/debts_screen.dart';
+import 'package:spendify/view/finance/modelos_csv_screen.dart';
 import 'package:spendify/view/finance/my_advice_screen.dart';
 import 'package:spendify/view/finance/pending_screen.dart';
 import 'package:spendify/view/finance/recurrences_screen.dart';
@@ -40,6 +41,7 @@ enum DestinoApp {
   cartoes(PhosphorIconsLight.creditCard, 'Cartões e faturas'),
   dividas(PhosphorIconsLight.handCoins, 'Dívidas'),
   importarPlanilha(PhosphorIconsLight.fileCsv, 'Importar planilha'),
+  modelosDePlanilha(PhosphorIconsLight.stack, 'Modelos de planilha'),
   fechamento(PhosphorIconsLight.sealCheck, 'Fechamento do mês'),
   relatorioDoMes(PhosphorIconsLight.fileText, 'Relatório do mês'),
   meuPlano(PhosphorIconsLight.handshake, 'Meu plano');
@@ -88,6 +90,7 @@ const List<GrupoDeDestinos> gruposDaGaveta = [
   ]),
   GrupoDeDestinos('Ferramentas', [
     DestinoApp.importarPlanilha,
+    DestinoApp.modelosDePlanilha,
     DestinoApp.fechamento,
     DestinoApp.relatorioDoMes,
     DestinoApp.meuPlano,
@@ -144,6 +147,8 @@ Widget telaDoDestino(DestinoApp destino) {
       return const DebtsScreen();
     case DestinoApp.importarPlanilha:
       return const CsvImportScreen();
+    case DestinoApp.modelosDePlanilha:
+      return const ModelosCsvScreen();
     case DestinoApp.fechamento:
       return const ClosureScreen();
     case DestinoApp.relatorioDoMes:

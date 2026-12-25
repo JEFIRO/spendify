@@ -66,7 +66,7 @@ que significa confirmar.
 - **Limite do grátis conferido no cliente.** `csv_imports` registra, e a
   tela respeita, mas nada no banco impede. Com um cliente, tudo bem; com
   cobrança de verdade, vira política de RLS ou trigger.
-- **Categoria do CSV entra como "Outros".** Dá para adivinhar pela
+- **Categoria do CSV entra como "Outros"** (resolvido em `IMPORTACAO_CSV.md`). Dá para adivinhar pela
   descrição, reaproveitando o que o parser de SMS já faz. Não entrou
   porque adivinhar errado em lote é pior do que não adivinhar.
 

@@ -77,7 +77,7 @@ locais, tema claro/escuro, widget de home. A importação por SMS está desligad
 código existe, mas o app não pede a permissão nem mostra a tela.
 
 **Pronto (Semanas 3-8):** telas de conta, cartão, fatura, dívida e recorrência;
-importação CSV com mapeamento de colunas; painel profissional; máquina de estados do
+importação CSV com detecção do banco, modelos e desfazer; painel profissional; máquina de estados do
 fechamento; recomendações; reuniões; relatório mensal de 8 blocos; exportação PDF;
 gating por plano; auditoria; exclusão de conta e export LGPD.
 

@@ -46,8 +46,8 @@ docs/perf/*.sql         propostas NÃO aplicadas (reservam 0040 e 0041)
    fatura é **transferência**, não despesa.
 3. Transferência entre contas e aporte em meta são neutros no mês.
 4. Pendente não entra no saldo. O que vem de CSV, SMS ou recorrência nasce pendente;
-   a voz só preenche o formulário, e quem salva é a pessoa. Só `auto_settle`, que a
-   própria pessoa liga, efetiva sozinho.
+   a voz só preenche o formulário, e quem salva é a pessoa. Só `auto_settle` e o
+   "Entrar já como efetivada" da planilha, que a própria pessoa liga, efetivam sozinhos.
 5. Parcelas somam exatamente o total; o resto dos centavos vai na primeira.
 6. Mês enviado ou aprovado é travado no banco; só o profissional reabre. Sem
    profissional autorizado, o próprio cliente reabre o enviado (0044). O banco

@@ -32,12 +32,20 @@ class PendingController extends GetxController with LeDoBanco {
 
   int get quantidade => pendentes.length;
 
+  /// De que importação veio cada linha. Guardado à parte: a linha que volta de uma
+  /// gravação não traz isso, e ela sairia do lote sem ninguém mandar.
+  final _loteDe = <String, String>{};
+
+  List<TransactionModel> doLote(String? lote) => lote == null
+      ? pendentes
+      : pendentes.where((t) => _loteDe[t.id] == lote).toList();
+
   /// Quanto está em jogo, se tudo for confirmado como está.
-  double get totalSaidas => pendentes
+  static double saidasDe(List<TransactionModel> l) => l
       .where((t) => t.type == 'expense')
       .fold<double>(0, (s, t) => s + t.amount);
 
-  double get totalEntradas => pendentes
+  static double entradasDe(List<TransactionModel> l) => l
       .where((t) => t.type == 'income')
       .fold<double>(0, (s, t) => s + t.amount);
 
@@ -88,6 +96,10 @@ class PendingController extends GetxController with LeDoBanco {
     ).wait;
     return () {
       _lidas = lidas;
+      _loteDe.addAll({
+        for (final t in lidas.$1)
+          if (t.importId case final lote?) t.id!: lote,
+      });
       _contasLidas = contasLidas;
       this.cartoes.assignAll(cartoes);
       refazer();
@@ -123,10 +135,12 @@ class PendingController extends GetxController with LeDoBanco {
     );
   }
 
-  /// Confirma todas as que já têm destino, e diz quantas ficaram para trás.
-  void confirmarTodas(BuildContext context) {
-    final prontas = pendentes.where(temDestino).toList();
-    final semDestino = pendentes.length - prontas.length;
+  /// Confirma as que já têm destino, e diz quantas ficaram para trás. Sem
+  /// [quais], a lista inteira.
+  void confirmarTodas(BuildContext context, [List<TransactionModel>? quais]) {
+    final lista = quais ?? pendentes;
+    final prontas = lista.where(temDestino).toList();
+    final semDestino = lista.length - prontas.length;
 
     if (prontas.isEmpty) {
       CustomToast.errorToast('Nada a confirmar',
@@ -169,7 +183,7 @@ class PendingController extends GetxController with LeDoBanco {
         if (contaId != null) ...{
           'account_id': contaId,
           'card_id': null,
-          'payment_method': 'debit',
+          'payment_method': t.isTransfer ? 'transfer' : 'debit',
         },
         if (cartaoId != null) ...{
           'card_id': cartaoId,
@@ -185,6 +199,38 @@ class PendingController extends GetxController with LeDoBanco {
       gravar: () => audited('ajustar_lancamento', () => _tx.gravar(linhas)),
       feito: 'Ajustada',
       falhou: 'Não deu para salvar o ajuste.',
+    );
+  }
+
+  /// A mesma categoria para várias de uma vez.
+  void mudarCategoria(
+      BuildContext context, List<TransactionModel> quais, String categoria) {
+    final linhas = [
+      for (final t in quais)
+        // A subcategoria era da categoria antiga.
+        _com(t, {'category': categoria, 'subcategory': null}),
+    ];
+    mudarNaHora(
+      context,
+      'corrigir',
+      linhas,
+      gravar: () => audited('ajustar_lancamento', () => _tx.gravar(linhas)),
+      feito: quais.length == 1
+          ? 'Categoria mudada'
+          : 'Categoria mudada em ${quais.length}',
+      falhou: 'Não deu para mudar a categoria.',
+    );
+  }
+
+  void descartarVarias(BuildContext context, List<TransactionModel> quais) {
+    mudarNaHora(
+      context,
+      'excluir',
+      [for (final t in quais) LinhaMudada(antes: t.toLinha())],
+      feito: quais.length == 1
+          ? 'Descartada'
+          : '${quais.length} descartadas',
+      falhou: 'Não deu para descartar.',
     );
   }
 

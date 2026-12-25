@@ -146,6 +146,13 @@ class CacheDeLeitura extends http.BaseClient {
     'rpc/unsettle_transaction': {'transactions'},
     'rpc/pay_card_invoice': {'transactions'},
     'rpc/undo_invoice_payment': {'transactions'},
+    'rpc/mudar_lancamentos': {'transactions'},
+    'rpc/importar_planilha': {
+      'transactions', 'csv_imports', 'sms_imported_hashes', //
+    },
+    'rpc/desfazer_importacao': {
+      'transactions', 'csv_imports', 'sms_imported_hashes', //
+    },
     // Só anota quem fez o quê; nenhuma tela lê.
     'rpc/audit': <String>{},
     // Só leem.

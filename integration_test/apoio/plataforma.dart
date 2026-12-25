@@ -15,9 +15,10 @@ import 'package:file_picker_platform_interface/file_picker_platform_interface.da
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Extrato de banco com [linhas] lançamentos no mês corrente.
-String extratoEmCsv(int linhas) {
-  final r = Random(7);
+/// Extrato de banco com [linhas] lançamentos no mês corrente. Outra [semente] dá
+/// outros valores, e o app não toma um arquivo pela repetição do outro.
+String extratoEmCsv(int linhas, {int semente = 7}) {
+  final r = Random(semente);
   final hoje = DateTime.now();
   String dois(int n) => '$n'.padLeft(2, '0');
   return [
@@ -48,6 +49,10 @@ base class _Arquivo extends PlatformFile {
 }
 
 base class SeletorDeMentira extends FilePickerPlatform {
+  SeletorDeMentira({this.linhas = 200, this.semente = 7});
+  final int linhas;
+  final int semente;
+
   @override
   Future<PlatformFile?> pickFile({
     String? dialogTitle,
@@ -64,7 +69,9 @@ base class SeletorDeMentira extends FilePickerPlatform {
     dynamic webOptions,
   }) async =>
       _Arquivo(
-          'extrato.csv', Uint8List.fromList(utf8.encode(extratoEmCsv(200))));
+          'extrato.csv',
+          Uint8List.fromList(
+              utf8.encode(extratoEmCsv(linhas, semente: semente))));
 }
 
 const _fala = MethodChannel('plugin.csdcorp.com/speech_to_text');

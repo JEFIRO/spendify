@@ -260,7 +260,8 @@ void main() {
       'Despesas', 'Receitas', 'Transferências', 'Extrato', //
       'A confirmar', 'Contas fixas', //
       'Contas', 'Cartões e faturas', 'Dívidas', //
-      'Importar planilha', 'Fechamento do mês', 'Relatório do mês',
+      'Importar planilha',
+      'Modelos de planilha', 'Fechamento do mês', 'Relatório do mês',
       'Meu plano',
     ]);
     expect(rotulos.toSet().length, rotulos.length, reason: 'sem repetidos');

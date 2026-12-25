@@ -6,15 +6,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:spendify/config/app_theme.dart';
+import 'package:spendify/model/csv/leitura_csv.dart';
 import 'package:spendify/model/finance/card_import.dart';
 import 'package:spendify/model/finance/card_invoice.dart';
 import 'package:spendify/model/finance/card_validation.dart';
 import 'package:spendify/model/finance_models.dart';
-import 'package:spendify/services/csv_import_service.dart';
 import 'package:spendify/services/sms_parser_service.dart';
 import 'package:spendify/services/voice_parser_service.dart';
 import 'package:spendify/view/cards/card_visual.dart';
 import 'package:spendify/view/cards/invoice_widgets.dart';
+
+import 'apoio/planilhas.dart';
 
 CardModel cartao(String id, String? last4) => CardModel(
     id: id, userId: 'u', name: id, closingDay: 20, dueDay: 28, last4: last4);
@@ -95,14 +97,12 @@ void main() {
       expect(
           quantos('Compra no cartao final 1234 de R\$ 80,00 nao foi concluida'),
           0);
-      final linhas = CsvImportService.interpretar([
-        ['Data', 'Descrição', 'Valor', 'Situação'],
-        ['10/12/2026', 'Mercado', '-80,00', 'Não concluída'],
-        ['11/12/2026', 'Mercado', '-90,00', 'Aprovada'],
-        ['12/12/2026', 'Cancelamento de seguro', '30,00', 'Aprovada'],
-      ], const CsvMapa(data: 0, descricao: 1, valor: 2));
-      expect(linhas.map((l) => l.valida), [false, true, true]);
-      expect(linhas.first.problema, contains('não concluída'));
+      final r = lerTexto('Data;Descrição;Valor;Situação\n'
+          '10/12/2026;Mercado;-80,00;Não concluída\n'
+          '11/12/2026;Mercado;-90,00;Aprovada\n'
+          '12/12/2026;Cancelamento de seguro;30,00;Aprovada\n');
+      expect(r.linhas.map((l) => l.valor), [-90, 30]);
+      expect(r.ignoradas.single.motivo, MotivoCsv.naoAconteceu);
     });
   });
 

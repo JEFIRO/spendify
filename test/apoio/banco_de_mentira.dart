@@ -23,12 +23,22 @@ enum Rede {
   perdeAResposta,
 }
 
+class ErroDoBanco implements Exception {
+  final String codigo;
+  final String mensagem;
+  const ErroDoBanco(this.codigo, this.mensagem);
+}
+
 class BancoDeMentira {
   final tabelas = <String, List<LinhaDoBanco>>{};
 
   /// As que o banco calcula a cada consulta, a partir das tabelas.
   final views = <String, List<LinhaDoBanco> Function()>{};
   final pedidos = <http.Request>[];
+
+  /// As funções do banco, pelo nome. Quem lança [ErroDoBanco] responde com ele.
+  final funcoes =
+      <String, Object? Function(Map<String, dynamic> parametros)>{};
 
   /// Os saldos contados como o banco conta: a abertura da conta mais tudo que
   /// foi efetivado nela.
@@ -75,6 +85,14 @@ class BancoDeMentira {
 
   http.Response _atender(http.Request r) {
     final nome = r.url.pathSegments.last;
+    if (r.url.pathSegments.contains('rpc') && funcoes[nome] != null) {
+      try {
+        return jsonDe(
+            r, funcoes[nome]!(jsonDecode(r.body) as Map<String, dynamic>));
+      } on ErroDoBanco catch (e) {
+        return jsonDe(r, {'code': e.codigo, 'message': e.mensagem}, 400);
+      }
+    }
     final linhas = views[nome]?.call() ?? (tabelas[nome] ??= []);
     bool passa(LinhaDoBanco l) => _passa(l, r.url.queryParametersAll);
     final prefere = r.headers['Prefer'] ?? '';
@@ -89,6 +107,8 @@ class BancoDeMentira {
         bool jaTem(LinhaDoBanco n) => linhas.any((l) => l['id'] == n['id']);
         if (prefere.contains('ignore-duplicates')) {
           novas.removeWhere(jaTem);
+        } else if (prefere.contains('merge-duplicates')) {
+          linhas.removeWhere((l) => novas.any((n) => n['id'] == l['id']));
         } else if (novas.any(jaTem)) {
           return jsonDe(
               r,
