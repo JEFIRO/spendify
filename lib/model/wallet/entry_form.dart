@@ -445,16 +445,9 @@ class EntryFormController extends GetxController {
     errosVisiveis.remove('categoria');
   }
 
-  void digitar(String tecla) {
-    if (tecla == '<') {
-      centavos.value = centavos.value ~/ 10;
-    } else {
-      final d = int.tryParse(tecla);
-      if (d == null) return;
-      // 99.999.999,99 é teto de sobra e evita estourar o int na digitação.
-      if (centavos.value >= 999999999) return;
-      centavos.value = centavos.value * 10 + d;
-    }
+  /// O que está no campo do valor, em centavos.
+  void digitar(int valorEmCentavos) {
+    centavos.value = valorEmCentavos;
     if (centavos.value > 0) errosVisiveis.remove('valor');
   }
 

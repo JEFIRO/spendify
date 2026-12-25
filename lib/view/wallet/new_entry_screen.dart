@@ -1694,7 +1694,7 @@ class _Divisor extends StatelessWidget {
 class _CampoDeValor extends StatefulWidget {
   final int centavos;
   final bool erro;
-  final void Function(String) aoDigitar;
+  final ValueChanged<int> aoDigitar;
 
   const _CampoDeValor({
     required this.centavos,
@@ -1707,10 +1707,34 @@ class _CampoDeValor extends StatefulWidget {
 }
 
 class _CampoDeValorState extends State<_CampoDeValor> {
+  /// 99.999.999,99 é teto de sobra.
+  static const _maximoDeDigitos = 10;
+
   final _foco = FocusNode();
+
+  /// Só os algarismos do valor. É daqui que ele sai inteiro a cada tecla:
+  /// olhar só a última fazia a de apagar repetir um número.
+  late final _digitos = TextEditingController(text: _emDigitos);
+
+  String get _emDigitos => widget.centavos == 0 ? '' : '${widget.centavos}';
+
+  int get _digitado => int.tryParse(_digitos.text) ?? 0;
+
+  @override
+  void didUpdateWidget(_CampoDeValor antigo) {
+    super.didUpdateWidget(antigo);
+    // A calculadora, o ditado e o duplicar mudam o valor por fora.
+    if (_digitado != widget.centavos) {
+      _digitos.value = TextEditingValue(
+        text: _emDigitos,
+        selection: TextSelection.collapsed(offset: _emDigitos.length),
+      );
+    }
+  }
 
   @override
   void dispose() {
+    _digitos.dispose();
     _foco.dispose();
     super.dispose();
   }
@@ -1732,6 +1756,7 @@ class _CampoDeValorState extends State<_CampoDeValor> {
             child: Opacity(
               opacity: 0,
               child: TextField(
+                controller: _digitos,
                 focusNode: _foco,
                 keyboardType: TextInputType.number,
                 showCursor: false,
@@ -1743,11 +1768,11 @@ class _CampoDeValorState extends State<_CampoDeValor> {
                   focusedBorder: InputBorder.none,
                   contentPadding: EdgeInsets.zero,
                 ),
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                onChanged: (v) {
-                  if (v.isEmpty) return;
-                  widget.aoDigitar(v.characters.last);
-                },
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(_maximoDeDigitos),
+                ],
+                onChanged: (_) => widget.aoDigitar(_digitado),
                 onTapOutside: (_) => _foco.unfocus(),
               ),
             ),
