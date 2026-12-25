@@ -9,8 +9,8 @@ adaptive
 ## Users
 
 **Usuário primário: o cliente — uma família brasileira sob acompanhamento financeiro.**
-Registra movimentações no celular ao longo do mês (manualmente, por áudio, por
-importação de CSV ou SMS do banco), confirma lançamentos recorrentes e parcelas,
+Registra movimentações no celular ao longo do mês (manualmente, por áudio ou por
+importação de CSV do banco), confirma lançamentos recorrentes e parcelas,
 e no fim do mês envia o fechamento para revisão. Entre um fechamento e outro,
 consulta saldo, faturas, dívidas e as recomendações que o profissional propôs.
 O piloto atende de 5 a 10 famílias.
@@ -72,14 +72,14 @@ diagnóstico inicial em seis passos; parser de voz em pt-BR.
 
 **Pronto (herdado do Spendify, mantido):** autenticação (e-mail, Google, Apple),
 CRUD de movimentações com paginação e filtros, limites de gasto por categoria,
-metas de poupança, rateio em grupo, importação por SMS, gráficos mensais
-(Syncfusion), notificações locais, tema claro/escuro, widget de home.
+metas de poupança, rateio em grupo, gráficos mensais (fl_chart), notificações
+locais, tema claro/escuro, widget de home. A importação por SMS está desligada: o
+código existe, mas o app não pede a permissão nem mostra a tela.
 
-**Falta construir:** telas de conta, cartão, fatura, dívida e recorrência (banco e
-repositórios existem, interface não); importação CSV com mapeamento de colunas;
-painel profissional; máquina de estados do fechamento; recomendações; reuniões;
-relatório mensal de 8 blocos; exportação PDF; gating por plano; auditoria;
-exclusão de conta e export LGPD.
+**Pronto (Semanas 3-8):** telas de conta, cartão, fatura, dívida e recorrência;
+importação CSV com mapeamento de colunas; painel profissional; máquina de estados do
+fechamento; recomendações; reuniões; relatório mensal de 8 blocos; exportação PDF;
+gating por plano; auditoria; exclusão de conta e export LGPD.
 
 **Regras financeiras que a interface não pode contrariar** (já provadas por teste):
 - Compra no cartão é despesa **na data da compra**, entra na fatura e não mexe em
@@ -96,20 +96,22 @@ exclusão de conta e export LGPD.
 
 **Restrições técnicas:** Flutter + GetX, Supabase (migrations versionadas em
 `supabase/migrations/`), camada de repositório em `lib/data/` entre controllers e
-Supabase. Feature flags em `lib/config/feature_flags.dart`, todas ligadas — existem
-para **adiar** uma funcionalidade se o prazo apertar, não para cortar; rateio em
-grupo é o primeiro candidato a adiar. Nenhum arquivo de áudio é persistido: a
-transcrição acontece em streaming.
+Supabase. Feature flags em `lib/config/feature_flags.dart`, todas ligadas menos a de
+SMS (`smsImport`) — existem para **adiar** uma funcionalidade se o prazo apertar,
+não para cortar; rateio em grupo é o primeiro candidato a adiar. Nenhum arquivo de
+áudio é persistido: a transcrição acontece em streaming.
 
 **Terminologia (pt-BR, moeda BRL, `R$`):** movimentação, conta, cartão, fatura,
 dívida, recorrência, parcela, transferência, fechamento, complementação,
 recomendação, margem. "Margem" é o que sobra no mês — não "economia", não "lucro".
 
 **Decisões em aberto:**
-- `LICENSE` ausente. O README afirma MIT e aponta para um arquivo que nunca existiu
-  no upstream (autor original: Ankit180898). Precisa ser resolvido antes da entrega.
+- Confirmação da licença. O `LICENSE` (MIT) foi escrito a partir do que o README
+  original declara, porque o arquivo nunca existiu no upstream. Falta o autor original
+  (Ankit180898) confirmar por escrito, antes de uso comercial.
 - No rateio em grupo, se o valor lançado é o total pago ou só a cota do cliente.
-- Se a importação por SMS conta no limite de 1 importação/mês do plano gratuito.
+- Se a importação por SMS, quando for religada, conta no limite de 1 importação/mês do
+  plano gratuito.
 
 ## Brand Commitments
 
@@ -127,7 +129,7 @@ texto que repreenda, alarme desnecessariamente ou trate um gasto como erro moral
   semanas, riscos, esforço estimado.
 - `docs/SEMANAS_1_2.md` — o que foi entregue na fundação, decisões de modelagem com
   justificativa, resultado dos testes de privacidade.
-- `supabase/migrations/0003`–`0009` — schema real, versionado.
+- `supabase/migrations/` — schema real, versionado.
 - `supabase/tests/0003_write_rules.sql` — 15 testes provando a neutralidade de
   transferência, pagamento de fatura e contribuição para meta.
 - `test/installment_split_test.dart` — 8 testes do rateio de parcelas, incluindo
@@ -159,6 +161,7 @@ foram integradas.
 ## Accessibility & Inclusion
 
 Nenhum padrão formal foi estabelecido ainda — fica como decisão em aberto. O que já
-é exigência do produto: tema claro **e** escuro funcionando de verdade (ambos
-existem hoje), valores monetários legíveis em pt-BR com `R$`, e a opção de ocultar o
-saldo na tela principal, para quem usa o app em público.
+é exigência do produto: tema claro **e** escuro funcionando de verdade (os dois
+existem, mas o claro ainda tem falhas e está fora do piloto), valores monetários
+legíveis em pt-BR com `R$`, e a opção de ocultar o saldo na tela principal, para
+quem usa o app em público.

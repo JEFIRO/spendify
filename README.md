@@ -19,7 +19,8 @@ Spendify is a full-featured personal finance app built with Flutter. It helps yo
 - Hands-free expense logging using speech-to-text
 - Auto-detects amount, category, and transaction type from natural language
 
-### SMS Import
+### SMS Import (currently off)
+- Disabled by `FeatureFlags.smsImport`: the app does not request SMS permission
 - Scans SMS messages from the last 30 days
 - Auto-extracts amounts, merchants, and categories from bank/UPI messages
 - Duplicate detection to prevent re-imports
@@ -52,9 +53,10 @@ Spendify is a full-featured personal finance app built with Flutter. It helps yo
 - Spending breakdown by category
 - Top spending categories
 - Navigate across months with a date picker
-- Powered by Syncfusion charts
+- Powered by fl_chart
 
-### Insights
+### Insights (not shown in the app today)
+- The code lives in `insights_service.dart`, but no screen uses it
 - Spending spike alerts
 - Budget utilization analysis
 - Savings progress tracking
@@ -73,15 +75,14 @@ Spendify is a full-featured personal finance app built with Flutter. It helps yo
 - Personalized greeting (morning / afternoon / evening)
 - Total balance with visibility toggle
 - Monthly income/expense summary card
-- Insights strip with actionable tips
 - Budget alerts banner
 - Savings goal progress banner
-- Recent transactions list
-- Speed dial FAB for quick entry (expense, income, or split bill)
+- Accounts, cards, monthly savings, latest expenses and category cards
+- Speed dial FAB for quick entry (expense, income, transfer, split bill, or voice)
 
 ### Profile & Settings
 - Edit name and occupation
-- Currency and budget preferences
+- Budget preferences (currency is fixed to BRL)
 - Category customization
 - Dark / light mode toggle
 - Logout
@@ -90,7 +91,7 @@ Spendify is a full-featured personal finance app built with Flutter. It helps yo
 - Email / password sign-up and login
 - Google OAuth
 - Apple Sign-In
-- Guided onboarding with currency selection, budget setup, and category preferences
+- Guided onboarding with budget setup and category preferences
 
 ---
 
@@ -102,9 +103,9 @@ Spendify is a full-featured personal finance app built with Flutter. It helps yo
 | State Management | GetX |
 | Backend & Database | Supabase |
 | Authentication | Supabase Auth (Email, Google, Apple) |
-| Charts | Syncfusion Flutter Charts |
+| Charts | fl_chart |
 | Voice Input | speech_to_text |
-| SMS Parsing | flutter_sms_inbox |
+| SMS Parsing (off) | flutter_sms_inbox |
 | Notifications | flutter_local_notifications |
 | Home Widget | home_widget |
 | Connectivity | connectivity_plus |
@@ -139,16 +140,16 @@ lib/
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com/Ankit180898/spendify.git
+   git clone https://github.com/JEFIRO/spendify.git
    ```
 2. Navigate to the project directory:
    ```bash
    cd spendify
    ```
-3. Create a `.env` file with your Supabase credentials:
+3. Copy `.env.example` to `.env` and fill in your Supabase credentials:
    ```
    SUPABASE_URL=your_supabase_url
-   SUPABASE_ANON_KEY=your_anon_key
+   SUPABASE_ANONKEY=your_anon_key
    ```
 4. Install dependencies:
    ```bash
