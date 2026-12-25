@@ -9,6 +9,7 @@ import 'package:spendify/config/identidade.dart';
 import 'package:spendify/auditoria/audit_logger.dart';
 import '../data/repositories/privacy_repository.dart';
 import '../services/csv_seguro.dart';
+import '../services/prd_alerts_service.dart';
 import '../widgets/toast/custom_toast.dart';
 import 'le_do_banco.dart';
 
@@ -79,6 +80,8 @@ class PrivacyController extends GetxController with LeDoBanco {
         ],
         gravar: () => _repo.salvarPreferencia(campo, valor),
         falhou: 'Não deu para salvar este aviso.',
+        // Desligar vale agora, inclusive para o que já estava agendado.
+        deu: PrdAlertsService.sincronizar,
       );
 
   bool aceitou(String tipo) => valendo(consentimentos, tipo);

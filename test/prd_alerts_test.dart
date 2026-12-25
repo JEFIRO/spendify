@@ -1,5 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:spendify/model/advice_models.dart';
 import 'package:spendify/model/finance_models.dart';
+import 'package:spendify/model/month_closure_model.dart';
 import 'package:spendify/services/prd_alerts_service.dart';
 
 void main() {
@@ -182,6 +185,75 @@ void main() {
       for (var i = 1; i < a.length; i++) {
         expect(a[i].quando.isBefore(a[i - 1].quando), isFalse);
       }
+    });
+  });
+
+  group('o que o profissional respondeu', () {
+    setUpAll(() => initializeDateFormatting('pt_BR', null));
+
+    MonthClosure mes(ClosureStatus s, {DateTime? revisado, DateTime? aprovado}) =>
+        MonthClosure(
+            id: 'f1',
+            userId: 'u',
+            month: DateTime(2026, 11),
+            status: s,
+            reviewedAt: revisado,
+            approvedAt: aprovado);
+
+    List<String> chaves(MonthClosure f, [Map<String, bool> prefs = const {}]) =>
+        PrdAlertsService.novidades(agora: agora, prefs: prefs, fechamentos: [f])
+            .map((a) => a.chave)
+            .toList();
+
+    test('complementação pedida vira aviso, e um segundo pedido é outro', () {
+      final um = chaves(mes(ClosureStatus.changesRequested,
+          revisado: DateTime(2026, 12, 5)));
+      final dois = chaves(mes(ClosureStatus.changesRequested,
+          revisado: DateTime(2026, 12, 9)));
+      expect(um, hasLength(1));
+      expect(dois, hasLength(1));
+      expect(um, isNot(dois));
+    });
+
+    test('relatório liberado vira aviso, menos o de meses atrás', () {
+      expect(
+          chaves(mes(ClosureStatus.approved, aprovado: DateTime(2026, 12, 9))),
+          hasLength(1));
+      expect(chaves(mes(ClosureStatus.approved, aprovado: DateTime(2026, 9, 9))),
+          isEmpty);
+    });
+
+    test('desligado não avisa, e mês aberto ou em revisão também não', () {
+      expect(
+          chaves(mes(ClosureStatus.changesRequested,
+              revisado: DateTime(2026, 12, 5)), {'pedido_complemento': false}),
+          isEmpty);
+      expect(
+          chaves(mes(ClosureStatus.approved, aprovado: DateTime(2026, 12, 9)),
+              {'relatorio_liberado': false}),
+          isEmpty);
+      expect(chaves(mes(ClosureStatus.open)), isEmpty);
+      expect(chaves(mes(ClosureStatus.submitted)), isEmpty);
+    });
+
+    test('a próxima reunião é a marcada mais cedo que ainda não passou', () {
+      Meeting m(String id, DateTime quando, [String status = 'scheduled']) =>
+          Meeting(
+              id: id,
+              professionalId: 'p',
+              clientId: 'c',
+              scheduledAt: quando,
+              status: status);
+      final boa = DateTime(2026, 12, 15, 14);
+      expect(
+          PrdAlertsService.proximaReuniao([
+            m('a', DateTime(2026, 12, 20)),
+            m('b', boa),
+            m('c', DateTime(2026, 12, 11), 'cancelled'),
+            m('d', DateTime(2026, 12, 1)),
+          ], agora),
+          boa);
+      expect(PrdAlertsService.proximaReuniao(const [], agora), isNull);
     });
   });
 }

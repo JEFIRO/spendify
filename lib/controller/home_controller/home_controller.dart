@@ -19,9 +19,6 @@ import 'package:spendify/services/widget_service.dart';
 import 'package:spendify/widgets/toast/custom_toast.dart';
 import 'package:spendify/services/notification_service.dart';
 import 'package:spendify/services/prd_alerts_service.dart';
-import 'package:spendify/data/repositories/finance_repository.dart';
-import 'package:spendify/data/repositories/privacy_repository.dart';
-import 'package:spendify/controller/privacy_controller.dart';
 import 'package:spendify/config/formatters.dart';
 
 class HomeController extends GetxController with LeDoBanco {
@@ -1059,15 +1056,6 @@ class HomeController extends GetxController with LeDoBanco {
     }
   }
 
-  /// Reagenda os avisos do PRD a partir do estado atual.
-  ///
-  /// Roda junto com os outros agendamentos porque é o mesmo momento: o app
-  /// acabou de carregar os dados do mês. Reagendar sempre não duplica nada —
-  /// os ids vêm do evento, então o mesmo vencimento sobrescreve o aviso
-  /// anterior em vez de somar um segundo.
-  ///
-  /// Nunca lança: um aviso que não pôde ser agendado não pode impedir a home
-  /// de abrir.
   /// Quando os avisos foram reagendados pela última vez.
   ///
   /// `onInit` chama `fetchTotalBalanceData`, e `getTransactions` chama de
@@ -1087,32 +1075,6 @@ class HomeController extends GetxController with LeDoBanco {
     }
     _ultimoAgendamento = agora;
 
-    try {
-      final repo = FinanceRepository();
-      final uid = supabaseC.auth.currentUser?.id;
-      if (uid == null) return;
-
-      final (prefs, cartoes, faturas, recorrencias) = await (
-        const PrivacyRepository().preferencias(),
-        repo.cards(),
-        repo.upcomingInvoices(),
-        repo.recurrences(),
-      ).wait;
-
-      final avisos = PrdAlertsService.calcular(
-        agora: DateTime.now(),
-        prefs: {
-          for (final k in PrivacyController.alertas.keys) k: prefs[k] == true,
-        },
-        cartoes: cartoes,
-        faturas: faturas,
-        recorrencias: recorrencias,
-      );
-
-      await PrdAlertsService.aplicar(avisos);
-      debugPrint('avisos do PRD agendados: ${avisos.length}');
-    } catch (e) {
-      debugPrint('_agendarAvisosDoPrd: $e');
-    }
+    await PrdAlertsService.sincronizar();
   }
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:spendify/auditoria/audit_logger.dart';
 import 'package:spendify/services/folga.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
@@ -104,18 +105,20 @@ class NotificationService {
     iOS: DarwinNotificationDetails(),
   );
 
-  /// Mostra agora.
-  static Future<void> mostrarAgora({
+  /// Mostra agora. Diz se mostrou.
+  static Future<bool> mostrarAgora({
     required int id,
     required String titulo,
     required String corpo,
   }) async {
-    if (!_initialized) return;
+    if (!_initialized) return false;
     try {
       await _plugin.show(id, titulo, corpo, _detalhesPrd);
       AuditLogger.registrar('alerta', ok: true, dados: {'alerta': 'outro'});
+      return true;
     } catch (e) {
       debugPrint('mostrarAgora($id): $e');
+      return false;
     }
   }
 
@@ -124,40 +127,44 @@ class NotificationService {
   /// refazê-los.
   static final _agendados = <int, (String, String, DateTime)>{};
 
-  /// Agenda para uma data. No passado, não agenda nada.
-  static Future<void> agendarPara({
-    required int id,
-    required String titulo,
-    required String corpo,
-    required DateTime quando,
-  }) async {
-    if (!_initialized) return;
-    if (quando.isBefore(DateTime.now())) return;
-    final aviso = (titulo, corpo, quando);
-    if (_agendados[id] == aviso) return;
-    await _naFolga('agendarPara($id)', () async {
-      await _plugin.zonedSchedule(
-        id,
-        titulo,
-        corpo,
-        tz.TZDateTime.from(quando, tz.local),
-        _detalhesPrd,
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        uiLocalNotificationDateInterpretation:
-            UILocalNotificationDateInterpretation.absoluteTime,
-      );
-      _agendados[id] = aviso;
-    });
-  }
+  /// Marca, no Android, os avisos que [sincronizarAvisos] pode cancelar. Os
+  /// lembretes de meta e os resumos não são dela.
+  static const _marcaDoPrd = 'prd';
 
-  /// Cancela um aviso agendado.
-  static Future<void> cancelar(int id) async {
+  /// Deixa agendado exatamente o que está em [avisos]: o que falta entra e o que
+  /// sobrou sai. Sobra o que a pessoa desligou, a fatura que foi paga, a reunião
+  /// que mudou de dia.
+  static Future<void> sincronizarAvisos(
+    List<({int id, String titulo, String corpo, DateTime quando})> avisos,
+  ) async {
     if (!_initialized) return;
-    _agendados.remove(id);
-    try {
-      await _plugin.cancel(id);
-    } catch (e) {
-      debugPrint('cancelar($id): $e');
+    final ficam = {for (final a in avisos) a.id};
+    await _naFolga('sincronizarAvisos', () async {
+      for (final p in await _plugin.pendingNotificationRequests()) {
+        if (p.payload != _marcaDoPrd || ficam.contains(p.id)) continue;
+        await _plugin.cancel(p.id);
+        _agendados.remove(p.id);
+      }
+    });
+    for (final a in avisos) {
+      final aviso = (a.titulo, a.corpo, a.quando);
+      await _naFolga('agendar(${a.id})', () async {
+        if (_agendados[a.id] == aviso) return;
+        // Na fila, a hora pode ter passado.
+        if (a.quando.isBefore(DateTime.now())) return;
+        await _plugin.zonedSchedule(
+          a.id,
+          a.titulo,
+          a.corpo,
+          tz.TZDateTime.from(a.quando, tz.local),
+          _detalhesPrd,
+          payload: _marcaDoPrd,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+        );
+        _agendados[a.id] = aviso;
+      });
     }
   }
 
@@ -257,10 +264,26 @@ class NotificationService {
 
   // ── Log reminder ──────────────────────────────────────────────────────────
 
+  /// No aparelho, porque quem lança sem internet também precisa ser respeitado.
+  static const _lembreteDesligado = 'lembrete_registro_desligado';
+
+  /// Liga ou desliga o lembrete de registro, como a pessoa pediu em Avisos.
+  static Future<void> ligarLembrete(bool ligado) async {
+    final aparelho = await SharedPreferences.getInstance();
+    final estavaDesligado = aparelho.getBool(_lembreteDesligado) ?? false;
+    await aparelho.setBool(_lembreteDesligado, !ligado);
+    // Ligado e já estava: remarcar aqui empurraria o lembrete a cada abertura, e
+    // ele conta a partir do último lançamento.
+    if (ligado && !estavaDesligado) return;
+    await rescheduleLogReminder();
+  }
+
   static Future<void> rescheduleLogReminder({int afterDays = 3}) async {
     if (!_initialized) return;
     await _naFolga('rescheduleLogReminder error', () async {
       await _plugin.cancel(_logReminderId);
+      final aparelho = await SharedPreferences.getInstance();
+      if (aparelho.getBool(_lembreteDesligado) ?? false) return;
 
       final fireAt = DateTime.now().add(Duration(days: afterDays));
       final scheduled = DateTime(fireAt.year, fireAt.month, fireAt.day, 10, 0);

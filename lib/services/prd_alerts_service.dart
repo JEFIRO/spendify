@@ -1,5 +1,16 @@
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:spendify/auditoria/audit_logger.dart';
+import 'package:spendify/config/formatters.dart';
+import 'package:spendify/data/repositories/advice_repository.dart';
+import 'package:spendify/data/repositories/finance_repository.dart';
+import 'package:spendify/data/repositories/month_closure_repository.dart';
+import 'package:spendify/data/repositories/privacy_repository.dart';
+import 'package:spendify/main.dart';
+import 'package:spendify/services/cache_de_leitura.dart';
+import '../model/advice_models.dart';
 import '../model/finance_models.dart';
+import '../model/month_closure_model.dart';
 import 'notification_service.dart';
 
 /// Um aviso a disparar: o que, quando e com que identidade.
@@ -116,7 +127,7 @@ class PrdAlertsService {
       avisos.add(AvisoAgendado(
         chave: 'encerrar-${_ym(agora)}',
         titulo: 'Hora de encerrar o mês',
-        corpo: 'Confira os lançamentos e mande para revisão.',
+        corpo: 'Confira os lançamentos e encerre em Fechamento do mês.',
         quando: DateTime(ultimo.year, ultimo.month, ultimo.day, 19),
       ));
     }
@@ -143,12 +154,132 @@ class PrdAlertsService {
       ..sort((a, b) => a.quando.compareTo(b.quando));
   }
 
-  /// Agenda tudo o que `calcular` decidiu.
+  /// O que o profissional respondeu e o cliente ainda precisa saber.
+  ///
+  /// Não dá para agendar: ninguém sabe a hora em que ele vai responder. O app
+  /// descobre quando abre, e mostra na hora. Avisar com o app fechado exigiria
+  /// um servidor de push, que não existe.
+  static List<AvisoAgendado> novidades({
+    required DateTime agora,
+    required Map<String, bool> prefs,
+    required List<MonthClosure> fechamentos,
+  }) {
+    bool quer(String k) => prefs[k] ?? true;
+    return [
+      for (final f in fechamentos)
+        if (f.status == ClosureStatus.changesRequested &&
+            quer('pedido_complemento'))
+          AvisoAgendado(
+            // A data faz parte: um segundo pedido no mesmo mês é outro aviso.
+            chave: 'complemento-${f.id}-${f.reviewedAt?.toIso8601String()}',
+            titulo: 'Seu profissional pediu uma complementação',
+            corpo: 'Veja o que falta em ${Fmt.monthYear(f.month)}, no '
+                'Fechamento do mês.',
+            quando: agora,
+          )
+        else if (f.status == ClosureStatus.approved &&
+            quer('relatorio_liberado') &&
+            f.approvedAt != null &&
+            // Quem troca de celular não precisa ouvir de novo sobre meses velhos.
+            agora.difference(f.approvedAt!) < const Duration(days: 30))
+          AvisoAgendado(
+            chave: 'relatorio-${f.id}-${f.approvedAt!.toIso8601String()}',
+            titulo: 'Relatório liberado',
+            corpo: 'O relatório de ${Fmt.monthYear(f.month)} já pode ser lido.',
+            quando: agora,
+          ),
+    ];
+  }
+
+  /// A próxima conversa marcada que ainda não aconteceu.
+  static DateTime? proximaReuniao(List<Meeting> reunioes, DateTime agora) {
+    final futuras = [
+      for (final m in reunioes)
+        if (m.status == 'scheduled' && m.scheduledAt.isAfter(agora))
+          m.scheduledAt,
+    ]..sort();
+    return futuras.isEmpty ? null : futuras.first;
+  }
+
+  static Future<void> _fila = Future.value();
+
+  /// Deixa os avisos do aparelho como o banco e as preferências mandam.
+  ///
+  /// Uma de cada vez: a que a pessoa acabou de pedir ao desligar um aviso não
+  /// pode terminar antes de outra que leu as preferências velhas.
+  ///
+  /// Sempre do banco: quem chama é a home enquanto carrega, e o que ela tem
+  /// guardado ainda não sabe da resposta que o profissional acabou de dar.
+  ///
+  /// Nunca lança: um aviso que não pôde ser agendado não pode impedir a home de
+  /// abrir.
+  static Future<void> sincronizar() => _fila = _fila
+          .then((_) => LeituraDeTela.direto(_sincronizar))
+          .catchError((Object e) {
+        debugPrint('PrdAlertsService.sincronizar: $e');
+      });
+
+  static Future<void> _sincronizar() async {
+    if (supabaseC.auth.currentUser == null) return;
+    final repo = FinanceRepository();
+    final (gravadas, cartoes, faturas, recorrencias, reunioes, fechamentos) =
+        await (
+      const PrivacyRepository().preferencias(),
+      repo.cards(),
+      repo.upcomingInvoices(),
+      repo.recurrences(),
+      AdviceRepository().minhasReunioes(),
+      MonthClosureRepository().historico(),
+    ).wait;
+
+    final agora = DateTime.now();
+    final prefs = {
+      for (final MapEntry(:key, :value) in gravadas.entries)
+        if (value is bool) key: value,
+    };
+
+    await aplicar(calcular(
+      agora: agora,
+      prefs: prefs,
+      cartoes: cartoes,
+      faturas: faturas,
+      recorrencias: recorrencias,
+      reuniao: proximaReuniao(reunioes, agora),
+      mesEncerrado: fechamentos.any((f) =>
+          f.month.year == agora.year &&
+          f.month.month == agora.month &&
+          !f.editavel),
+    ));
+    await NotificationService.ligarLembrete(prefs['lembrete_registro'] ?? true);
+    await _contar(novidades(
+        agora: agora, prefs: prefs, fechamentos: fechamentos));
+  }
+
+  static const _jaContados = 'avisos_ja_dados';
+
+  /// Mostra cada novidade uma vez só, mesmo que o app abra dez vezes.
+  static Future<void> _contar(List<AvisoAgendado> novas) async {
+    final aparelho = await SharedPreferences.getInstance();
+    final dados = aparelho.getStringList(_jaContados) ?? const <String>[];
+    final agora = [
+      for (final a in novas)
+        if (!dados.contains(a.chave) &&
+            await NotificationService.mostrarAgora(
+                id: a.id, titulo: a.titulo, corpo: a.corpo))
+          a.chave,
+    ];
+    if (agora.isEmpty) return;
+    final todos = [...dados, ...agora];
+    await aparelho.setStringList(
+        _jaContados, todos.sublist(todos.length > 50 ? todos.length - 50 : 0));
+  }
+
+  /// Agenda tudo o que `calcular` decidiu e cancela o que ficou de fora.
   static Future<int> aplicar(List<AvisoAgendado> avisos) async {
-    for (final a in avisos) {
-      await NotificationService.agendarPara(
-        id: a.id, titulo: a.titulo, corpo: a.corpo, quando: a.quando);
-    }
+    await NotificationService.sincronizarAvisos([
+      for (final a in avisos)
+        (id: a.id, titulo: a.titulo, corpo: a.corpo, quando: a.quando),
+    ]);
     if (avisos.isNotEmpty) {
       AuditLogger.registrar('alerta',
           ok: true,
