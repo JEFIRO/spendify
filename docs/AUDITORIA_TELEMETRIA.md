@@ -64,6 +64,12 @@ Todo evento leva: `id`, `ts_utc`, `tz_offset`, `user_pseudo_id`, `session_id`,
   que não está lá.
 - **Erro repetido:** os iguais dentro de 10 segundos viram uma contagem.
 
+### Transações e Extrato
+
+A aba aberta, o tipo de filtro usado e o formato exportado vão no próprio nome da
+ação (`aba_*`, `filtro_*`, `exportar_extrato_*`), nunca o que se buscou ou
+filtrou. Uma efetivação feita no Extrato se reconhece por `tela = extrato`.
+
 ### Correlação
 
 `audited` cria um `correlation_id` por toque. As requisições feitas dentro dele,

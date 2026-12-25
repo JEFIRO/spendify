@@ -81,6 +81,10 @@ importação CSV com mapeamento de colunas; painel profissional; máquina de est
 fechamento; recomendações; reuniões; relatório mensal de 8 blocos; exportação PDF;
 gating por plano; auditoria; exclusão de conta e export LGPD.
 
+**Pronto (Transações):** Despesas, Receitas, Transferências e Extrato mensal na
+mesma tela, em abas; extrato com saldo por dia e exportação em PDF e CSV
+(`docs/EXTRATO_MENSAL.md`).
+
 **Regras financeiras que a interface não pode contrariar** (já provadas por teste):
 - Compra no cartão é despesa **na data da compra**, entra na fatura e não mexe em
   saldo de conta. O dinheiro só sai quando a fatura é paga.

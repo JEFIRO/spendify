@@ -43,6 +43,10 @@ class _TelaAberta {
 }
 
 class ObservadorDeTelas extends NavigatorObserver {
+  /// A aba aberta de cada rota com abas. O nome da rota é o da primeira, e ao
+  /// voltar para ela a tela é a que ficou aberta.
+  static final abaDa = Expando<String>();
+
   _TelaAberta? _atual;
   bool _ligado = false;
 
@@ -79,7 +83,7 @@ class ObservadorDeTelas extends NavigatorObserver {
   void _entrar(Route<dynamic>? rota, {bool retorno = false}) {
     // Diálogo e folha não são tela: a de baixo continua sendo a atual.
     if (rota is! PageRoute) return;
-    final nome = Redactor.tela(rota.settings.name);
+    final nome = Redactor.tela(abaDa[rota] ?? rota.settings.name);
     final origem = _atual?.nome ?? AuditLogger.telaAtual;
     _sair();
     AuditLogger.telaAtual = nome;

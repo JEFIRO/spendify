@@ -15,7 +15,8 @@ import 'package:spendify/services/mudancas.dart';
 import 'package:spendify/services/recurrence_runner.dart';
 import 'package:spendify/view/finance/recurrences_screen.dart';
 import 'package:spendify/view/shared/acao_imediata.dart';
-import 'package:spendify/view/wallet/entry_list_screen.dart';
+import 'package:spendify/view/wallet/transacoes_screen.dart';
+import 'package:spendify/widgets/app_navigation.dart';
 import 'package:spendify/view/wallet/new_entry_screen.dart';
 
 import 'apoio/banco_de_mentira.dart';
@@ -79,7 +80,8 @@ void main() {
     Get.put(SelectedMonthController());
     await tester.pumpWidget(GetMaterialApp(
       theme: AppTheme.darkTheme(),
-      home: EntryListScreen(tipo: tipo),
+      home: TransacoesScreen(
+          aba: tipo.ehReceita ? DestinoApp.receitas : DestinoApp.despesas),
     ));
     await tester.pumpAndSettle();
     Get.to(() => NewEntryScreen(tipo: tipo));

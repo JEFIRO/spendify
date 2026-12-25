@@ -88,6 +88,9 @@ class EntryListController extends GetxController with LeDoBanco {
     super.onClose();
   }
 
+  /// A aba desta lista veio para a frente.
+  void aFrente() => Mudancas.instancia.aFrente(_refazer);
+
   Future<void> _lerPreferencias() async {
     final prefs = await SharedPreferences.getInstance();
     sempreVencidas.value = prefs.getBool(chaveSempreVencidas) ?? true;

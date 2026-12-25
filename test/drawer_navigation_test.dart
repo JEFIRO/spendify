@@ -90,6 +90,9 @@ void main() {
   });
 
   Future<void> montar(WidgetTester tester) async {
+    // Alta o bastante para a gaveta inteira caber sem rolar.
+    tester.view.physicalSize = const Size(2400, 3600);
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(const MaterialApp(home: _Inicio()));
     await tester.pumpAndSettle();
   }
@@ -254,7 +257,8 @@ void main() {
 
     expect(rotulos, [
       'Início', 'Relatórios', 'Metas', 'Perfil', //
-      'Receitas', 'Despesas', 'A confirmar', 'Contas fixas', //
+      'Despesas', 'Receitas', 'Transferências', 'Extrato', //
+      'A confirmar', 'Contas fixas', //
       'Contas', 'Cartões e faturas', 'Dívidas', //
       'Importar planilha', 'Fechamento do mês', 'Relatório do mês',
       'Meu plano',

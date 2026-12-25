@@ -42,7 +42,15 @@ void main() {
 
   test('toda ação auditada está no catálogo, e o catálogo não tem sobra', () {
     final usadas = _todos(RegExp(r"audited(?:<[^>]*>)?\(\s*'(\w+)'"))
-      ..addAll({'salvar_receita', 'salvar_despesa', 'sair'});
+      ..addAll({'salvar_receita', 'salvar_despesa', 'sair'})
+      // Trocar de aba e filtrar não gravam nada: vão por `registrar`, com o
+      // nome fechado no lugar do que foi escolhido.
+      ..addAll({
+        for (final e in _fontes.entries)
+          if (!e.key.endsWith('nomes_do_app.dart'))
+            for (final m in RegExp(r"'((?:aba|filtro)_\w+)'").allMatches(e.value))
+              m[1]!,
+      });
     expect(usadas.difference(acoesDoApp), isEmpty);
     expect(acoesDoApp.difference(usadas), isEmpty);
   });

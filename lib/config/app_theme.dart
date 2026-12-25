@@ -218,6 +218,21 @@ class AppTypography {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// CORES DE DINHEIRO
+// Os papéis do ColorScheme com o nome que têm neste app. A letra vermelha é o
+// `onErrorContainer`: o coral de `error` sobre branco não chega a 4,5:1.
+// ─────────────────────────────────────────────────────────────────────────────
+extension CoresDeDinheiro on ColorScheme {
+  Color get receita => tertiary;
+  Color get despesa => onErrorContainer;
+
+  /// Pendente que ainda não venceu. O Material não tem papel para atenção.
+  Color get atencao => brightness == Brightness.light
+      ? AppColor.atencaoNoClaro
+      : AppColor.warning;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // SHADOWS
 // ─────────────────────────────────────────────────────────────────────────────
 class AppShadows {
@@ -308,6 +323,11 @@ class AppTheme {
         surfaceContainerHighest: AppColor.darkBorder,
         outline: AppColor.textTertiary,
         error: AppColor.expense,
+        // Receita, e o vermelho de quando ele é letra: ver CoresDeDinheiro.
+        tertiary: AppColor.receitaNoEscuro,
+        onTertiary: AppColor.darkBg,
+        errorContainer: AppColor.despesaFundoEscuro,
+        onErrorContainer: AppColor.despesaNoEscuro,
         onPrimary: Colors.white,
         onPrimaryContainer: AppColor.onPrimaryContainerDark,
         onSurface: AppColor.textPrimary,
@@ -504,6 +524,10 @@ class AppTheme {
         surfaceContainerHighest: AppColor.lightBorder,
         outline: AppColor.lightTextTertiary,
         error: AppColor.expense,
+        tertiary: AppColor.receitaNoClaro,
+        onTertiary: Colors.white,
+        errorContainer: AppColor.despesaFundoClaro,
+        onErrorContainer: AppColor.despesaNoClaro,
         onPrimary: Colors.white,
         onPrimaryContainer: AppColor.onPrimaryContainerLight,
         onSurface: AppColor.lightTextPrimary,

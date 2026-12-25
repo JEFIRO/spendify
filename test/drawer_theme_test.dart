@@ -131,6 +131,9 @@ void main() {
 
   testWidgets('o selo de pendentes só aparece quando há o que confirmar',
       (tester) async {
+    // Alta o bastante para "A confirmar" caber sem rolar a gaveta.
+    tester.view.physicalSize = const Size(2400, 3600);
+    addTearDown(tester.view.reset);
     await _montarGaveta(tester);
     expect(find.text('Nada esperando'), findsNothing);
     expect(find.text('3'), findsNothing);

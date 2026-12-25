@@ -15,11 +15,11 @@ import 'package:spendify/config/app_theme.dart';
 import 'package:spendify/controller/monthly/selected_month_controller.dart';
 import 'package:spendify/data/repositories/settlement_repository.dart';
 import 'package:spendify/model/transaction_model.dart';
-import 'package:spendify/model/wallet/entry_form.dart';
 import 'package:spendify/model/wallet/mudanca.dart';
 import 'package:spendify/model/wallet/settlement.dart';
 import 'package:spendify/services/mudancas.dart';
-import 'package:spendify/view/wallet/entry_list_screen.dart';
+import 'package:spendify/view/wallet/transacoes_screen.dart';
+import 'package:spendify/widgets/app_navigation.dart';
 import 'package:spendify/view/wallet/settle_action.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -137,7 +137,7 @@ void main() {
     }
     await tester.pumpWidget(GetMaterialApp(
       theme: AppTheme.darkTheme(),
-      home: const EntryListScreen(tipo: TransactionType.expense),
+      home: const TransacoesScreen(aba: DestinoApp.despesas),
     ));
     await tester.pumpAndSettle();
   }
@@ -402,7 +402,7 @@ void main() {
     ]);
     final mes = Get.find<SelectedMonthController>();
     expect(mes.despesasDoMes.value, 60);
-    expect(textoComEspaco('R\$ 100,00'), findsOneWidget);
+    expect(textoComEspaco('Despesas: R\$ 100,00'), findsOneWidget);
 
     await tester.tap(find.byTooltip(_efetivar));
     // A lista no quadro do toque; as telas de trás, uma por quadro.

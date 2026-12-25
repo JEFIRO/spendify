@@ -25,6 +25,16 @@ class AppColor {
   static const Color warning = Color(0xFFFFB300);       // amber
   static const Color warningSoft = Color(0x22FFB300);
 
+  // Os mesmos sentidos quando a cor é letra ou ícone pequeno: 4,5:1 contra a
+  // superfície de cada tema.
+  static const Color receitaNoClaro = Color(0xFF1E7D53);
+  static const Color receitaNoEscuro = Color(0xFF8BE0B0);
+  static const Color despesaNoClaro = Color(0xFFC62828);
+  static const Color despesaNoEscuro = Color(0xFFFF8A9B);
+  static const Color despesaFundoClaro = Color(0xFFFFE9EC);
+  static const Color despesaFundoEscuro = Color(0xFF3D2226);
+  static const Color atencaoNoClaro = Color(0xFF9A5B00);
+
   // ── DARK THEME — warm charcoal, zero blue tint ────────────────────────────
   static const Color darkBg = Color(0xFF111110);        // near-black warm charcoal
   static const Color darkSurface = Color(0xFF1C1B1A);   // lifted surface

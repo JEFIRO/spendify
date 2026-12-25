@@ -9,7 +9,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:spendify/config/app_theme.dart';
-import 'package:spendify/model/wallet/entry_form.dart';
 import 'package:spendify/view/accounts/accounts_screen.dart';
 import 'package:spendify/view/finance/cards_screen.dart';
 import 'package:spendify/view/finance/closure_screen.dart';
@@ -21,8 +20,8 @@ import 'package:spendify/view/finance/recurrences_screen.dart';
 import 'package:spendify/view/finance/report_screen.dart';
 import 'package:spendify/view/goals/goals_screen.dart';
 import 'package:spendify/view/profile/profile_screen.dart';
-import 'package:spendify/view/wallet/entry_list_screen.dart';
 import 'package:spendify/view/wallet/statistics_screen.dart';
+import 'package:spendify/view/wallet/transacoes_screen.dart';
 
 /// Um lugar para onde a gaveta leva. O ícone e o rótulo moram aqui para que
 /// gaveta, pilha e testes falem do mesmo destino e não de três listas soltas.
@@ -33,6 +32,8 @@ enum DestinoApp {
   perfil(PhosphorIconsLight.user, 'Perfil'),
   receitas(PhosphorIconsLight.trendUp, 'Receitas'),
   despesas(PhosphorIconsLight.trendDown, 'Despesas'),
+  transferencias(PhosphorIconsLight.arrowsLeftRight, 'Transferências'),
+  extrato(PhosphorIconsLight.receipt, 'Extrato'),
   aConfirmar(PhosphorIconsLight.clockCountdown, 'A confirmar'),
   contasFixas(PhosphorIconsLight.arrowsClockwise, 'Contas fixas'),
   contas(PhosphorIconsLight.bank, 'Contas'),
@@ -47,6 +48,13 @@ enum DestinoApp {
 
   final PhosphorIconData icone;
   final String rotulo;
+
+  /// As quatro abas de Transações. São uma tela só: ir de uma a outra troca de
+  /// aba, e a barra dela já tem o botão da gaveta.
+  bool get ehAba => switch (this) {
+        despesas || receitas || transferencias || extrato => true,
+        _ => false,
+      };
 }
 
 /// Um bloco da gaveta: um rótulo pequeno e os destinos que ele junta.
@@ -66,8 +74,10 @@ const List<GrupoDeDestinos> gruposDaGaveta = [
     DestinoApp.perfil,
   ]),
   GrupoDeDestinos('Lançamentos', [
-    DestinoApp.receitas,
     DestinoApp.despesas,
+    DestinoApp.receitas,
+    DestinoApp.transferencias,
+    DestinoApp.extrato,
     DestinoApp.aConfirmar,
     DestinoApp.contasFixas,
   ]),
@@ -88,6 +98,10 @@ const List<GrupoDeDestinos> gruposDaGaveta = [
 ///
 /// A gaveta lê isto para marcar o item da tela aberta; a pilha escreve.
 final ValueNotifier<DestinoApp?> destinoAtual = ValueNotifier<DestinoApp?>(null);
+
+/// Como trocar a aba de Transações quando ela já está aberta. A tela registra
+/// ao nascer.
+void Function(DestinoApp)? aoPedirAba;
 
 /// Como voltar ao Início quando ele não está mais na pilha.
 ///
@@ -113,10 +127,11 @@ Widget telaDoDestino(DestinoApp destino) {
       return const GoalsScreen();
     case DestinoApp.perfil:
       return const ProfileScreen();
-    case DestinoApp.receitas:
-      return const EntryListScreen(tipo: TransactionType.income);
     case DestinoApp.despesas:
-      return const EntryListScreen(tipo: TransactionType.expense);
+    case DestinoApp.receitas:
+    case DestinoApp.transferencias:
+    case DestinoApp.extrato:
+      return TransacoesScreen(aba: destino);
     case DestinoApp.aConfirmar:
       return const PendingScreen();
     case DestinoApp.contasFixas:
@@ -138,6 +153,10 @@ Widget telaDoDestino(DestinoApp destino) {
   }
 }
 
+/// A rota do destino aberto. É por ela, e não pelo nome, que se sabe quem saiu:
+/// Transações muda de destino sem mudar de rota.
+Route<void>? _rotaAtual;
+
 /// Abre um destino mantendo o Início por baixo.
 ///
 /// Do Início, empilha. De um destino para outro, troca no lugar: a pilha fica
@@ -158,6 +177,10 @@ Future<void> abrirDestino(
 
   final anterior = destinoAtual.value;
   destinoAtual.value = destino;
+  if (destino.ehAba && (anterior?.ehAba ?? false) && aoPedirAba != null) {
+    aoPedirAba!(destino);
+    return Future<void>.value();
+  }
 
   final rota = MaterialPageRoute<void>(
     settings: RouteSettings(name: destino.name),
@@ -168,12 +191,13 @@ Future<void> abrirDestino(
     ),
   );
 
+  _rotaAtual = rota;
   final aberta = anterior == null ? nav.push(rota) : nav.pushReplacement(rota);
 
   // Quando a tela sai da pilha, o destino deixa de ser o atual — a não ser
   // que outro já tenha tomado o lugar dela por troca.
   return aberta.whenComplete(() {
-    if (destinoAtual.value == destino) destinoAtual.value = null;
+    if (identical(_rotaAtual, rota)) destinoAtual.value = null;
   });
 }
 
@@ -242,7 +266,9 @@ class _DestinoHospedadoState extends State<DestinoHospedado> {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: _aoVoltar,
-      child: Scaffold(
+      // Transações é o próprio Scaffold, com a gaveta: com um segundo por fora,
+      // os avisos sairiam por cima da barra de abas e do "+".
+      child: widget.destino.ehAba ? widget.child : Scaffold(
         key: _casca,
         backgroundColor: Colors.transparent,
         drawer: widget.gaveta,

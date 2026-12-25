@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:spendify/auditoria/audit_logger.dart';
+import 'package:spendify/config/app_theme.dart';
 import 'package:spendify/controller/monthly/selected_month_controller.dart';
 import 'package:spendify/data/repositories/settlement_repository.dart';
 import 'package:spendify/model/transaction_model.dart';
@@ -22,9 +23,6 @@ import 'package:spendify/services/fila_de_operacoes.dart';
 import 'package:spendify/services/mudancas.dart';
 import 'package:spendify/view/shared/acao_imediata.dart';
 import 'package:uuid/uuid.dart';
-
-const _fundoDoDialogo = Color(0xFF1E1E1E);
-const _cinzaTexto = Color(0xFFB0B0B0);
 
 /// O banco que efetiva. Os testes põem um de mentira aqui.
 @visibleForTesting
@@ -171,6 +169,8 @@ Future<ModoDeEfetivacao?> _perguntar(
           'será lançada este mês representando essa efetivação.'
       : '';
 
+  final cs = Theme.of(context).colorScheme;
+  final destaque = tipo.ehReceita ? cs.receita : cs.despesa;
   return showDialog<ModoDeEfetivacao>(
     context: context,
     // Tocar fora fecha sem efetivar: a saída silenciosa não pode mexer no
@@ -184,11 +184,11 @@ Future<ModoDeEfetivacao?> _perguntar(
         _BotaoTexto(
           'Contabilizar no vencimento',
           () => Navigator.of(ctx).pop(ModoDeEfetivacao.vencimento),
-          cor: tipo.destaque,
+          cor: destaque,
         ),
         _BotaoPilula(
           'Contabilizar em $mes',
-          tipo.destaque,
+          destaque,
           () => Navigator.of(ctx).pop(p.modoDoMesCorrente),
         ),
       ],
@@ -220,8 +220,9 @@ class _Dialogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Dialog(
-      backgroundColor: _fundoDoDialogo,
+      backgroundColor: cs.surfaceContainerLow,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       insetPadding: const EdgeInsets.symmetric(horizontal: 24),
       child: Padding(
@@ -232,8 +233,8 @@ class _Dialogo extends StatelessWidget {
           children: [
             Text(
               titulo,
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: cs.onSurface,
                 fontSize: 20,
                 fontWeight: FontWeight.w600,
                 height: 1.25,
@@ -242,8 +243,8 @@ class _Dialogo extends StatelessWidget {
             const SizedBox(height: 12),
             Text(
               texto,
-              style: const TextStyle(
-                color: _cinzaTexto,
+              style: TextStyle(
+                color: cs.onSurfaceVariant,
                 fontSize: 15,
                 height: 1.45,
               ),
@@ -271,15 +272,15 @@ class _Dialogo extends StatelessWidget {
 class _BotaoTexto extends StatelessWidget {
   final String rotulo;
   final VoidCallback aoTocar;
-  final Color? cor;
+  final Color cor;
 
-  const _BotaoTexto(this.rotulo, this.aoTocar, {this.cor});
+  const _BotaoTexto(this.rotulo, this.aoTocar, {required this.cor});
 
   @override
   Widget build(BuildContext context) => TextButton(
         onPressed: aoTocar,
         style: TextButton.styleFrom(
-          foregroundColor: cor ?? _cinzaTexto,
+          foregroundColor: cor,
           minimumSize: const Size.fromHeight(48),
         ),
         child: Text(rotulo, style: const TextStyle(fontSize: 15)),
@@ -298,7 +299,7 @@ class _BotaoPilula extends StatelessWidget {
         onPressed: aoTocar,
         style: FilledButton.styleFrom(
           backgroundColor: cor,
-          foregroundColor: const Color(0xFF0A0A0A),
+          foregroundColor: Theme.of(context).colorScheme.surface,
           minimumSize: const Size.fromHeight(48),
           shape:
               RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),

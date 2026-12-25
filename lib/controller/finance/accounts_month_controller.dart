@@ -60,6 +60,13 @@ class AccountsMonthController extends GetxController with LeDoBanco {
   /// Cresce quando chega outro mês, para o AnimatedSwitcher animar a troca
   /// mesmo quando os números coincidem.
   final RxInt geracao = 0.obs;
+
+  /// Cresce a cada leitura que chega, mude ela os saldos ou não: o extrato
+  /// mostra também o que não mexe em conta, como a compra no cartão.
+  final RxInt leituras = 0.obs;
+
+  /// A última leitura pedida pela tela falhou.
+  final RxBool falhou = false.obs;
   DateTime? _mesNaTela;
 
   DateTime get mesSelecionado => mes.mesSelecionado.value;
@@ -70,6 +77,7 @@ class AccountsMonthController extends GetxController with LeDoBanco {
     // O mês já lido aparece junto com o da tela inicial, no mesmo quadro. O que
     // se lança em qualquer tela chega pelas mudanças.
     ever<DateTime>(mes.mesSelecionado, (_) {
+      falhou.value = false;
       if (refazer()) jaMostra();
       carregar();
     });
@@ -96,12 +104,16 @@ class AccountsMonthController extends GetxController with LeDoBanco {
     return () {
       if (!listEquals(lista, contas)) contas.assignAll(lista);
       _mostrar(alvo, linhas);
+      falhou.value = false;
+      leituras.value++;
     };
   }
 
   @override
-  void aoFalhar(Object erro) =>
-      CustomToast.errorToast('Erro', 'Não foi possível carregar as contas.');
+  void aoFalhar(Object erro) {
+    falhou.value = true;
+    CustomToast.errorToast('Erro', 'Não foi possível carregar as contas.');
+  }
 
   void _mostrar(DateTime mes, List<Transaction> linhas) {
     if (!listEquals(linhas, historico)) historico.assignAll(linhas);

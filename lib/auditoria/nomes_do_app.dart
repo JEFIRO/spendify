@@ -42,6 +42,7 @@ const telasDoApp = <String>{
   'despesas',
   'diagnosis',
   'dividas',
+  'extrato',
   'fechamento',
   'getStarted',
   'home',
@@ -59,6 +60,7 @@ const telasDoApp = <String>{
   'relatorios',
   'splash',
   'support',
+  'transferencias',
 };
 
 const alvosDoApp = <String>{
@@ -127,6 +129,10 @@ const alvosDoApp = <String>{
 };
 
 const acoesDoApp = <String>{
+  'aba_despesas',
+  'aba_extrato',
+  'aba_receitas',
+  'aba_transferencias',
   'aceitar_termo',
   'ajustar_lancamento',
   'ajustar_saldo',
@@ -183,8 +189,17 @@ const acoesDoApp = <String>{
   'excluir_transferencia',
   'exportar_dados',
   'exportar_diagnostico',
+  'exportar_extrato_csv',
+  'exportar_extrato_pdf',
   'exportar_pdf',
   'falar_com_suporte',
+  'filtro_busca',
+  'filtro_categoria',
+  'filtro_conta',
+  'filtro_ordem',
+  'filtro_situacao',
+  'filtro_tipo',
+  'filtro_valor',
   'gerar_contas_fixas',
   'guardar_na_meta',
   'importar_csv',

@@ -12,6 +12,7 @@ import 'package:spendify/main.dart';
 import 'package:spendify/model/finance/account.dart';
 import 'package:spendify/model/finance_models.dart';
 import 'package:spendify/model/monthly/monthly_transaction.dart';
+import 'package:spendify/model/transaction_model.dart';
 import 'package:spendify/model/wallet/mudanca.dart';
 import 'package:spendify/services/mudancas.dart';
 
@@ -164,6 +165,27 @@ class AccountsRepository {
     return _montar(lido);
   }
 
+  /// As linhas inteiras do mês já lido, com as compras no cartão e com as
+  /// mudanças da tela por cima. Vêm da mesma leitura que [recalcular], e por
+  /// isso a lista do extrato nunca discorda do saldo dele.
+  static List<TransactionModel> lancamentosDe(DateTime mes) {
+    final lido = _lidos[mes];
+    if (lido == null || lido.usuario != supabaseC.auth.currentUser?.id) {
+      return const [];
+    }
+    final proximo = DateTime(mes.year, mes.month + 1);
+    return [
+      for (final l in comMudancas(
+        lido.linhas,
+        Mudancas.instancia.depoisDe(lido.linhasEm),
+        id: (x) => x['id'] as String?,
+        de: (x) => x,
+        cabe: (x) => entreDatas(x, de: mes),
+      ))
+        if (entreDatas(l, ate: proximo)) TransactionModel.fromJson(l),
+    ];
+  }
+
   /// Ao sair da conta.
   static void esquecer() {
     _lidos.clear();
@@ -229,6 +251,10 @@ class AccountsRepository {
   static Transaction? movimentacao(Map<String, dynamic> l) {
     final data = DateTime.tryParse('${l['date']}');
     if (data == null) return null;
+    // Pagamento recusado não move dinheiro. O banco só tem estes dois estados.
+    if (!const {'pending', 'confirmed'}.contains(l['confirmation_status'])) {
+      return null;
+    }
 
     final bruto = ((l['amount'] as num?) ?? 0).toDouble().abs();
     final tipo = '${l['type']}';

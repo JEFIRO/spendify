@@ -25,14 +25,19 @@ abstract final class LivroDoMes {
 
   /// Tudo que tem data no mês, da mais nova para a mais antiga: receitas,
   /// despesas e transferências, previstas inclusive.
-  static Future<List<Linha>> linhasDe(DateTime mes) => supabaseC
-      .from('transactions')
-      .select(colunas)
-      .eq('user_id', _uid)
-      .gte('date', diaNoBanco(DateTime(mes.year, mes.month)))
-      .lt('date', diaNoBanco(DateTime(mes.year, mes.month + 1)))
-      .order('date', ascending: false)
-      .order('created_at', ascending: false);
+  static Future<List<Linha>> linhasDe(DateTime mes) =>
+      paginado((de, ate) => supabaseC
+          .from('transactions')
+          .select(colunas)
+          .eq('user_id', _uid)
+          .gte('date', diaNoBanco(DateTime(mes.year, mes.month)))
+          .lt('date', diaNoBanco(DateTime(mes.year, mes.month + 1)))
+          .order('date', ascending: false)
+          .order('created_at', ascending: false)
+          // Sem desempate, duas da mesma hora poderiam repetir numa página e
+          // faltar na outra.
+          .order('id', ascending: true)
+          .range(de, ate));
 
   /// O que mexeu em conta depois do mês. O saldo com que um mês abre é o de hoje
   /// menos tudo que veio do primeiro dia dele em diante.

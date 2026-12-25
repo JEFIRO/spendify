@@ -17,9 +17,7 @@ import 'package:spendify/controller/savings_controller/savings_controller.dart';
 import 'package:spendify/controller/wallet_controller/wallet_controller.dart';
 import 'package:spendify/controller/walkthrough_controller.dart';
 import 'package:spendify/model/monthly/month_totals.dart';
-import 'package:spendify/model/wallet/entry_form.dart';
 import 'package:spendify/view/accounts/accounts_screen.dart';
-import 'package:spendify/view/wallet/entry_list_screen.dart';
 import 'package:spendify/view/wallet/new_entry_screen.dart';
 import 'package:spendify/model/savings_goal_model.dart';
 import 'package:spendify/services/insights_service.dart';
@@ -27,6 +25,7 @@ import 'package:shimmer/shimmer.dart';
 import 'package:spendify/view/wallet/sms_import_screen.dart';
 import 'package:spendify/config/formatters.dart';
 import 'package:spendify/config/feature_flags.dart';
+import 'package:spendify/widgets/app_navigation.dart';
 import 'package:spendify/widgets/app_shell_keys.dart';
 import 'package:spendify/widgets/estica_no_overscroll.dart';
 import 'package:spendify/controller/home_controller/resumo_cards_controller.dart';
@@ -659,8 +658,8 @@ class _MonthSummary extends StatelessWidget {
                           fundo: card,
                           textoPrimario: textPrimary,
                           textoApagado: textMuted,
-                          aoTocar: () => Get.to(() => const EntryListScreen(
-                              tipo: TransactionType.income)),
+                          aoTocar: () =>
+                              abrirDestino(context, DestinoApp.receitas),
                         ),
                       ),
                       const SizedBox(width: _vaoCard),
@@ -675,8 +674,8 @@ class _MonthSummary extends StatelessWidget {
                           fundo: card,
                           textoPrimario: textPrimary,
                           textoApagado: textMuted,
-                          aoTocar: () => Get.to(() => const EntryListScreen(
-                              tipo: TransactionType.expense)),
+                          aoTocar: () =>
+                              abrirDestino(context, DestinoApp.despesas),
                         ),
                       ),
                     ],

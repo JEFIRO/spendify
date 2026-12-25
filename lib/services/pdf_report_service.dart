@@ -22,6 +22,7 @@ import 'package:pdf/widgets.dart' as pw;
 import '../config/formatters.dart';
 import '../model/month_report_model.dart';
 import '../model/transaction_model.dart';
+import '../model/wallet/extrato_mensal.dart';
 
 class PdfReportService {
   const PdfReportService._();
@@ -113,6 +114,98 @@ class PdfReportService {
       ),
     );
 
+    return doc.save();
+  }
+
+  /// O extrato do mês. São os números da tela, na ordem do calendário.
+  static Future<Uint8List> extrato(
+    ExtratoParaExportar x, {
+    required DateTime geradoEm,
+  }) async {
+    final e = x.extrato;
+    final totais = x.totais;
+    final titulo = 'Extrato de ${Fmt.monthYear(x.mes)}';
+    PdfColor cor(double v) => v < 0 ? _vermelho : _tinta;
+    pw.Widget nota(String s) => pw.Padding(
+          padding: const pw.EdgeInsets.only(top: 10),
+          child:
+              pw.Text(s, style: const pw.TextStyle(fontSize: 8.5, color: _suave)),
+        );
+
+    final doc = pw.Document(title: titulo);
+    doc.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        maxPages: 500,
+        margin: const pw.EdgeInsets.fromLTRB(40, 44, 40, 48),
+        footer: (ctx) => pw.Padding(
+          padding: const pw.EdgeInsets.only(top: 12),
+          child: pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            children: [
+              pw.Text(
+                'Gerado em ${Fmt.date(geradoEm)}. '
+                'Não revisado profissionalmente.',
+                style: const pw.TextStyle(fontSize: 7.5, color: _suave),
+              ),
+              pw.Text('Página ${ctx.pageNumber} de ${ctx.pagesCount}',
+                  style: const pw.TextStyle(fontSize: 7.5, color: _suave)),
+            ],
+          ),
+        ),
+        build: (_) => [
+          pw.Text(titulo,
+              style: pw.TextStyle(
+                  fontSize: 22, fontWeight: pw.FontWeight.bold, color: _tinta)),
+          pw.SizedBox(height: 3),
+          pw.Text(
+              '${Fmt.date(x.mes)} a '
+              '${Fmt.date(DateTime(x.mes.year, x.mes.month + 1, 0))} · '
+              '${x.conta}',
+              style: const pw.TextStyle(fontSize: 11, color: _suave)),
+          pw.SizedBox(height: 14),
+          pw.Row(children: [
+            _celula('Saldo inicial', Fmt.money(e.inicial), cor(e.inicial)),
+            _celula('Saldo atual', Fmt.money(e.atual), cor(e.atual)),
+            _celula('Saldo previsto', Fmt.money(e.previsto), cor(e.previsto)),
+          ]),
+          pw.SizedBox(height: 10),
+          pw.Row(children: [
+            _celula('Receitas', Fmt.money(totais.receitas), _verde),
+            _celula('Despesas', Fmt.money(totais.despesas), _vermelho),
+            _celula('Transferências', Fmt.money(totais.transferencias), _tinta),
+          ]),
+          pw.SizedBox(height: 18),
+          if (e.total == 0)
+            pw.Text('Nenhum lançamento neste mês.',
+                style: const pw.TextStyle(fontSize: 10, color: _suave))
+          else
+            _tabela(
+              ['Data', 'Lançamento', 'Conta', 'Valor'],
+              [
+                for (final d in x.dias) ...[
+                  for (final l in d.linhas)
+                    [
+                      Fmt.date(d.dia),
+                      [
+                        l.t.description,
+                        if (l.selo != null) '(${l.selo})',
+                        if (!l.efetivada) '- pendente',
+                      ].join(' '),
+                      x.contaDe(l),
+                      Fmt.money(l.valor),
+                    ],
+                  ['', 'Saldo em ${Fmt.dayMonth(d.dia)}', '', Fmt.money(d.saldo)],
+                ],
+              ],
+            ),
+          nota('O saldo de cada dia inclui o que ainda está pendente.'),
+          if (x.linhas.any((l) => l.t.cardId != null))
+            nota('Compras no cartão aparecem no dia da compra e entram em '
+                'despesas. O saldo só muda quando a fatura é paga.'),
+        ],
+      ),
+    );
     return doc.save();
   }
 

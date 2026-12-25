@@ -48,7 +48,7 @@ class AppDrawer extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const _CabecalhoDaGaveta(),
-              // A lista rola: são quinze destinos, e numa tela pequena com
+              // A lista rola: são dezessete destinos, e numa tela pequena com
               // fonte grande do sistema eles não cabem de uma vez.
               Expanded(
                 child: ValueListenableBuilder<DestinoApp?>(

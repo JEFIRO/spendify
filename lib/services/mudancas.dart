@@ -45,6 +45,11 @@ class Mudancas {
     }, 'aoMudar');
   }
 
+  /// A aba que veio para a frente é a que o cliente vê: passa a mudar primeiro.
+  void aFrente(void Function() refazer) {
+    if (_abertas.remove(refazer)) _abertas.add(refazer);
+  }
+
   void _mudou({bool todas = false}) {
     _versao++;
     final quem = {..._abertas.reversed, ..._permanentes};

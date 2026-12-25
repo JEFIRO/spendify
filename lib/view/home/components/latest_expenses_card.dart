@@ -28,8 +28,8 @@ import 'package:spendify/view/home/components/resumo_card.dart';
 import 'package:spendify/view/home/components/transactions_sheet.dart';
 import 'package:spendify/view/shared/obx_na_vez.dart';
 import 'package:spendify/view/wallet/entry_detail_screen.dart';
-import 'package:spendify/view/wallet/entry_list_screen.dart';
 import 'package:spendify/view/wallet/new_entry_screen.dart';
+import 'package:spendify/widgets/app_navigation.dart';
 
 /// Quantos caracteres da hashtag cabem antes das reticências. Um marcador
 /// longo não pode empurrar a data para fora da linha.
@@ -56,9 +56,7 @@ class CardDeUltimasDespesas extends StatelessWidget {
       return ResumoCard(
         titulo: 'Últimas despesas',
         rotuloDeAbrir: 'Abrir a tela de Despesas',
-        aoAbrir: () => Get.to(
-          () => const EntryListScreen(tipo: TransactionType.expense),
-        ),
+        aoAbrir: () => abrirDestino(context, DestinoApp.despesas),
         acoes: [
           AcaoDoCard(
             rotulo: 'Ocultar card',

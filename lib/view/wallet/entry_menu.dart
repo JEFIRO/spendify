@@ -7,6 +7,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:spendify/config/app_theme.dart';
 import 'package:spendify/data/repositories/transaction_repository.dart';
 import 'package:spendify/model/transaction_model.dart';
 import 'package:spendify/model/wallet/entry_form.dart';
@@ -18,7 +19,6 @@ import 'package:spendify/view/wallet/new_entry_sheets.dart';
 import 'package:spendify/view/wallet/settle_action.dart';
 import 'package:uuid/uuid.dart';
 
-const _fundoDoMenu = Color(0xFF1E1E1E);
 const _cinza = Color(0xFFB0B0B0);
 
 final _repo = TransactionRepository();
@@ -38,40 +38,41 @@ Future<void> abrirMenuDoLancamento(
     await _excluir(context, t, tipo);
     return;
   }
+  final cs = Theme.of(context).colorScheme;
   final efetivada = t.confirmationStatus == 'confirmed';
   final tela = MediaQuery.of(context).size;
 
   final escolha = await showMenu<String>(
     context: context,
-    color: _fundoDoMenu,
+    color: cs.surfaceContainerLow,
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
     position: RelativeRect.fromLTRB(onde.dx, onde.dy, tela.width - onde.dx, 0),
     items: [
-      _item('editar', PhosphorIconsLight.pencilSimple, 'Editar'),
-      _item('excluir', PhosphorIconsLight.trash, 'Excluir'),
-      _item('valor', PhosphorIconsLight.currencyCircleDollar, 'Alterar valor'),
-      _item('duplicar', PhosphorIconsLight.copy, 'Duplicar',
-          sufixo: const Icon(PhosphorIconsLight.caretRight,
-              color: _cinza, size: 16)),
-      _item('parcial', PhosphorIconsLight.chartPieSlice,
+      _item(cs, 'editar', PhosphorIconsLight.pencilSimple, 'Editar'),
+      _item(cs, 'excluir', PhosphorIconsLight.trash, 'Excluir'),
+      _item(cs, 'valor', PhosphorIconsLight.currencyCircleDollar, 'Alterar valor'),
+      _item(cs, 'duplicar', PhosphorIconsLight.copy, 'Duplicar',
+          sufixo: Icon(PhosphorIconsLight.caretRight,
+              color: cs.onSurfaceVariant, size: 16)),
+      _item(cs, 'parcial', PhosphorIconsLight.chartPieSlice,
           tipo.ehReceita ? 'Recebimento parcial' : 'Pagamento parcial'),
-      _item('reembolso', PhosphorIconsLight.arrowUDownLeft,
+      _item(cs, 'reembolso', PhosphorIconsLight.arrowUDownLeft,
           'Transformar em reembolso'),
       PopupMenuItem<String>(
         value: 'efetivada',
         child: Row(
           children: [
-            const Icon(PhosphorIconsLight.checkCircle, color: _cinza, size: 20),
+            Icon(PhosphorIconsLight.checkCircle, color: cs.onSurfaceVariant, size: 20),
             const SizedBox(width: 12),
-            const Expanded(
+            Expanded(
               child: Text('Efetivada',
-                  style: TextStyle(color: Colors.white, fontSize: 15)),
+                  style: TextStyle(color: cs.onSurface, fontSize: 15)),
             ),
             // Só mostra o estado: quem muda é o toque no próprio item, para
             // não haver dois alvos fazendo a mesma coisa.
             Icon(
               efetivada ? Icons.check_box : Icons.check_box_outline_blank,
-              color: efetivada ? tipo.destaque : _cinza,
+              color: efetivada ? (tipo.ehReceita ? cs.receita : cs.despesa) : cs.onSurfaceVariant,
               size: 20,
             ),
           ],
@@ -120,17 +121,17 @@ Future<bool> abrirEdicao(
   return salvou == true;
 }
 
-PopupMenuItem<String> _item(String valor, IconData icone, String rotulo,
+PopupMenuItem<String> _item(ColorScheme cs, String valor, IconData icone, String rotulo,
         {Widget? sufixo}) =>
     PopupMenuItem<String>(
       value: valor,
       child: Row(
         children: [
-          Icon(icone, color: _cinza, size: 20),
+          Icon(icone, color: cs.onSurfaceVariant, size: 20),
           const SizedBox(width: 12),
           Expanded(
             child: Text(rotulo,
-                style: const TextStyle(color: Colors.white, fontSize: 15)),
+                style: TextStyle(color: cs.onSurface, fontSize: 15)),
           ),
           if (sufixo != null) sufixo,
         ],
@@ -162,7 +163,6 @@ Future<void> _excluir(
       titulo: 'Excluir ${tipo.artigoSubstantivo}?',
       texto: 'Ela sai da lista e do saldo.',
       acao: 'Excluir',
-      cor: const Color(0xFFE57373),
     );
     if (ok != true) return;
   }
@@ -433,12 +433,12 @@ Future<bool?> _confirmar(
   required String titulo,
   required String texto,
   required String acao,
-  required Color cor,
-}) =>
-    showDialog<bool>(
+}) {
+  final cs = Theme.of(context).colorScheme;
+  return showDialog<bool>(
       context: context,
       builder: (ctx) => Dialog(
-        backgroundColor: _fundoDoMenu,
+        backgroundColor: cs.surfaceContainerLow,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         insetPadding: const EdgeInsets.symmetric(horizontal: 24),
         child: Padding(
@@ -448,29 +448,29 @@ Future<bool?> _confirmar(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(titulo,
-                  style: const TextStyle(
-                      color: Colors.white,
+                  style: TextStyle(
+                      color: cs.onSurface,
                       fontSize: 20,
                       fontWeight: FontWeight.w600)),
               const SizedBox(height: 12),
               Text(texto,
-                  style: const TextStyle(
-                      color: _cinza, fontSize: 15, height: 1.45)),
+                  style: TextStyle(
+                      color: cs.onSurfaceVariant, fontSize: 15, height: 1.45)),
               const SizedBox(height: 20),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   TextButton(
                     onPressed: () => Navigator.of(ctx).pop(false),
-                    style: TextButton.styleFrom(foregroundColor: _cinza),
+                    style: TextButton.styleFrom(foregroundColor: cs.onSurfaceVariant),
                     child: const Text('Cancelar'),
                   ),
                   const SizedBox(width: 8),
                   FilledButton(
                     onPressed: () => Navigator.of(ctx).pop(true),
                     style: FilledButton.styleFrom(
-                      backgroundColor: cor,
-                      foregroundColor: const Color(0xFF0A0A0A),
+                      backgroundColor: cs.despesa,
+                      foregroundColor: cs.surface,
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(24)),
                     ),
@@ -483,6 +483,7 @@ Future<bool?> _confirmar(
         ),
       ),
     );
+}
 
 void _avisar(BuildContext context, String texto) {
   ScaffoldMessenger.of(context)
