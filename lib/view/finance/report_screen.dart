@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:spendify/config/app_color.dart';
+import 'package:spendify/config/app_theme.dart';
 import 'package:spendify/config/formatters.dart';
 import 'package:spendify/controller/finance/export_controller.dart';
 import 'package:spendify/controller/finance/report_controller.dart';
@@ -62,13 +63,15 @@ class ReportScreen extends StatelessWidget {
                     cores: cores,
                     titulo: 'Não deu para carregar',
                     texto: 'Puxe para tentar de novo.')
-              else if (!r.liberado)
+              else if (!r.temNumeros)
                 _Fechada(
                     cores: cores,
                     titulo: 'Relatório ainda não liberado',
                     texto: r.oQueFalta)
-              else
+              else ...[
+                if (r.resumoProprio) _SemRevisao(cores: cores),
                 ..._blocos(r, cores),
+              ],
             ],
           ),
         );
@@ -105,7 +108,7 @@ class ReportScreen extends StatelessWidget {
 
 /// O botão de exportar.
 ///
-/// Só aparece quando há relatório liberado E o plano permite. Some — não fica
+/// Só aparece quando há o que exportar E o plano permite. Some — não fica
 /// cinza — porque um botão desligado em cima de um relatório pronto parece
 /// defeito do app, e não é: é o plano. Quem não tem o plano descobre isso na
 /// tela de plano, com a frase inteira, não por um botão que não responde.
@@ -128,7 +131,7 @@ class _BotaoExportar extends StatelessWidget {
 
     return Obx(() {
       final r = ctrl.relatorio.value;
-      if (r == null || !r.liberado) return const SizedBox.shrink();
+      if (r == null || !r.temNumeros) return const SizedBox.shrink();
       if (!planos.podeExportar) return const SizedBox.shrink();
 
       if (exp.exportando.value) {
@@ -213,6 +216,29 @@ class _Fechada extends StatelessWidget {
                 style: TextStyle(
                     color: cores.apagado, fontSize: 14, height: 1.45)),
           ],
+        ),
+      );
+}
+
+/// Vem antes de qualquer número: sem isto, o resumo de quem não tem revisor
+/// passaria por relatório conferido.
+class _SemRevisao extends StatelessWidget {
+  final FinCores cores;
+  const _SemRevisao({required this.cores});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: AppDimens.spaceXXL),
+        padding: AppDimens.cardPadding,
+        decoration: BoxDecoration(
+          color: AppColor.warning.withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(AppDimens.radiusXL),
+        ),
+        child: Text(
+          'Resumo do que você registrou neste mês. Nenhum profissional revisou '
+          'estes números.',
+          style: AppTypography.body(cores.texto),
         ),
       );
 }

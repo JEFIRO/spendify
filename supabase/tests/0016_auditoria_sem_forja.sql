@@ -17,6 +17,10 @@ on conflict (id) do update set role = excluded.role;
 insert into public.client_professional_links(client_id, professional_id, status)
 values ('00000000-0000-0000-0000-0000000a6001','00000000-0000-0000-0000-0000000a6003','active');
 
+-- Sem o aceite, o vínculo sozinho não dá acesso (0044).
+insert into public.consents (user_id, tipo, versao)
+values ('00000000-0000-0000-0000-0000000a6001', 'uso_profissional', 'teste');
+
 create temp table r(etapa text, ok boolean, obtido text);
 grant all on r to anon, authenticated;
 

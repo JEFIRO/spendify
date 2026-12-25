@@ -65,8 +65,7 @@ class PrivacyScreen extends StatelessWidget {
                 ctrl: ctrl,
                 tipo: 'uso_profissional',
                 titulo: 'Acompanhamento profissional',
-                descricao:
-                    'Autoriza o profissional vinculado a ver suas movimentações para revisar o mês.',
+                descricao: textoDoAceiteProfissional,
                 textPrimary: textPrimary,
                 textMuted: textMuted,
                 divColor: divColor,

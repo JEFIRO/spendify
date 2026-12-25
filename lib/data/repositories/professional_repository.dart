@@ -18,6 +18,16 @@ class ProfessionalRepository {
     return linhas.map<ClientOverview>(ClientOverview.fromJson).toList();
   }
 
+  /// Os ids de todos os vínculos ativos, autorizados ou não.
+  Future<Set<String>> vinculados() async {
+    final linhas = await supabaseC
+        .from('client_professional_links')
+        .select('client_id')
+        .eq('professional_id', supabaseC.auth.currentUser!.id)
+        .eq('status', 'active');
+    return {for (final l in linhas) l['client_id'] as String};
+  }
+
   Future<ClientOverview?> cliente(String clientId) async {
     final linha = await supabaseC
         .from('client_overview')

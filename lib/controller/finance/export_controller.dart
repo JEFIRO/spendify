@@ -67,7 +67,7 @@ class ExportController extends GetxController {
 
       final mes = relatorio.mes;
       final arquivo =
-          'relatorio-${mes.year}-${mes.month.toString().padLeft(2, '0')}.pdf';
+          '${relatorio.liberado ? 'relatorio' : 'resumo'}-${mes.year}-${mes.month.toString().padLeft(2, '0')}.pdf';
 
       await Printing.sharePdf(bytes: bytes, filename: arquivo);
     } catch (e) {

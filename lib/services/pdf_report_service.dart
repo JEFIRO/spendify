@@ -48,7 +48,7 @@ class PdfReportService {
     required bool revisado,
   }) async {
     final doc = pw.Document(
-      title: 'Relatório de ${Fmt.monthYear(r.mes)}',
+      title: '${revisado ? 'Relatório' : 'Resumo'} de ${Fmt.monthYear(r.mes)}',
       author: nomeDoCliente,
     );
 

@@ -33,6 +33,10 @@ insert into public.client_professional_links (client_id, professional_id, status
 values ('16161616-1616-1616-1616-161616161616', '17171717-1717-1717-1717-171717171717', 'active')
 on conflict do nothing;
 
+-- Sem o aceite, o vínculo sozinho não dá acesso (0044).
+insert into public.consents (user_id, tipo, versao)
+values ('16161616-1616-1616-1616-161616161616', 'uso_profissional', 'teste');
+
 insert into public.accounts (id, user_id, name, kind, initial_balance)
 values ('16000000-0000-0000-0000-0000000000a1', '16161616-1616-1616-1616-161616161616',
         'Conta', 'checking', 500)

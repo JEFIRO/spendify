@@ -155,7 +155,8 @@ foram integradas.
    por uma confirmação editável antes de entrar no mês.
 5. **Sem julgamento.** A linguagem explica o que aconteceu com o dinheiro. Nunca
    repreende quem gastou.
-6. **Privacidade por vínculo.** Profissional só vê cliente vinculado; administrador
+6. **Privacidade por vínculo.** Profissional só vê cliente vinculado que
+   autorizou o acompanhamento; administrador
    não vê detalhe financeiro de ninguém. Vale para o banco e para a interface.
 
 ## Accessibility & Inclusion

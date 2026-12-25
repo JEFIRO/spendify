@@ -16,6 +16,10 @@ insert into public.users(id,email,name,role) values
 on conflict (id) do update set role = excluded.role;
 insert into public.client_professional_links(client_id, professional_id, status)
 values ('00000000-0000-0000-0000-0000000a7001','00000000-0000-0000-0000-0000000a7003','active');
+
+-- Sem o aceite, o vínculo sozinho não dá acesso (0044).
+insert into public.consents (user_id, tipo, versao)
+values ('00000000-0000-0000-0000-0000000a7001', 'uso_profissional', 'teste');
 insert into public.transactions(user_id, amount, description, type, category, date, confirmation_status) values
  ('00000000-0000-0000-0000-0000000a7001', 50, 'Mercado', 'expense', 'Alimentação', '2026-11-10', 'confirmed'),
  ('00000000-0000-0000-0000-0000000a7002', 70, 'Mercado', 'expense', 'Alimentação', '2026-11-10', 'confirmed');

@@ -13,6 +13,10 @@ on conflict (id) do update set role = excluded.role;
 insert into public.client_professional_links(client_id, professional_id, status)
 values ('00000000-0000-0000-0000-0000000a8001','00000000-0000-0000-0000-0000000a8003','active');
 
+-- Sem o aceite, o vínculo sozinho não dá acesso (0044).
+insert into public.consents (user_id, tipo, versao)
+values ('00000000-0000-0000-0000-0000000a8001', 'uso_profissional', 'teste');
+
 create temp table m on commit drop as
 select date_trunc('month', now() at time zone 'America/Sao_Paulo')::date as este,
        (date_trunc('month', now() at time zone 'America/Sao_Paulo') - interval '1 month')::date as passado;

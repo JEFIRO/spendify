@@ -3,8 +3,10 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:spendify/config/app_color.dart';
+import 'package:spendify/config/app_theme.dart';
 import 'package:spendify/config/formatters.dart';
 import 'package:spendify/controller/finance/closure_controller.dart';
+import 'package:spendify/controller/privacy_controller.dart';
 import 'package:spendify/model/month_closure_model.dart';
 import 'package:spendify/view/finance/finance_widgets.dart';
 import 'package:spendify/view/finance/pending_screen.dart';
@@ -46,11 +48,19 @@ class ClosureScreen extends StatelessWidget {
               else ...[
                 _Estado(ctrl: ctrl, cores: cores),
                 const SizedBox(height: 16),
+                if (ctrl.revisor.value == Revisor.semAutorizacao &&
+                    ctrl.status != ClosureStatus.approved) ...[
+                  _Autorizar(ctrl: ctrl, cores: cores),
+                  const SizedBox(height: 16),
+                ],
                 if (ctrl.editavel) ...[
                   _Pendentes(ctrl: ctrl, cores: cores),
                   const SizedBox(height: 16),
                   _BotaoEncerrar(ctrl: ctrl, cores: cores),
                 ],
+                if (ctrl.status == ClosureStatus.submitted &&
+                    !ctrl.temRevisor)
+                  _BotaoReabrir(ctrl: ctrl),
               ],
               // "Meses anteriores" sem o mês que a tela já mostra inteiro
               // logo acima. Sem este filtro, dezembro aparecia duas vezes na
@@ -120,15 +130,18 @@ class _Estado extends StatelessWidget {
           AppColor.primary,
           ctrl.eMesCorrente
               ? 'O mês ainda está correndo. Quando terminar de lançar tudo, '
-                  'encerre para o seu profissional revisar.'
+                  '${ctrl.temRevisor ? 'encerre para o seu profissional revisar.' : 'encerre para ver o resumo.'}'
               : 'Este mês nunca foi encerrado. Confira os lançamentos e '
                   'encerre quando estiver completo.',
         ),
       ClosureStatus.submitted => (
-          AppColor.warning,
-          'Enviado para revisão. Até o seu profissional responder, este mês '
-              'não aceita mudanças — nem suas, nem de importação, nem das '
-              'contas fixas.',
+          ctrl.temRevisor ? AppColor.warning : AppColor.income,
+          ctrl.temRevisor
+              ? 'Enviado para revisão. Até o seu profissional responder, este '
+                  'mês não aceita mudanças — nem suas, nem de importação, nem '
+                  'das contas fixas.'
+              : 'O resumo está em Relatório do mês. Este mês não aceita '
+                  'mudanças; se faltou alguma coisa, é só reabrir.',
         ),
       ClosureStatus.changesRequested => (
           AppColor.expense,
@@ -153,7 +166,7 @@ class _Estado extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(status.rotulo,
+          Text(ctrl.rotuloDe(status),
               style: TextStyle(
                   color: cores.texto,
                   fontSize: 18,
@@ -237,8 +250,11 @@ class _Pendentes extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            'Elas não entraram em nada. Encerrando assim, seu profissional '
-            'revisa um mês incompleto sem saber disso.',
+            ctrl.temRevisor
+                ? 'Elas não entraram em nada. Encerrando assim, seu '
+                    'profissional revisa um mês incompleto sem saber disso.'
+                : 'Elas não entraram em nada. Encerrando assim, o resumo sai '
+                    'sem elas.',
             style: TextStyle(color: cores.apagado, fontSize: 13, height: 1.45),
           ),
           const SizedBox(height: 8),
@@ -281,8 +297,11 @@ class _BotaoEncerrar extends StatelessWidget {
                   height: 20,
                   child: CircularProgressIndicator(
                       color: Colors.white, strokeWidth: 2))
-              : const Text('Encerrar e mandar revisar',
-                  style: TextStyle(
+              : Text(
+                  ctrl.temRevisor
+                      ? 'Encerrar e mandar revisar'
+                      : 'Encerrar o mês',
+                  style: const TextStyle(
                       color: Colors.white,
                       fontSize: 16,
                       fontWeight: FontWeight.w600)),
@@ -299,13 +318,23 @@ class _BotaoEncerrar extends StatelessWidget {
         title: Text('Encerrar ${Fmt.monthYear(ctrl.mes.value)}?',
             style: TextStyle(color: cores.texto, fontSize: 18)),
         content: Text(
-          n == 0
-              ? 'Depois disso o mês para de aceitar mudanças, até seu '
+          switch ((n, ctrl.temRevisor)) {
+            (0, true) =>
+              'Depois disso o mês para de aceitar mudanças, até seu '
                   'profissional revisar. Importação e contas fixas também '
-                  'ficam bloqueadas neste mês.'
-              : 'Você ainda tem $n esperando confirmação. Elas não entraram '
+                  'ficam bloqueadas neste mês.',
+            (0, false) =>
+              'Depois disso o mês para de aceitar mudanças, inclusive de '
+                  'importação e contas fixas. Se faltar algo, você pode '
+                  'reabrir.',
+            (_, true) =>
+              'Você ainda tem $n esperando confirmação. Elas não entraram '
                   'em nada, e encerrar agora manda o mês incompleto para '
                   'revisão.',
+            (_, false) =>
+              'Você ainda tem $n esperando confirmação. Elas não entraram '
+                  'em nada, e o resumo sai sem elas.',
+          },
           style: TextStyle(color: cores.apagado, fontSize: 14, height: 1.5),
         ),
         actions: [
@@ -328,6 +357,53 @@ class _BotaoEncerrar extends StatelessWidget {
   }
 }
 
+/// Há um profissional vinculado, mas ele não vê nada até o cliente autorizar.
+/// O pedido fica aqui porque é encerrando o mês que a falta dele aparece.
+class _Autorizar extends StatelessWidget {
+  final ClosureController ctrl;
+  final FinCores cores;
+  const _Autorizar({required this.ctrl, required this.cores});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        padding: AppDimens.cardPadding,
+        decoration: BoxDecoration(
+          color: cores.card,
+          borderRadius: BorderRadius.circular(AppDimens.radiusXL),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Falta você autorizar o acompanhamento',
+                style: AppTypography.bodyLarge(cores.texto)),
+            const SizedBox(height: AppDimens.spaceSM),
+            Text(
+              '$textoDoAceiteProfissional Sem isso, ele não vê nada seu.',
+              style: AppTypography.body(cores.apagado),
+            ),
+            const SizedBox(height: AppDimens.spaceLG),
+            Obx(() => OutlinedButton(
+                  onPressed: ctrl.enviando.value ? null : ctrl.autorizar,
+                  child: const Text('Autorizar'),
+                )),
+          ],
+        ),
+      );
+}
+
+/// Só para quem não tem revisor. Não pede confirmação: encerrar de novo desfaz.
+class _BotaoReabrir extends StatelessWidget {
+  final ClosureController ctrl;
+  const _BotaoReabrir({required this.ctrl});
+
+  @override
+  Widget build(BuildContext context) => Obx(() => OutlinedButton(
+        onPressed: ctrl.podeReabrir ? ctrl.reabrir : null,
+        child: const Text('Reabrir o mês'),
+      ));
+}
+
 class _LinhaHistorico extends StatelessWidget {
   final MonthClosure f;
   final ClosureController ctrl;
@@ -339,7 +415,8 @@ class _LinhaHistorico extends StatelessWidget {
   Widget build(BuildContext context) {
     final cor = switch (f.status) {
       ClosureStatus.approved => AppColor.income,
-      ClosureStatus.submitted => AppColor.warning,
+      ClosureStatus.submitted =>
+        ctrl.temRevisor ? AppColor.warning : AppColor.income,
       ClosureStatus.changesRequested => AppColor.expense,
       ClosureStatus.open => cores.apagado,
     };
@@ -367,7 +444,7 @@ class _LinhaHistorico extends StatelessWidget {
                 color: cor.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(20),
               ),
-              child: Text(f.status.rotulo,
+              child: Text(ctrl.rotuloDe(f.status),
                   style: TextStyle(
                       color: cor, fontSize: 12, fontWeight: FontWeight.w600)),
             ),

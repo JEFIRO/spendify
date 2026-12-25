@@ -38,6 +38,18 @@ enum ClosureStatus {
       };
 }
 
+/// Se há quem revise os meses deste cliente.
+enum Revisor {
+  /// Nenhum profissional vinculado: encerrar o mês só fecha os números.
+  nenhum,
+
+  /// Há vínculo, mas o cliente não autorizou o acompanhamento. O banco não
+  /// deixa o profissional ver nada, então ninguém revisaria.
+  semAutorizacao,
+
+  autorizado,
+}
+
 class MonthClosure {
   final String? id;
   final String userId;

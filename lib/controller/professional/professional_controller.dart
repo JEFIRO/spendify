@@ -37,10 +37,19 @@ class ProfessionalController extends GetxController with LeDoBanco {
     carregar();
   }
 
+  /// Vinculados que ainda não autorizaram o acompanhamento. Só a conta: sem o
+  /// aceite, nem o nome deles o banco mostra.
+  final semAutorizacao = 0.obs;
+
   @override
   Future<Mostrar> ler() async {
-    final lidos = await _repo.clientes();
-    return () => clientes.assignAll(lidos);
+    final (lidos, vinculados) =
+        await (_repo.clientes(), _repo.vinculados()).wait;
+    return () {
+      clientes.assignAll(lidos);
+      final vistos = {for (final c in lidos) c.clientId};
+      semAutorizacao.value = vinculados.difference(vistos).length;
+    };
   }
 
   @override

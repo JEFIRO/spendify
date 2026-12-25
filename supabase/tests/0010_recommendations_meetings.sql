@@ -34,6 +34,10 @@ insert into public.client_professional_links (client_id, professional_id, status
 values ('19191919-1919-1919-1919-191919191919', '1a1a1a1a-1a1a-1a1a-1a1a-1a1a1a1a1a1a', 'active')
 on conflict do nothing;
 
+-- Sem o aceite, o vínculo sozinho não dá acesso (0044).
+insert into public.consents (user_id, tipo, versao)
+values ('19191919-1919-1919-1919-191919191919', 'uso_profissional', 'teste');
+
 do $$
 declare
   cliente constant uuid := '19191919-1919-1919-1919-191919191919';

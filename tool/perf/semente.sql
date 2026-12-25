@@ -37,6 +37,9 @@ select eu, t, '2026-12-1' from p, unnest(array['privacidade', 'uso_profissional'
 insert into public.subscriptions (user_id, plan_code) select eu, 'managed' from p;
 insert into public.client_professional_links (client_id, professional_id)
 select g.id, p.pro from gente g, p where g.id = p.eu or g.email like 'cliente%';
+-- Sem o aceite, o vínculo sozinho não dá acesso (0044).
+insert into public.consents (user_id, tipo, versao)
+select g.id, 'uso_profissional', '2026-12-1' from gente g, p where g.id <> p.eu and g.email like 'cliente%';
 
 -- ── categorias, as mesmas da semente do app ─────────────────────────────────
 create temp table cat (tipo text, ordem int, nome text, icone text, cor bigint, subs text[]);

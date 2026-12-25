@@ -28,6 +28,10 @@ insert into public.client_professional_links (client_id, professional_id, status
 values ('aaaa1111-0000-4000-8000-000000000001',
         'bbbb2222-0000-4000-8000-000000000002', 'active');
 
+-- Sem o aceite, o vínculo sozinho não dá acesso (0044).
+insert into public.consents (user_id, tipo, versao)
+values ('aaaa1111-0000-4000-8000-000000000001', 'uso_profissional', 'teste');
+
 -- O fechamento nasce aberto porque o gatilho exige, e sobe um degrau por vez.
 -- Tentar inseri-lo já 'submitted' é recusado — e essa recusa é uma das razões
 -- de o teste existir.

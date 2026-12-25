@@ -49,7 +49,8 @@ docs/perf/*.sql         propostas NÃO aplicadas (reservam 0040 e 0041)
    a voz só preenche o formulário, e quem salva é a pessoa. Só `auto_settle`, que a
    própria pessoa liga, efetiva sozinho.
 5. Parcelas somam exatamente o total; o resto dos centavos vai na primeira.
-6. Mês enviado ou aprovado é travado no banco; só o profissional reabre. O banco
+6. Mês enviado ou aprovado é travado no banco; só o profissional reabre. Sem
+   profissional autorizado, o próprio cliente reabre o enviado (0044). O banco
    tem 4 estados (`open`, `submitted`, `changes_requested`, `approved`), embora a
    spec descreva 6: não crie os outros.
 7. O app descreve, o profissional recomenda. Insight automático nunca aconselha nem

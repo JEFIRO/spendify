@@ -10,7 +10,10 @@ declare
   v_out jsonb; r text[] := '{}'; linha text;
 begin
   select client_id, professional_id into v_user, v_prof
-    from public.client_professional_links where status = 'active' limit 1;
+    from public.client_professional_links l where status = 'active'
+     and exists (select 1 from public.consents c where c.user_id = l.client_id
+                  and c.tipo = 'uso_profissional' and c.revogado_em is null)
+   limit 1;
   if v_user is null or exists (select 1 from public.month_closures
                                 where user_id = v_user and month = v_mes) then
     return query select 'preparo'::text, 'NAO TESTADO'::text; return;

@@ -25,6 +25,12 @@ const String textoDoAceiteDeAudio =
     'O serviço de voz do celular transforma sua fala em texto e pode enviar o '
     'áudio pela internet para isso. O app não guarda o áudio.';
 
+/// O que se aceita em "Acompanhamento profissional", igual em Privacidade e
+/// dados e no Fechamento do mês. Sem este aceite, o banco não deixa o
+/// profissional ver nada.
+const String textoDoAceiteProfissional =
+    'Autoriza o profissional vinculado a ver suas movimentações para revisar o mês.';
+
 class PrivacyController extends GetxController with LeDoBanco {
   PrivacyController({PrivacyRepository? repo})
       : _repo = repo ?? const PrivacyRepository();

@@ -59,6 +59,38 @@ class MonthClosureRepository {
         .eq('month', _mes(mes));
   });
 
+  /// Quem revisa os meses de quem está usando o app. É a mesma pergunta que
+  /// `tem_revisor()` faz no banco; aqui ela separa "não tem" de "falta
+  /// autorizar", que a tela trata de jeitos diferentes.
+  Future<Revisor> revisor() async {
+    final (vinculos, aceites) = await (
+      supabaseC
+          .from('client_professional_links')
+          .select('id')
+          .eq('client_id', _uid)
+          .eq('status', 'active')
+          .limit(1),
+      supabaseC
+          .from('consents')
+          .select('id')
+          .eq('user_id', _uid)
+          .eq('tipo', 'uso_profissional')
+          .isFilter('revogado_em', null)
+          .limit(1),
+    ).wait;
+    if (vinculos.isEmpty) return Revisor.nenhum;
+    return aceites.isEmpty ? Revisor.semAutorizacao : Revisor.autorizado;
+  }
+
+  /// Cliente sem revisor: desfaz o encerramento. Com revisor, o banco recusa.
+  Future<void> reabrir(DateTime mes) => audited('reabrir_mes', () async {
+    await supabaseC
+        .from('month_closures')
+        .update({'status': 'open'})
+        .eq('user_id', _uid)
+        .eq('month', _mes(mes));
+  });
+
   /// Profissional: pede complementação, dizendo o que falta.
   Future<void> pedirComplementacao({
     required String clientId,

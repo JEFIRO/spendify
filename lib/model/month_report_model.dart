@@ -8,7 +8,13 @@
 library;
 
 class MonthReport {
+  /// Um profissional revisou e aprovou.
   final bool liberado;
+
+  /// O mês foi encerrado por quem não tem revisor: há números, mas nenhum
+  /// profissional olhou, e nada pode dizer o contrário (seção 7 do PRD).
+  final bool resumoProprio;
+
   final DateTime mes;
 
   /// Em que ponto o mês parou, quando não está liberado: `open`, `submitted`
@@ -33,6 +39,7 @@ class MonthReport {
 
   const MonthReport({
     required this.liberado,
+    this.resumoProprio = false,
     required this.mes,
     required this.estado,
     this.resumo,
@@ -52,7 +59,9 @@ class MonthReport {
     final mes = DateTime.parse(j['mes'] as String);
     final estado = (j['estado'] as String?) ?? 'open';
 
-    if (!liberado) {
+    final resumoProprio = !liberado && j['resumo_proprio'] == true;
+
+    if (!liberado && !resumoProprio) {
       return MonthReport(liberado: false, mes: mes, estado: estado);
     }
 
@@ -63,7 +72,8 @@ class MonthReport {
             .toList();
 
     return MonthReport(
-      liberado: true,
+      liberado: liberado,
+      resumoProprio: resumoProprio,
       mes: mes,
       estado: estado,
       resumo: j['resumo'] == null
@@ -95,9 +105,12 @@ class MonthReport {
     return (s == null || s.isEmpty) ? null : s;
   }
 
+  /// Há o que mostrar e exportar, revisado ou não.
+  bool get temNumeros => liberado || resumoProprio;
+
   /// O que falta para o relatório existir, dito ao cliente.
   String get oQueFalta => switch (estado) {
-        'open' => 'Encerre o mês para mandar conferir.',
+        'open' => 'Primeiro encerre o mês, em Fechamento do mês.',
         'submitted' => 'Seu profissional está conferindo este mês.',
         'changes_requested' => 'Ele pediu complementação antes de aprovar.',
         _ => 'Este mês ainda não foi aprovado.',

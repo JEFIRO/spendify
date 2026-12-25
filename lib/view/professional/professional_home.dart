@@ -36,11 +36,19 @@ class ProfessionalHome extends StatelessWidget {
         if (ctrl.esperando) {
           return const Esqueleto.tela(altura: 108);
         }
+        final faltam = ctrl.semAutorizacao.value;
+        final avisoDosQueFaltam = faltam == 1
+            ? '1 cliente vinculado ainda não autorizou o acompanhamento. Ele '
+                'autoriza em Fechamento do mês.'
+            : '$faltam clientes vinculados ainda não autorizaram o '
+                'acompanhamento. Eles autorizam em Fechamento do mês.';
         if (ctrl.clientes.isEmpty) {
           return FinVazioPuxavel(
             emoji: '🧑‍🤝‍🧑',
-            texto: 'Nenhum cliente vinculado ainda.\n'
-                'Quando houver, eles aparecem aqui com o mês deles.',
+            texto: faltam > 0
+                ? avisoDosQueFaltam
+                : 'Nenhum cliente vinculado ainda.\n'
+                    'Quando houver, eles aparecem aqui com o mês deles.',
             cores: cores,
             aoPuxar: ctrl.atualizar,
           );
@@ -81,6 +89,12 @@ class ProfessionalHome extends StatelessWidget {
                       padding: const EdgeInsets.only(bottom: 10),
                       child: _Cartao(c: c, cores: cores, destaque: false),
                     )),
+              ],
+              if (faltam > 0) ...[
+                const SizedBox(height: 8),
+                Text(avisoDosQueFaltam,
+                    style: TextStyle(
+                        color: cores.apagado, fontSize: 13, height: 1.45)),
               ],
             ],
           ),
