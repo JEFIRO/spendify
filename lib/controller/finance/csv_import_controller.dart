@@ -244,11 +244,17 @@ class CsvImportController extends GetxController {
       }
       await TransactionRepository(_fin).importar(linhas);
 
+      // Daqui em diante as linhas já estão no banco. Se o resto falhar, tentar
+      // de novo não pode gravar tudo outra vez.
+      final marcas = {for (final l in aEnviar) l.hash};
+      _jaImportados.addAll(marcas);
+
       await (
-        // Marca os hashes para a próxima importação não repetir.
-        supabaseC.from('sms_imported_hashes').insert([
-          for (final l in aEnviar) {'user_id': uid, 'sms_hash': l.hash},
-        ]),
+        // Marca os hashes para a próxima importação não repetir. Duas linhas
+        // iguais na planilha são duas movimentações com uma marca só.
+        supabaseC.from('sms_imported_hashes').upsert([
+          for (final m in marcas) {'user_id': uid, 'sms_hash': m},
+        ], onConflict: 'user_id,sms_hash', ignoreDuplicates: true),
         supabaseC.from('csv_imports').insert({
           'user_id': uid,
           'file_name': nomeArquivo.value,
@@ -256,7 +262,6 @@ class CsvImportController extends GetxController {
         }),
       ).wait;
 
-      _jaImportados.addAll(aEnviar.map((l) => l.hash));
       importacoesNoMes.value += 1;
 
       CustomToast.successToast('Esperando você',
