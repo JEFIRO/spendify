@@ -1,5 +1,5 @@
 // Quem não tem profissional não fica preso no mês que encerrou, quem tem e não
-// autorizou é convidado a autorizar.
+// autorizou é convidado a autorizar, e o profissional reabre o que aprovou.
 //
 // Telas e controladores de verdade; o Supabase é de mentira e os dados são
 // fictícios.
@@ -19,6 +19,7 @@ import 'package:google_fonts/src/google_fonts_base.dart' as gf;
 import 'package:http/http.dart' as http;
 import 'package:spendify/config/app_theme.dart';
 import 'package:spendify/controller/plan_controller.dart';
+import 'package:spendify/controller/professional/professional_controller.dart';
 import 'package:spendify/data/repositories/plan_repository.dart';
 import 'package:spendify/model/month_report_model.dart';
 import 'package:spendify/model/plano.dart';
@@ -244,6 +245,34 @@ void main() {
     expect(r.temNumeros, isTrue);
     expect(MonthReport.fromJson(_comNumeros(liberado: true)).resumoProprio,
         isFalse);
+  });
+
+  testWidgets('o profissional reabre o aprovado, e só com o motivo',
+      (tester) async {
+    _estado = 'approved';
+    _relatorio = _comNumeros(liberado: true);
+    Get.put(ProfessionalController());
+    await _abrir(tester,
+        const ReportScreen(clientId: 'c1', nomeDoCliente: 'Família de Teste'));
+
+    await tester.tap(find.text('Reabrir este mês'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Reabrir o mês'));
+    await tester.pumpAndSettle();
+    expect(find.text('Diga o que corrigir.'), findsOneWidget);
+    await _foto(tester, 'reabrir_mes_aprovado');
+    expect(_estado, 'approved');
+
+    await tester.enterText(find.byType(TextField), 'Faltou o extrato');
+    await _tocar(tester, find.text('Reabrir o mês'));
+
+    final gravou = _pedidos.singleWhere((r) =>
+        r.method == 'PATCH' && r.url.pathSegments.last == 'month_closures');
+    expect(jsonDecode(gravou.body),
+        {'status': 'changes_requested', 'review_note': 'Faltou o extrato'});
+    expect(gravou.url.queryParameters['status'], 'eq.approved');
+    expect(gravou.url.queryParameters['user_id'], 'eq.c1');
+    await tester.pump(const Duration(seconds: 5));
   });
 
   testWidgets('o painel diz quem falta autorizar', (tester) async {

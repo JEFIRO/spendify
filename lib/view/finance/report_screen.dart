@@ -8,6 +8,7 @@ import 'package:spendify/config/formatters.dart';
 import 'package:spendify/controller/finance/export_controller.dart';
 import 'package:spendify/controller/finance/report_controller.dart';
 import 'package:spendify/controller/plan_controller.dart';
+import 'package:spendify/controller/professional/professional_controller.dart';
 import 'package:spendify/model/month_report_model.dart';
 import 'package:spendify/view/finance/finance_widgets.dart';
 import 'package:spendify/view/shared/esqueleto.dart';
@@ -71,6 +72,12 @@ class ReportScreen extends StatelessWidget {
               else ...[
                 if (r.resumoProprio) _SemRevisao(cores: cores),
                 ..._blocos(r, cores),
+                if (clientId != null)
+                  _Reabrir(
+                      ctrl: ctrl,
+                      cores: cores,
+                      clientId: clientId!,
+                      nome: nomeDoCliente ?? 'O cliente'),
               ],
             ],
           ),
@@ -241,6 +248,59 @@ class _SemRevisao extends StatelessWidget {
           style: AppTypography.body(cores.texto),
         ),
       );
+}
+
+/// O profissional corrige um mês que já aprovou. Mora no relatório porque é o
+/// único lugar em que ele chega a um mês aprovado que não é o corrente.
+class _Reabrir extends StatelessWidget {
+  final ReportController ctrl;
+  final FinCores cores;
+  final String clientId, nome;
+  const _Reabrir(
+      {required this.ctrl,
+      required this.cores,
+      required this.clientId,
+      required this.nome});
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton(
+        onPressed: () => _pedirMotivo(context),
+        child: const Text('Reabrir este mês'),
+      );
+
+  void _pedirMotivo(BuildContext context) {
+    final nota = TextEditingController();
+    final mes = ctrl.mes.value;
+
+    abrirFolha(
+      context,
+      titulo: 'Reabrir ${Fmt.monthYear(mes)}?',
+      cores: cores,
+      rotuloBotao: 'Reabrir o mês',
+      validar: () => nota.text.trim().isEmpty ? 'Diga o que corrigir.' : null,
+      campos: [
+        Text(
+          'O relatório sai do ar até você aprovar de novo, e o cliente volta a '
+          'poder editar o mês. Ele lê o que você escrever aqui.',
+          style: AppTypography.body(cores.apagado),
+        ),
+        const SizedBox(height: AppDimens.spaceLG),
+        FinCampo(
+          controller: nota,
+          label: 'O que precisa ser corrigido',
+          cores: cores,
+          linhas: 4,
+        ),
+      ],
+      onConfirmar: () async {
+        final painel = Get.isRegistered<ProfessionalController>()
+            ? Get.find<ProfessionalController>()
+            : Get.put(ProfessionalController());
+        await painel.reabrir(clientId, nome, mes, nota.text.trim());
+        await ctrl.carregar();
+      },
+    );
+  }
 }
 
 /// Blocos 6 e 8: texto corrido escrito pelo profissional.

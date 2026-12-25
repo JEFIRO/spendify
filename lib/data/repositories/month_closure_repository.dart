@@ -91,6 +91,25 @@ class MonthClosureRepository {
         .eq('month', _mes(mes));
   });
 
+  /// Profissional: reabre um mês que já tinha aprovado, dizendo o que corrigir.
+  ///
+  /// O `select().single()` faz falhar o que a RLS barra: sem ele, nenhuma linha
+  /// mudaria e a tela diria que reabriu.
+  Future<void> reabrirAprovado({
+    required String clientId,
+    required DateTime mes,
+    required String nota,
+  }) => audited('reabrir_mes', () async {
+    await supabaseC
+        .from('month_closures')
+        .update({'status': 'changes_requested', 'review_note': nota})
+        .eq('user_id', clientId)
+        .eq('month', _mes(mes))
+        .eq('status', 'approved')
+        .select('id')
+        .single();
+  });
+
   /// Profissional: pede complementação, dizendo o que falta.
   Future<void> pedirComplementacao({
     required String clientId,

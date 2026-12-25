@@ -118,6 +118,34 @@ class ProfessionalController extends GetxController with LeDoBanco {
     }
   }
 
+  /// Reabre um mês que já estava aprovado.
+  Future<void> reabrir(
+      String clientId, String nome, DateTime mes, String nota) async {
+    respondendo.add(clientId);
+    try {
+      await _fechamento.reabrirAprovado(
+          clientId: clientId, mes: mes, nota: nota);
+      // Tira do ar um relatório que o cliente já podia ter lido: fica
+      // registrado quem fez e quando, como na aprovação.
+      unawaited(const PrivacyRepository().registrar(
+        acao: 'reabriu_mes',
+        entidade: 'month_closures',
+        userId: clientId,
+        antes: {'status': 'approved'},
+        depois: {'status': 'changes_requested', 'mes': mes.toIso8601String()},
+      ));
+      CustomToast.successToast(
+          'Mês reaberto', '$nome voltou a poder editar o mês.');
+      await _recarregar(clientId);
+    } catch (e) {
+      debugPrint('ProfessionalController.reabrir: $e');
+      CustomToast.errorToast(
+          'Não consegui reabrir', 'Tente de novo em instantes.');
+    } finally {
+      respondendo.remove(clientId);
+    }
+  }
+
   /// A lista e a ficha que está aberta por cima dela. Sem a segunda, "Esperando
   /// sua revisão" continuava na tela depois de respondido.
   Future<void> _recarregar(String clientId) => Future.wait([
