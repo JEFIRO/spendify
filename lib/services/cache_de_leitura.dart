@@ -75,11 +75,14 @@ class _Guardada {
 
 /// Uma consulta que uma tela fez, e a resposta que ela está mostrando.
 class _Uso {
-  _Uso(this.chave, this.pedido, this.guardada);
+  _Uso(this.chave, this.pedido, this.guardada, this.limpezas);
 
   final String chave;
   final http.Request pedido;
   _Guardada guardada;
+
+  /// Quantas limpezas já tinha havido quando a leitura começou.
+  final int limpezas;
 }
 
 typedef _Busca = ({Set<String> tabelas, Future<_Guardada> resposta});
@@ -115,6 +118,9 @@ class CacheDeLeitura extends http.BaseClient {
   /// depois.
   final _gravando = <Set<String>>[];
   final _escritas = <String, int>{};
+
+  /// Quantas vezes alguém saiu da conta. A leitura anota o número ao começar, e
+  /// não ao ir à rede: a saída pode chegar enquanto ela procura no disco.
   var _limpezas = 0;
 
   // ── o que é leitura, o que é escrita e em que tabelas ────────────────────
@@ -245,17 +251,19 @@ class CacheDeLeitura extends http.BaseClient {
   Future<http.StreamedResponse> _ler(http.Request pedido, String usuario,
       Set<String> tabelas, _Rodada rodada) async {
     final chave = _chave(pedido, usuario);
+    final limpezas = _limpezas;
     final idade = IdadeDaLeitura.aqui;
     rodada.tabelas.addAll(tabelas);
     if (idade == null) rodada.semMudancas.addAll(tabelas);
 
     http.StreamedResponse servir(_Guardada g) {
-      rodada.usos.add(_Uso(chave, pedido, g));
+      rodada.usos.add(_Uso(chave, pedido, g, limpezas));
       idade?.vale(g.lidaEm);
       return g.resposta(pedido);
     }
 
-    final guardada = _daMemoria(chave) ?? await _doDisco(chave, tabelas);
+    final guardada =
+        _daMemoria(chave) ?? await _doDisco(chave, tabelas, limpezas);
     final serve = switch (guardada?.validade) {
       _ when rodada.daRede => false,
       _Validade.boa => true,
@@ -271,7 +279,7 @@ class CacheDeLeitura extends http.BaseClient {
     }
 
     try {
-      final nova = await _buscar(chave, pedido, tabelas);
+      final nova = await _buscar(chave, pedido, tabelas, limpezas);
       if (!nova.deu) rodada.faltou = true;
       if (nova.validade == _Validade.vencida) rodada.cruzou = true;
       return servir(nova);
@@ -294,7 +302,8 @@ class CacheDeLeitura extends http.BaseClient {
   /// Pergunta ao banco, por trás, se ele ainda diz o que a tela mostra.
   Future<void> _conferir(_Uso uso, _Rodada rodada) async {
     try {
-      final nova = await _buscar(uso.chave, uso.pedido, uso.guardada.tabelas);
+      final nova = await _buscar(
+          uso.chave, uso.pedido, uso.guardada.tabelas, uso.limpezas);
       if (!nova.deu) rodada.faltou = true;
     } catch (_) {
       rodada.faltou = true;
@@ -319,12 +328,11 @@ class CacheDeLeitura extends http.BaseClient {
   /// Vai ao banco. Duas telas que pedem a mesma coisa ao mesmo tempo dividem a
   /// resposta.
   Future<_Guardada> _buscar(
-      String chave, http.Request pedido, Set<String> tabelas) {
+      String chave, http.Request pedido, Set<String> tabelas, int limpezas) {
     if (_noAr[chave] case final busca?) return busca.resposta;
 
     final antes = _carimbo(tabelas);
     final cruza = _gravandoEm(tabelas);
-    final limpezas = _limpezas;
     Future<_Guardada> buscar() async {
       final em = Mudancas.instancia.agora();
       final r = await _perguntar(pedido).timeout(_espera);
@@ -520,7 +528,8 @@ class CacheDeLeitura extends http.BaseClient {
     });
   }
 
-  Future<_Guardada?> _doDisco(String chave, Set<String> tabelas) async {
+  Future<_Guardada?> _doDisco(
+      String chave, Set<String> tabelas, int limpezas) async {
     if (_aGravar[chave] case final g?) {
       _naMemoria(chave, g);
       return g;
@@ -545,6 +554,8 @@ class CacheDeLeitura extends http.BaseClient {
         lidaEm: em,
       );
     });
+    // Saíram da conta enquanto o disco respondia.
+    if (limpezas != _limpezas) return null;
     // Enquanto o disco respondia, a rede pode ter chegado antes.
     if (_memoria[chave] case final g?) return g;
     if (achada case final g?) _naMemoria(chave, g);

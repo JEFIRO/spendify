@@ -98,6 +98,15 @@ void main() {
   Future<void> assentar([int ms = 250]) =>
       Future<void>.delayed(Duration(milliseconds: ms));
 
+  /// Espera até acontecer, e não um tempo certo: com a máquina ocupada, o disco
+  /// demora mais do que qualquer palpite. Quem reprova é o `expect` seguinte.
+  Future<void> ate(bool Function() aconteceu) async {
+    final relogio = Stopwatch()..start();
+    while (!aconteceu() && relogio.elapsed < const Duration(seconds: 10)) {
+      await assentar(10);
+    }
+  }
+
   Future<void> gravar(LinhaDoBanco l) =>
       supabaseC.from('transactions').insert(l);
 
@@ -113,8 +122,9 @@ void main() {
     expect(t.mostrou, [
       ['dez']
     ]);
-    await assentar();
+    await ate(() => banco.pedidos.length == 2);
     expect(banco.pedidos, hasLength(2));
+    await assentar();
     expect(t.mostrou, hasLength(1), reason: 'igual ao que já se via');
   });
 
@@ -131,7 +141,7 @@ void main() {
           ['dez']
         ],
         reason: 'abre com o que estava no disco');
-    await assentar(400);
+    await ate(() => t.mostrou.last.length == 2);
     expect(t.mostrou.last, ['outra', 'dez']);
   });
 
@@ -139,7 +149,7 @@ void main() {
     final t = tela(_dezembro);
     await t.leitura.rodar();
     await gravar(_lancamento('nova', '2026-12-15'));
-    await assentar(400);
+    await ate(() => t.mostrou.length == 2);
     expect(t.mostrou, [
       ['dez'],
       ['nova', 'dez'],
@@ -198,7 +208,7 @@ void main() {
     await leitura.rodar();
     banco.tabelas['user_balances']!.single['balance'] = 90;
     await gravar(_lancamento('nova', '2026-12-15'));
-    await assentar(400);
+    await ate(() => saldos.length == 2);
     expect(saldos, [100, 90]);
   });
 
@@ -232,7 +242,7 @@ void main() {
     banco.rede = Rede.boa;
     banco.tabelas['transactions']!.add(_lancamento('outra', '2026-12-20'));
     CacheDeLeitura.atual!.aRedeVoltou();
-    await assentar(500);
+    await ate(() => nunca.mostrou.isNotEmpty && t.mostrou.last.length == 2);
     expect(nunca.mostrou.single, ['nov']);
     expect(t.mostrou.last, ['outra', 'dez']);
   });
@@ -241,20 +251,20 @@ void main() {
     final segura = porta = Completer<void>();
     final t = tela(_dezembro);
     final rodando = t.leitura.rodar(); // o banco já respondeu, sem a nova
-    await assentar(50);
+    await ate(() => porta == null); // o pedido chegou ao banco
     await gravar(_lancamento('nova', '2026-12-15'));
     segura.complete();
     await rodando;
     expect(t.mostrou, [
       ['dez']
     ]);
-    await assentar(400);
+    await ate(() => t.mostrou.last.length == 2);
     expect(t.mostrou.last, ['nova', 'dez']);
   });
 
   test('abrir uma tela não espera o que ainda vai para o disco', () async {
     CacheDeLeitura(servidor, pasta: () async {
-      await Future<void>.delayed(const Duration(milliseconds: 40));
+      await Future<void>.delayed(const Duration(milliseconds: 200));
       return pasta;
     });
     // Na abertura do app chegam muitas respostas de uma vez.
@@ -266,8 +276,8 @@ void main() {
     final t = tela(_dezembro);
     await t.leitura.rodar();
     expect(t.mostrou.single, ['dez']);
-    expect(relogio.elapsedMilliseconds, lessThan(250),
-        reason: 'as 11 gravações levam mais de 440 ms');
+    expect(relogio.elapsedMilliseconds, lessThan(1500),
+        reason: 'as 11 gravações levam mais de 2 s');
 
     // E nada do que esperava se perde.
     await abrirOApp();
@@ -294,7 +304,7 @@ void main() {
 
     banco.tabelas['transactions']!.add(_lancamento('outra', '2026-12-20'));
     await a.leitura.rodar(daRede: true);
-    await assentar(400);
+    await ate(() => b.mostrou.last.length == 2);
     expect(b.mostrou.last, ['outra', 'dez']);
   });
 
@@ -340,16 +350,59 @@ void main() {
     await tela(_dezembro).leitura.rodar();
     final segura = porta = Completer<void>();
     final rodando = tela(_novembro).leitura.rodar();
-    await assentar(50);
+    await ate(() => porta == null); // o pedido chegou ao banco
     await CacheDeLeitura.atual!.limpar();
     segura.complete();
     await rodando;
-    await assentar(100);
+    await CacheDeLeitura.atual!.discoEmDia;
     expect(pasta.listSync(recursive: true).whereType<File>(), isEmpty);
 
     banco.rede = Rede.semRede;
     for (final mes in [_novembro, _dezembro]) {
       await expectLater(tela(mes).leitura.rodar(), throwsA(anything));
     }
+  });
+
+  test('quem ainda procurava no disco ao sair da conta também não grava',
+      () async {
+    // O disco só responde quando o teste deixar.
+    final disco = Completer<void>();
+    final cache = CacheDeLeitura(servidor, pasta: () async {
+      await disco.future;
+      return pasta;
+    });
+    final rodando = tela(_dezembro).leitura.rodar();
+    await assentar(10);
+    expect(banco.pedidos, isEmpty, reason: 'ainda está no disco');
+
+    final limpou = cache.limpar();
+    disco.complete();
+    await limpou;
+    await rodando;
+    await cache.discoEmDia;
+    expect(pasta.listSync(recursive: true).whereType<File>(), isEmpty);
+
+    banco.rede = Rede.semRede;
+    await expectLater(tela(_dezembro).leitura.rodar(), throwsA(anything),
+        reason: 'nem em memória');
+  });
+
+  test('o que estava no disco não volta à memória depois de sair', () async {
+    await tela(_dezembro).leitura.rodar();
+    await CacheDeLeitura.atual!.discoEmDia;
+    final disco = Completer<void>();
+    final cache = CacheDeLeitura(servidor, pasta: () async {
+      await disco.future;
+      return pasta;
+    });
+    final rodando = tela(_dezembro).leitura.rodar();
+    await assentar(10);
+    final limpou = cache.limpar();
+    disco.complete();
+    await limpou;
+    await rodando;
+
+    banco.rede = Rede.semRede;
+    await expectLater(tela(_dezembro).leitura.rodar(), throwsA(anything));
   });
 }
