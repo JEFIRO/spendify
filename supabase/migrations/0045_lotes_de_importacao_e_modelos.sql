@@ -1,5 +1,3 @@
--- PROPOSTA, para revisão. Ainda não foi aplicada em banco nenhum além do local.
---
 -- Importação de planilha em lote, e os modelos de CSV do cliente.
 --
 -- Antes eram três gravações soltas (lançamentos, marcas e registro): se a rede
@@ -39,6 +37,11 @@ create policy csv_imports_undo_own on public.csv_imports
   for update to authenticated
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
+
+-- Nem se apaga: o lançamento efetivado noutro mês guarda o id do lote, e sem o
+-- registro voltar atrás seria recusado. Excluir a conta continua levando tudo.
+drop policy if exists csv_imports_delete_own on public.csv_imports;
+revoke delete on public.csv_imports from anon, authenticated;
 
 -- Efetivar noutro mês (0022) apaga a ocorrência e cria outra no lugar. Sem isto
 -- a nova sairia do lote, e desfazer a importação a deixaria para trás.
@@ -83,8 +86,10 @@ begin
   if eu is null then
     raise exception 'Entre na sua conta para importar.' using errcode = '42501';
   end if;
+  -- O servidor corta em 8 s o pedido de quem está logado, e 20 mil linhas chegam
+  -- perto disso. O app recusa antes, com o mesmo limite.
   if p_id is null or jsonb_typeof(p_linhas) is distinct from 'array'
-     or jsonb_array_length(p_linhas) not between 1 and 20000 then
+     or jsonb_array_length(p_linhas) not between 1 and 10000 then
     raise exception 'Importação inválida.' using errcode = '22023';
   end if;
 

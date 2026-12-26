@@ -113,6 +113,12 @@ void main() {
     expect(lancamentos().map((l) => l['import_id']).toSet(), hasLength(1));
   });
 
+  test('até 10 mil de uma vez; acima disso pede para dividir', () async {
+    expect((await com(planilhaGrande(10000))).impedimento, isNull);
+    expect((await com(planilhaGrande(10001))).impedimento,
+        contains('Divida o arquivo'));
+  });
+
   test('se a resposta se perder, tentar de novo não grava em dobro', () async {
     final c = await com(planilha);
     banco

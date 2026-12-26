@@ -625,8 +625,8 @@ class CsvImportController extends GetxController {
           ? 'Isto é uma fatura. Cadastre o cartão antes de importar.'
           : 'Escolha de qual cartão é esta fatura.';
     }
-    if (resumo.value.marcadas > 20000) {
-      return 'São mais de 20 mil lançamentos. Divida o arquivo em partes.';
+    if (resumo.value.marcadas > 10000) {
+      return 'São mais de 10 mil lançamentos. Divida o arquivo em partes.';
     }
     return null;
   }

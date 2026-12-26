@@ -138,6 +138,20 @@ exception when insufficient_privilege then
   insert into r(etapa,ok,obtido) values ('16. do registro só muda ter sido desfeito', true, sqlerrm);
 end $$;
 
+do $$ begin
+  delete from public.csv_imports;
+  insert into r(etapa,ok,obtido) values ('16a. nem se apaga o registro', false, 'apagou');
+exception when insufficient_privilege then
+  insert into r(etapa,ok,obtido) values ('16a. nem se apaga o registro', true, sqlerrm);
+end $$;
+do $$ begin
+  perform public.importar_planilha('00000000-0000-0000-0000-00000000c009', 'extrato.csv', null,
+    (select jsonb_agg('{}'::jsonb) from generate_series(1, 10001)));
+  insert into r(etapa,ok,obtido) values ('16b. mais de 10 mil linhas não', false, 'entrou');
+exception when invalid_parameter_value then
+  insert into r(etapa,ok,obtido) values ('16b. mais de 10 mil linhas não', true, sqlerrm);
+end $$;
+
 -- ── em massa ────────────────────────────────────────────────────────────────
 update saiu set v = public.mudar_lancamentos((select array_agg(id) from public.transactions
   where import_id = '00000000-0000-0000-0000-00000000c003'), '{"confirmation_status":"confirmed","category":"Lazer"}');

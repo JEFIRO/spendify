@@ -74,6 +74,8 @@ como salvar em CSV.
 
 - **A 0045 precisa estar no banco antes do app novo.** Sem ela, importar avisa que
   não está liberado e nada é gravado; os modelos ficam só no aparelho.
+- Até 10 mil lançamentos por importação: o servidor corta o pedido em 8 s. No
+  Postgres local, 5 mil levaram de 1,4 a 2,2 s e 20 mil, 6,3 s.
 - Os modelos prontos foram escritos sem arquivos reais dos bancos: confira cada um.
 - Só detecta repetição entre planilhas, não contra lançamento digitado à mão.
 - Pagamento de fatura já feito em "Pagar fatura" precisa ser desmarcado na prévia.
